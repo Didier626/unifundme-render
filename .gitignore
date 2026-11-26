@@ -1,0 +1,44 @@
+# Secretos y entorno (también plantillas, no necesarias para este despliegue)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.phar
+
+# Dependencias y compilaciones
+node_modules/
+vendor/
+dist/
+/web/public/build/
+/web/public/hot
+/web/public/storage
+/web/public/uploads/
+/web/backend/uploads/
+
+# Estado local y datos
+/web/database/*.sqlite*
+/web/storage/**
+!/web/storage/**/
+!/web/storage/**/.gitignore
+/web/bootstrap/cache/*
+!/web/bootstrap/cache/.gitignore
+*.log
+*.pid
+.cache/
+.phpunit.cache/
+.phpunit.result.cache
+coverage/
+playwright-report/
+test-results/
+bundle-after.json
+bundle-baseline.json
+*.orig
+*.patch
+
+# Editores y sistema operativo
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

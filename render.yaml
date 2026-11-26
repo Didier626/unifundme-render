@@ -1,0 +1,52 @@
+# Both resources explicitly use the Free instance type.
+services:
+  - type: web
+    name: unifundme-api-pruebas
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    rootDir: web
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /up
+    autoDeployTrigger: "off"
+    envVars:
+      - key: APP_KEY
+        sync: false
+      - key: DB_URL
+        fromDatabase:
+          name: unifundme-db-pruebas
+          property: connectionString
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: REVERB_APP_KEY
+        value: unifundme-render
+      - key: REVERB_APP_SECRET
+        generateValue: true
+      - key: MAIL_MAILER
+        value: smtp
+      - key: MAIL_SCHEME
+        value: smtp
+      - key: MAIL_HOST
+        value: smtp-relay.brevo.com
+      - key: MAIL_PORT
+        value: "2525"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM_ADDRESS
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: UniFundMe
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+databases:
+  - name: unifundme-db-pruebas
+    plan: free
+    region: oregon
+    databaseName: unifundme
+    user: unifundme

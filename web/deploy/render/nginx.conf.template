@@ -1,0 +1,47 @@
+# Query strings may contain email verification or recovery tokens.
+log_format unifundme '$remote_addr $request_method $uri $status $body_bytes_sent';
+server {
+    listen __PORT__;
+    server_name _;
+    root /var/www/html/public;
+    index index.php;
+    charset utf-8;
+    server_tokens off;
+    client_max_body_size 24m;
+    access_log /dev/stdout unifundme;
+    error_log /dev/stderr warn;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    # These paths must never serve legacy KYC files directly.
+    location ^~ /storage/kyc/ { return 403; }
+    location ^~ /storage/uploads/kyc/ { return 403; }
+    location ^~ /uploads/kyc/ { return 403; }
+    location ~ /\. { deny all; }
+
+    location ^~ /app/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 120s;
+    }
+    location ^~ /apps/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+    }
+    location / { try_files $uri $uri/ /index.php?$query_string; }
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/html/public/index.php;
+        # Render terminates public HTTPS before forwarding to this container.
+        fastcgi_param HTTPS on;
+        fastcgi_param SERVER_PORT 443;
+        fastcgi_param HTTP_PROXY "";
+        fastcgi_pass 127.0.0.1:9000;
+        fastcgi_read_timeout 75s;
+    }
+    location ~ \.php$ { return 404; }
+}
