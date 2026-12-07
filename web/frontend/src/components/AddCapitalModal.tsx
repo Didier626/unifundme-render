@@ -1,5 +1,6 @@
 import { getApiErrorMessage } from '../utils/apiError.ts';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useModalSession } from '../hooks/useModalSession';
 import { addCapital } from '../api/investor.api';
 import {
   X,
@@ -20,7 +21,14 @@ interface Props {
   currentMax: number | null;
 }
 
-export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, currentMax }: Props) {
+export function AddCapitalModal(props: Props) {
+  return props.isOpen ? <AddCapitalContent {...props} /> : null;
+}
+
+function AddCapitalContent({ onClose, onSuccess, currentAvailable, currentMax }: Props) {
+  const session = useModalSession(onClose);
+  const pending = useRef(false);
+  const confirmed = useRef(false);
   const [amount, setAmount] = useState('');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
@@ -42,45 +50,42 @@ export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pending.current || confirmed.current || !session.isActive()) return;
     if (parsedAmount < 100) {
       setError('El monto mínimo es Bs. 100');
       return;
     }
     setError(null);
+    pending.current = true;
     setLoading(true);
 
+    let result;
     try {
-      const result = await addCapital(parsedAmount, notes || undefined);
-      setSuccess(result);
-      // Refrescar dashboard tras 2 segundos
-      setTimeout(() => {
-        setSuccess(null);
-        setAmount('');
-        setNotes('');
-        onSuccess();
-        onClose();
-      }, 2200);
+      result = await addCapital(parsedAmount, notes || undefined);
     } catch (err: unknown) {
+      if (!session.isActive()) return;
       const msg = getApiErrorMessage(err, '') || 'Error al procesar la solicitud.';
       setError(Array.isArray(msg) ? msg[0] : msg);
+      return;
     } finally {
-      setLoading(false);
+      pending.current = false;
+      if (session.isActive()) setLoading(false);
     }
+    if (!session.isActive()) return;
+    confirmed.current = true;
+    setSuccess(result);
+    // The saved balance is refreshed even if the success screen is closed early.
+    session.closeAfter(2200);
+    onSuccess();
   };
 
   const handleClose = () => {
-    if (loading) return;
-    setAmount('');
-    setNotes('');
-    setError(null);
-    setSuccess(null);
-    onClose();
+    if (pending.current) return;
+    session.close();
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+    <div role="dialog" aria-modal="true" aria-labelledby="add-capital-title" className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
@@ -88,26 +93,28 @@ export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, 
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-[28px] w-full max-w-[480px] max-h-[90vh] flex flex-col shadow-2xl shadow-[#1c2b1e]/20/10 animate-in zoom-in-95 fade-in slide-in-from-bottom-4 duration-300 overflow-hidden">
+      <div className="relative bg-white rounded-[28px] w-full max-w-[480px] max-h-[90vh] flex flex-col shadow-2xl shadow-[var(--neutral-900)]/20/10 animate-in zoom-in-95 fade-in slide-in-from-bottom-4 duration-300 overflow-hidden">
         {/* Header */}
-        <div className="bg-gradient-to-r from-[#1c2b1e] to-[#72B626] p-6 pb-8 relative overflow-hidden shrink-0">
+        <div className="bg-gradient-to-r from-[var(--neutral-900)] to-[var(--brand-green)] p-6 pb-8 relative overflow-hidden shrink-0">
           <div className="absolute inset-0 opacity-10" style={{
-            backgroundImage: 'radial-gradient(circle at 20% 50%, rgba(255,255,255,0.3) 0%, transparent 50%), radial-gradient(circle at 80% 20%, rgba(255,255,255,0.2) 0%, transparent 40%)',
+            backgroundImage: 'radial-gradient(circle at 20% 50%, color-mix(in srgb,var(--neutral-white) 30%,transparent) 0%, transparent 50%), radial-gradient(circle at 80% 20%, color-mix(in srgb,var(--neutral-white) 20%,transparent) 0%, transparent 40%)',
           }} />
           <button
             onClick={handleClose}
+            type="button"
+            aria-label="Cerrar aumento de capital"
             disabled={loading}
-            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-all border-none cursor-pointer disabled:opacity-50"
+            className="absolute top-4 right-4 z-20 w-8 h-8 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white transition-all border-none cursor-pointer disabled:opacity-50"
           >
             <X size={16} strokeWidth={3} />
           </button>
-          <div className="flex items-center gap-3 relative z-10">
+          <div className="flex items-center gap-3 pr-8 relative z-10">
             <div className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
               <ArrowUpCircle size={22} className="text-white" strokeWidth={2.5} />
             </div>
             <div>
-              <h2 className="text-white font-black text-[18px] tracking-tight leading-none mb-1">
-                Aumentar Capital
+              <h2 id="add-capital-title" className="text-white font-black text-[18px] tracking-tight leading-none mb-1">
+                Aumentar capital
               </h2>
               <p className="text-white/60 text-[12px] font-bold">
                 Inyecta fondos a tu cuenta de donador
@@ -118,17 +125,17 @@ export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, 
 
         {/* Success State */}
         {success ? (
-          <div className="p-10 text-center animate-in zoom-in-95 fade-in duration-300 overflow-y-auto">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[#f0f9e0] flex items-center justify-center">
-              <CheckCircle2 size={32} className="text-[#72B626]" strokeWidth={2.5} />
+          <div role="status" className="p-10 text-center animate-in zoom-in-95 fade-in duration-300 overflow-y-auto">
+            <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-[var(--brand-green-50)] flex items-center justify-center">
+              <CheckCircle2 size={32} className="text-[var(--brand-green)]" strokeWidth={2.5} />
             </div>
-            <h3 className="text-xl font-black text-[#1c2b1e] tracking-tight mb-2">
-              ¡Capital Aumentado!
+            <h3 className="text-xl font-black text-[var(--neutral-900)] tracking-tight mb-2">
+              ¡Capital aumentado!
             </h3>
             <p className="text-[14px] text-slate-500 font-medium mb-4">
               Tu nuevo capital disponible es
             </p>
-            <p className="text-3xl font-black text-[#72B626] tracking-tighter">
+            <p className="text-3xl font-black text-[var(--brand-green)] tracking-tighter">
               {formatCurrency(success.availableCapital)}
             </p>
           </div>
@@ -137,17 +144,17 @@ export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, 
           <form onSubmit={handleSubmit} className="p-6 overflow-y-auto">
             {/* Current Balance Display */}
             <div className="bg-slate-50 rounded-2xl p-4 mb-6 flex items-center justify-between">
-              <div className="text-[11px] font-black text-slate-400 uppercase tracking-widest">
+              <div className="text-[11px] font-black text-slate-400 tracking-widest">
                 Capital actual
               </div>
-              <div className="text-[18px] font-black text-[#1c2b1e] tracking-tight">
+              <div className="text-[18px] font-black text-[var(--neutral-900)] tracking-tight">
                 {currentAvailable !== null ? formatCurrency(currentAvailable) : 'N/D'}
               </div>
             </div>
 
             {/* Amount Input */}
             <label className="block mb-2">
-              <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-2">
+              <span className="text-[11px] font-black text-slate-400 tracking-widest flex items-center gap-1.5 mb-2">
                 <DollarSign size={12} strokeWidth={3} />
                 Monto a agregar
               </span>
@@ -162,7 +169,7 @@ export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, 
                   step={100}
                   required
                   disabled={loading}
-                  className="w-full pl-14 pr-4 py-3.5 rounded-xl border-2 border-slate-200 focus:border-[#72B626] focus:ring-2 focus:ring-[#f0f9e0] text-[18px] font-black text-[#1c2b1e] tracking-tight transition-all outline-none disabled:opacity-50 bg-white"
+                  className="w-full pl-14 pr-4 py-3.5 rounded-xl border-2 border-slate-200 focus:border-[var(--brand-green)] focus:ring-2 focus:ring-[var(--brand-green-50)] text-[18px] font-black text-[var(--neutral-900)] tracking-tight transition-all outline-none disabled:opacity-50 bg-white"
                   style={{ appearance: 'textfield' }}
                 />
               </div>
@@ -178,8 +185,8 @@ export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, 
                   disabled={loading}
                   className={`flex-1 py-2 rounded-xl text-[12px] font-black tracking-tight transition-all border-2 cursor-pointer disabled:opacity-50 ${
                     parsedAmount === preset
-                      ? 'bg-[#72B626] text-white border-[#72B626]'
-                      : 'bg-white text-slate-500 border-slate-200 hover:border-[#72B626] hover:text-[#72B626]'
+                      ? 'bg-[var(--brand-green)] text-white border-[var(--brand-green)]'
+                      : 'bg-white text-slate-500 border-slate-200 hover:border-[var(--brand-green)] hover:text-[var(--brand-green)]'
                   }`}
                 >
                   {formatCurrency(preset)}
@@ -189,7 +196,7 @@ export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, 
 
             {/* Notes */}
             <label className="block mb-6">
-              <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-2">
+              <span className="text-[11px] font-black text-slate-400 tracking-widest flex items-center gap-1.5 mb-2">
                 <StickyNote size={12} strokeWidth={3} />
                 Notas (opcional)
               </span>
@@ -200,33 +207,33 @@ export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, 
                 placeholder="Ej: Recarga para Q2 2026"
                 maxLength={500}
                 disabled={loading}
-                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#72B626] focus:ring-2 focus:ring-[#f0f9e0] text-[14px] font-medium text-[#1c2b1e] transition-all outline-none disabled:opacity-50 bg-white"
+                className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[var(--brand-green)] focus:ring-2 focus:ring-[var(--brand-green-50)] text-[14px] font-medium text-[var(--neutral-900)] transition-all outline-none disabled:opacity-50 bg-white"
               />
             </label>
 
             {/* Preview */}
             {parsedAmount >= 100 && (
-              <div className="bg-[#f0f9e0] rounded-2xl p-4 mb-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+              <div className="bg-[var(--brand-green-50)] rounded-2xl p-4 mb-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                 <div className="flex items-center gap-2 mb-3">
-                  <TrendingUp size={14} className="text-[#72B626]" strokeWidth={3} />
-                  <span className="text-[11px] font-black text-[#72B626] uppercase tracking-widest">
+                  <TrendingUp size={14} className="text-[var(--brand-green)]" strokeWidth={3} />
+                  <span className="text-[11px] font-black text-[var(--brand-green)] tracking-widest">
                     Previsualización
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <div className="text-[10px] font-bold text-[#72B626]/60 uppercase tracking-widest mb-1">
-                      Nuevo Límite
+                    <div className="text-[10px] font-bold text-[var(--brand-green)]/60 tracking-widest mb-1">
+                      Nuevo límite
                     </div>
-                    <div className="text-[16px] font-black text-[#1c2b1e] tracking-tight">
+                    <div className="text-[16px] font-black text-[var(--neutral-900)] tracking-tight">
                       {formatCurrency(previewNewMax)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-bold text-[#72B626]/60 uppercase tracking-widest mb-1">
-                      Nuevo Disponible
+                    <div className="text-[10px] font-bold text-[var(--brand-green)]/60 tracking-widest mb-1">
+                      Nuevo disponible
                     </div>
-                    <div className="text-[16px] font-black text-[#72B626] tracking-tight">
+                    <div className="text-[16px] font-black text-[var(--brand-green)] tracking-tight">
                       {formatCurrency(previewAvailable)}
                     </div>
                   </div>
@@ -236,7 +243,7 @@ export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, 
 
             {/* Error */}
             {error && (
-              <div className="bg-red-50 border border-red-100 text-red-700 text-[13px] font-bold rounded-xl px-4 py-3 mb-4 flex items-center gap-2 animate-in fade-in duration-200">
+              <div role="alert" className="bg-red-50 border border-red-100 text-red-700 text-[13px] font-bold rounded-xl px-4 py-3 mb-4 flex items-center gap-2 animate-in fade-in duration-200">
                 <AlertCircle size={16} strokeWidth={2.5} />
                 {error}
               </div>
@@ -246,7 +253,7 @@ export function AddCapitalModal({ isOpen, onClose, onSuccess, currentAvailable, 
             <button
               type="submit"
               disabled={loading || parsedAmount < 100}
-              className="w-full py-4 rounded-2xl bg-[#72B626] hover:bg-[#1c2b1e] text-white font-black text-[15px] tracking-tight transition-all shadow-lg shadow-[#72B626]/20/20 border-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] flex items-center justify-center gap-2"
+              className="w-full py-4 rounded-2xl bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] text-white font-black text-[15px] tracking-tight transition-all shadow-lg shadow-[var(--brand-green)]/20/20 border-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>

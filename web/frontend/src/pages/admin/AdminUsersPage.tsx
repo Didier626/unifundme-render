@@ -108,16 +108,16 @@ export function AdminUsersPage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-              <Users className="text-[#72B626]" size={26} />
-              Gestión de Usuarios
+              <Users className="text-[var(--brand-green)]" size={26} />
+              Gestión de usuarios
             </h1>
             <p className="text-gray-500 text-[14px]">
               Visualiza y gestiona los accesos de los usuarios registrados en el sistema.
             </p>
           </div>
           <div className="bg-white border border-gray-200 px-4 py-2.5 rounded-xl flex items-center gap-2.5 shadow-sm">
-            <Users size={16} className="text-[#72B626]" />
-            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Usuarios:</span>
+            <Users size={16} className="text-[var(--brand-green)]" />
+            <span className="text-xs font-semibold text-gray-500 tracking-wider">Total usuarios:</span>
             <span className="text-sm font-bold text-gray-800">{hasLoaded ? users.length : '—'}</span>
           </div>
         </div>
@@ -129,7 +129,7 @@ export function AdminUsersPage() {
             <input 
               type="text" 
               placeholder="Buscar usuario por correo electrónico..."
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[#72B626] focus:ring-3 focus:ring-[#72B626]/10 transition-all font-medium text-[13px]"
+              className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10 transition-all font-medium text-[13px]"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -137,9 +137,9 @@ export function AdminUsersPage() {
           <button 
             onClick={loadUsers}
             disabled={loading || actionLoading !== null || dialog !== null}
-            className="px-4 py-2 bg-[#72B626] hover:bg-[#4a7f1a] text-white font-semibold rounded-lg transition-all active:scale-95 cursor-pointer border-none text-[13px]"
+            className="px-4 py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white font-semibold rounded-lg transition-all active:scale-95 cursor-pointer border-none text-[13px]"
           >
-            Actualizar Lista
+            Actualizar lista
           </button>
         </div>
 
@@ -149,18 +149,18 @@ export function AdminUsersPage() {
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
           {loading ? (
             <div className="py-24 flex flex-col items-center justify-center space-y-3">
-              <div className="w-8 h-8 border-4 border-gray-200 border-t-[#72B626] rounded-full animate-spin"></div>
-              <p className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Cargando usuarios...</p>
+              <div className="w-8 h-8 border-4 border-gray-200 border-t-[var(--brand-green)] rounded-full animate-spin"></div>
+              <p className="text-gray-400 font-bold tracking-wider text-[10px]">Cargando usuarios...</p>
             </div>
           ) : filteredUsers.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50/50">
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">Usuario</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">Fecha de Registro</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">Estado</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide text-right">Acciones</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">Usuario</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">Fecha de registro</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">Estado</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white">
@@ -169,11 +169,11 @@ export function AdminUsersPage() {
                       {/* User Email Column */}
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 group-hover:bg-[#f5fce8] group-hover:text-[#72B626] transition-all">
+                          <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 group-hover:bg-[var(--brand-lime-50)] group-hover:text-[var(--brand-green)] transition-all">
                             <Mail size={16} />
                           </div>
                           <div className="flex flex-col">
-                            <span className="text-gray-900 font-semibold text-[14px] group-hover:text-[#72B626] transition-colors">
+                            <span className="text-gray-900 font-semibold text-[14px] group-hover:text-[var(--brand-green)] transition-colors">
                               {user.email}
                             </span>
                             <span className="text-[10px] text-gray-400">ID: {user.id.substring(0, 8)}...</span>
@@ -213,13 +213,13 @@ export function AdminUsersPage() {
                             onClick={() => handleStatusClick(user, false)}
                             disabled={actionLoading !== null || loading || loadError !== null}
                             className="px-3 py-1.5 bg-white border border-gray-200 text-gray-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 rounded-lg transition-all active:scale-95 shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                            title="Suspender Cuenta"
+                            title="Suspender cuenta"
                           >
                             <Trash2 size={14} />
-                            <span className="text-[11px] font-bold uppercase tracking-wider hidden md:inline">Suspender</span>
+                            <span className="text-[11px] font-bold tracking-wider hidden md:inline">Suspender</span>
                           </button>
                         ) : user.can_reactivate ? (
-                          <button title="Reactivar Cuenta" disabled={actionLoading !== null || loading || loadError !== null} onClick={() => handleStatusClick(user, true)} className="inline-flex items-center gap-1.5 rounded-lg border border-green-200 px-3 py-1.5 text-green-700 disabled:opacity-50"><RotateCcw size={14} /><span className="text-[11px] font-bold">Reactivar</span></button>
+                          <button title="Reactivar cuenta" disabled={actionLoading !== null || loading || loadError !== null} onClick={() => handleStatusClick(user, true)} className="inline-flex items-center gap-1.5 rounded-lg border border-green-200 px-3 py-1.5 text-green-700 disabled:opacity-50"><RotateCcw size={14} /><span className="text-[11px] font-bold">Reactivar</span></button>
                         ) : (
                           <span className="text-[11px] font-semibold text-gray-400 italic">Sin acciones autorizadas</span>
                         )}
@@ -270,14 +270,14 @@ export function AdminUsersPage() {
                   type="button"
                   disabled={actionLoading !== null}
                   onClick={() => setDialog(null)}
-                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg text-xs uppercase tracking-wider transition-all active:scale-95 border-none cursor-pointer"
+                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg text-xs tracking-wider transition-all active:scale-95 border-none cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={actionLoading !== null}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg text-xs uppercase tracking-wider transition-all active:scale-95 border-none cursor-pointer"
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg text-xs tracking-wider transition-all active:scale-95 border-none cursor-pointer"
                 >
                   {actionLoading !== null ? 'Procesando...' : 'Confirmar'}
                 </button>
@@ -306,18 +306,37 @@ function StatusHistoryDialog({ user, onClose }: { user: SystemUser; onClose: () 
     return () => { active = false; };
   }, [user.id, page, retry]);
   return <div className="fixed inset-0 z-[200] flex items-center justify-center bg-gray-950/60 p-4">
-    <section role="dialog" aria-modal="true" aria-label="Historial de estado" onKeyDown={event => { if (event.key === 'Escape') onClose(); }} className="w-full max-w-xl max-h-[85vh] overflow-auto rounded-2xl bg-white p-6 space-y-4">
-      <h2 className="text-lg font-bold">Historial de estado</h2><p className="text-sm text-gray-600">{user.email}</p>
+    <section role="dialog" aria-modal="true" aria-label="Historial de estado" onKeyDown={event => { if (event.key === 'Escape') onClose(); }} className="flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+      <header className="flex shrink-0 items-start gap-3 border-b border-slate-200 p-5 sm:p-6">
+        <span className="rounded-xl bg-[var(--brand-green-50)] p-3 text-[var(--brand-green)]"><History size={22} aria-hidden="true" /></span>
+        <div className="min-w-0"><h2 className="text-xl font-bold">Historial de estado</h2><p className="mt-1 break-words text-sm text-slate-600">{user.email}</p><p className="mt-2 text-xs text-slate-500">Cambios de acceso a la cuenta, con su responsable y motivo.</p></div>
+      </header>
+      <div className="min-h-0 overflow-y-auto bg-slate-50 p-5 sm:p-6">
       {loading && <p role="status">Cargando historial...</p>}
       {error !== null && <RequestErrorNotice error={error} fallback="No se pudo cargar el historial." onRetry={() => { setLoading(true); setError(null); setData(null); setRetry(value => value + 1); }} />}
       {data && <>
-        {data.entries.length === 0 ? <p>No hay cambios registrados. Las suspensiones anteriores a esta función pueden no tener historial.</p> : <ol className="space-y-4">{data.entries.map(entry => <li key={entry.id} className="rounded-xl border p-3 text-sm space-y-1">
-          <p className="font-semibold">{entry.toActive ? 'Reactivación' : 'Suspensión'} · {new Date(entry.createdAt).toLocaleString('es-BO')}</p>
-          <p>Responsable: {entry.actorEmail ?? entry.actorId}</p><p className="whitespace-pre-wrap break-words">Motivo: {entry.reason}</p>
+        {data.entries.length === 0 ? <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">No hay cambios registrados. Las suspensiones anteriores a esta función pueden no tener historial.</p> : <ol className="space-y-4">{data.entries.map(entry => <li key={entry.id} className={`rounded-xl border border-slate-200 border-l-4 bg-white p-4 text-sm shadow-sm ${entry.toActive ? 'border-l-[var(--brand-green)]' : 'border-l-[var(--brand-wine)]'}`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 font-semibold ${entry.toActive ? 'bg-[var(--brand-green-50)] text-[var(--brand-green-800)]' : 'bg-[var(--brand-wine-50)] text-[var(--brand-wine-800)]'}`}>
+              {entry.toActive ? <CheckCircle size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}{entry.toActive ? 'Reactivación' : 'Suspensión'}
+            </span>
+            <time dateTime={entry.createdAt} className="flex items-center gap-1.5 text-xs text-slate-500"><Calendar size={14} aria-hidden="true" />{new Date(entry.createdAt).toLocaleString('es-BO')}</time>
+          </div>
+          <dl className="mt-4 space-y-3">
+            <div><dt className="text-xs font-semibold text-slate-500">Responsable</dt><dd className="mt-1 break-words text-slate-800">{entry.actorEmail ?? entry.actorId}</dd></div>
+            <div className="rounded-lg bg-slate-50 p-3"><dt className="text-xs font-semibold text-slate-500">Motivo</dt><dd className="mt-1 whitespace-pre-wrap break-words text-slate-800">{entry.reason}</dd></div>
+          </dl>
         </li>)}</ol>}
-        <div className="flex items-center gap-3 text-sm"><button disabled={loading || page <= 1} onClick={() => { setLoading(true); setData(null); setPage(value => value - 1); }}>Anterior</button><span>Página {data.page} de {data.totalPages}</span><button disabled={loading || page >= data.totalPages} onClick={() => { setLoading(true); setData(null); setPage(value => value + 1); }}>Siguiente</button></div>
       </>}
-      <button autoFocus onClick={onClose} className="rounded-lg bg-gray-100 px-4 py-2 font-semibold">Cerrar historial</button>
+      </div>
+      <footer className="shrink-0 space-y-4 border-t border-slate-200 bg-white p-5 sm:p-6">
+        {data && <nav aria-label="Páginas del historial de estado" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 text-xs">
+          <button type="button" className="action-button text-xs" disabled={loading || page <= 1} onClick={() => { setLoading(true); setError(null); setData(null); setPage(value => value - 1); }}>Anterior</button>
+          <span className="text-slate-600">Página {data.page} de {data.totalPages}</span>
+          <button type="button" className="action-button text-xs" disabled={loading || page >= data.totalPages} onClick={() => { setLoading(true); setError(null); setData(null); setPage(value => value + 1); }}>Siguiente</button>
+        </nav>}
+        <div className="flex justify-end"><button type="button" autoFocus onClick={onClose} className="action-button action-button-primary">Cerrar historial</button></div>
+      </footer>
     </section>
   </div>;
 }

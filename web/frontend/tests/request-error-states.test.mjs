@@ -90,7 +90,7 @@ const checkbox = text => [...container.querySelectorAll('label')].find(label => 
 
 for (const [name, Component, content, emptyMessage, refresh] of [
   ['notifications', NotificationsPage, /Aviso confirmado/, /No se encontraron notificaciones/, () => container.querySelector('[title="Actualizar notificaciones"]')],
-  ['users', AdminUsersPage, /kept@example.test/, /Sin resultados/, () => button('Actualizar Lista')],
+  ['users', AdminUsersPage, /kept@example.test/, /Sin resultados/, () => button('Actualizar lista')],
 ]) {
   test(name+': an initial connection failure is an error with retry, never an empty result', async () => {
     failure = 0; await mount(Component);
@@ -135,20 +135,20 @@ for (const [name, Component, content, emptyMessage, refresh] of [
 test('preferences cannot be saved before a failed load is retried successfully', async () => {
   await mount(NotificationsPage); preferencesFailure = 0; await click(button('Preferencias'));
   assert.match(container.querySelector('[role="alert"]').textContent, /conexión|conectar/);
-  assert.equal(button('Guardar Cambios').disabled, true);
+  assert.equal(button('Guardar cambios').disabled, true);
   await submit(); assert.equal(submitted, null);
   preferencesFailure = null; await click(button('Reintentar'));
-  assert.equal(checkbox('Mensajes y Comentarios').checked, false);
-  assert.equal(button('Guardar Cambios').disabled, false);
+  assert.equal(checkbox('Mensajes y comentarios').checked, false);
+  assert.equal(button('Guardar cambios').disabled, false);
 });
 
 test('failed preference saves retain edited values and unrelated settings until a successful retry', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   await mount(NotificationsPage); await click(button('Preferencias'));
-  await click(checkbox('Inversiones y Aportes'));
+  await click(checkbox('Inversiones y aportes'));
   saveFailure = 422; await submit();
   assert.match(container.querySelector('[role="alert"]').textContent, /La preferencia no es válida/);
-  assert.equal(checkbox('Inversiones y Aportes').checked, false);
+  assert.equal(checkbox('Inversiones y aportes').checked, false);
   assert.deepEqual(submitted.categories, { custom_event: false });
   assert.doesNotMatch(container.textContent, /Preferencias guardadas correctamente/);
   await act(async () => t.mock.timers.tick(1500));
@@ -172,18 +172,18 @@ test('an old preference request cannot overwrite a reopened dialog', async () =>
   await mount(NotificationsPage); holdPreferences = true;
   await click(button('Preferencias'));
   const oldRequest = finishPreferences;
-  assert.equal(button('Guardar Cambios').disabled, true);
+  assert.equal(button('Guardar cambios').disabled, true);
   await click(button('Cancelar'));
   saved.investmentAlerts = false;
   await click(button('Preferencias'));
-  assert.equal(checkbox('Inversiones y Aportes').checked, false);
+  assert.equal(checkbox('Inversiones y aportes').checked, false);
   await act(async () => oldRequest());
-  assert.equal(checkbox('Inversiones y Aportes').checked, false);
+  assert.equal(checkbox('Inversiones y aportes').checked, false);
 });
 
 test('failed user suspension shows an inline error and preserves the confirmed account state', async () => {
   await mount(AdminUsersPage); suspendFailure = 503;
-  await click(container.querySelector('button[title="Suspender Cuenta"]'));
+  await click(container.querySelector('button[title="Suspender cuenta"]'));
   await act(async () => {
     const input = container.querySelector('#status-reason');
     Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(input, 'Motivo de suspensión');
@@ -193,5 +193,5 @@ test('failed user suspension shows an inline error and preserves the confirmed a
   assert.match(container.querySelector('[role="alert"]').textContent, /servicio no está disponible/);
   assert.match(container.textContent, /kept@example.test/);
   assert.match(container.textContent, /Activo/);
-  assert.equal(container.querySelector('button[title="Suspender Cuenta"]').disabled, false);
+  assert.equal(container.querySelector('button[title="Suspender cuenta"]').disabled, false);
 });

@@ -172,7 +172,7 @@ export const CampaignReviewPage: React.FC = () => {
 
   const handleQuickApprove = async (id: string, title: string) => {
     const ok = await showConfirm(
-      'Aprobar Campaña',
+      'Aprobar campaña',
       `¿Estás seguro de que deseas aprobar la campaña "${title}"?`
     );
     if (!ok) return;
@@ -191,12 +191,12 @@ export const CampaignReviewPage: React.FC = () => {
 
   const handleQuickReject = async (id: string, title: string) => {
     const feedback = await showPrompt(
-      'Rechazar Campaña',
+      'Rechazar campaña',
       `Indica el motivo del rechazo para "${title}":`
     );
     if (feedback === null) return; // Cancelled
     if (!feedback.trim()) {
-      await showAlert('Rechazo Inválido', 'El motivo del rechazo es obligatorio.');
+      await showAlert('Rechazo inválido', 'El motivo del rechazo es obligatorio.');
       return;
     }
 
@@ -221,7 +221,7 @@ export const CampaignReviewPage: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-              Revisión de Campañas
+              Revisión de campañas
             </h1>
             <p className="text-gray-500 text-[14px]">
               Revisa las nuevas propuestas antes de que salgan al mercado.
@@ -235,7 +235,7 @@ export const CampaignReviewPage: React.FC = () => {
                 <Clock size={18} />
               </div>
               <div>
-                <p className="text-[10px] font-bold text-gray-500 uppercase">Pendientes</p>
+                <p className="text-[10px] font-bold text-gray-500">Pendientes</p>
                 <p className="text-lg font-bold text-gray-900">{total}</p>
               </div>
             </div>
@@ -258,7 +258,7 @@ export const CampaignReviewPage: React.FC = () => {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={loadCampaigns}
-              className="px-4 py-2 bg-[#72B626] hover:bg-[#4a7f1a] text-white font-semibold rounded-lg transition-all active:scale-95 cursor-pointer border-none text-[13px]"
+              className="px-4 py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white font-semibold rounded-lg transition-all active:scale-95 cursor-pointer border-none text-[13px]"
             >
               Actualizar
             </button>
@@ -280,13 +280,13 @@ export const CampaignReviewPage: React.FC = () => {
                 onClick={() => (window.location.href = '/login')}
                 className="px-6 py-2.5 bg-gray-950 text-white font-semibold rounded-lg hover:bg-gray-800 transition-all border-none cursor-pointer"
               >
-                Ir al Login
+                Ir al inicio de sesión
               </button>
             </div>
           ) : loading ? (
             <div className="py-24 flex flex-col items-center justify-center space-y-3">
               <div className="w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-              <p className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">
+              <p className="text-gray-400 font-bold tracking-wider text-[10px]">
                 Sincronizando revisión...
               </p>
             </div>
@@ -295,23 +295,23 @@ export const CampaignReviewPage: React.FC = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50/50">
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                      Perfil Corporativo
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">
+                      Perfil corporativo
                     </th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">
                       Emprendedor
                     </th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">
                       Estructura
                     </th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                      Meta de Capital
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">
+                      Meta de capital
                     </th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide text-center">
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide text-center">
                       Score
                     </th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide text-right">
-                      Acciones de Revisión
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide text-right">
+                      Acciones de revisión
                     </th>
                   </tr>
                 </thead>
@@ -328,7 +328,7 @@ export const CampaignReviewPage: React.FC = () => {
                               {campaign.title}
                             </span>
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
+                              <span className="text-[10px] text-gray-400 font-bold tracking-wider">
                                 {campaign.category_name}
                               </span>
                               <div className="w-1 h-1 rounded-full bg-gray-200"></div>
@@ -337,7 +337,7 @@ export const CampaignReviewPage: React.FC = () => {
                               </span>
                               {campaign.video_url && (
                                 <span
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider text-emerald-700 bg-green-50 border border-green-100"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider text-emerald-700 bg-green-50 border border-green-100"
                                   title="Tiene video pitch en DonaTok"
                                 >
                                   <PlayCircle size={9} /> DonaTok
@@ -373,7 +373,7 @@ export const CampaignReviewPage: React.FC = () => {
                           <span className="text-gray-900 font-bold text-[14px]">
                             Bs. {parseFloat(campaign.goal_amount).toLocaleString('es-BO')}
                           </span>
-                          <span className="text-[10px] text-gray-400 uppercase tracking-wider">
+                          <span className="text-[10px] text-gray-400 tracking-wider">
                             BOB
                           </span>
                         </div>
@@ -388,7 +388,7 @@ export const CampaignReviewPage: React.FC = () => {
                           <button
                             onClick={() => openReviewModal(campaign.id)}
                             className="w-9 h-9 flex items-center justify-center bg-white hover:bg-gray-100 text-gray-500 rounded-lg transition-all border border-gray-200 shadow-sm cursor-pointer active:scale-95"
-                            title="Revisar Documentación"
+                            title="Revisar documentación"
                           >
                             <Eye size={16} />
                           </button>
@@ -398,7 +398,7 @@ export const CampaignReviewPage: React.FC = () => {
                               handleQuickApprove(campaign.id, campaign.title);
                             }}
                             className="w-9 h-9 flex items-center justify-center bg-white hover:bg-green-50 text-emerald-600 rounded-lg transition-all border border-gray-200 shadow-sm cursor-pointer active:scale-95"
-                            title="Aprobar Inmediatamente"
+                            title="Aprobar inmediatamente"
                           >
                             <CheckCircle2 size={16} />
                           </button>
@@ -408,7 +408,7 @@ export const CampaignReviewPage: React.FC = () => {
                               handleQuickReject(campaign.id, campaign.title);
                             }}
                             className="w-9 h-9 flex items-center justify-center bg-white hover:bg-red-50 text-red-600 rounded-lg transition-all border border-gray-200 shadow-sm cursor-pointer active:scale-95"
-                            title="Rechazar Perfil Corporativo"
+                            title="Rechazar perfil corporativo"
                           >
                             <ShieldAlert size={16} />
                           </button>
@@ -454,7 +454,7 @@ export const CampaignReviewPage: React.FC = () => {
                       onClick={() => setPage(i + 1)}
                       className={`w-8 h-8 rounded flex items-center justify-center font-bold text-xs transition-all cursor-pointer ${
                         page === i + 1
-                          ? 'bg-[#72B626] text-white shadow-sm border-none'
+                          ? 'bg-[var(--brand-green)] text-white shadow-sm border-none'
                           : 'bg-white text-gray-400 border border-gray-200 hover:border-gray-300'
                       }`}
                     >
@@ -572,14 +572,14 @@ export const CampaignReviewPage: React.FC = () => {
                 {dialog.type !== 'alert' && (
                   <button
                     onClick={() => dialog.onCancel?.()}
-                    className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg text-xs uppercase tracking-wider transition-all active:scale-95 border-none cursor-pointer"
+                    className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg text-xs tracking-wider transition-all active:scale-95 border-none cursor-pointer"
                   >
                     Cancelar
                   </button>
                 )}
                 <button
                   onClick={() => dialog.onConfirm(dialogInput)}
-                  className={`px-4 py-2 font-semibold rounded-lg text-xs uppercase tracking-wider transition-all active:scale-95 border-none cursor-pointer text-white ${
+                  className={`px-4 py-2 font-semibold rounded-lg text-xs  tracking-wider transition-all active:scale-95 border-none cursor-pointer text-white ${
                     dialog.type === 'prompt' && dialog.title.toLowerCase().includes('rechaz')
                       ? 'bg-red-500 hover:bg-red-600'
                       : 'bg-indigo-600 hover:bg-indigo-700'

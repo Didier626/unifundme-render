@@ -769,7 +769,7 @@ CREATE TABLE reward_claims (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     investment_id       UUID         NOT NULL UNIQUE REFERENCES investments(id) ON DELETE CASCADE,
     status              VARCHAR(20)  NOT NULL DEFAULT 'pending'
-                        CHECK (status IN ('pending', 'processing', 'shipped', 'delivered', 'issue_reported')),
+                        CHECK (status IN ('pending', 'processing', 'shipped', 'delivered', 'issue_reported', 'cancelled')),
     shipping_address    JSONB,
     tracking_number     VARCHAR(200),
     tracking_url        VARCHAR(512),
@@ -789,6 +789,29 @@ CREATE TRIGGER trg_reward_claims_updated_at
     EXECUTE FUNCTION update_updated_at_column();
 
 COMMENT ON TABLE reward_claims IS 'Recompensas reclamadas por inversores con tracking de entrega.';
+
+CREATE TABLE reward_claim_incidents (
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    reward_claim_id     UUID         NOT NULL REFERENCES reward_claims(id) ON DELETE CASCADE,
+    reported_by         UUID         NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    status              VARCHAR(20)  NOT NULL DEFAULT 'open',
+    previous_claim_status VARCHAR(20) NOT NULL,
+    description         TEXT         NOT NULL,
+    resolution          TEXT,
+    resolved_by         UUID         REFERENCES users(id) ON DELETE SET NULL,
+    resolved_at         TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_reward_claim_incidents_claim_status ON reward_claim_incidents (reward_claim_id, status);
+
+CREATE TRIGGER trg_reward_claim_incidents_updated_at
+    BEFORE UPDATE ON reward_claim_incidents
+    FOR EACH ROW
+    EXECUTE FUNCTION update_updated_at_column();
+
+COMMENT ON TABLE reward_claim_incidents IS 'Reportes de problemas de entrega asociados a recompensas reclamadas.';
 
 -- =============================================================================
 -- VIEWS (Optional but useful for API)

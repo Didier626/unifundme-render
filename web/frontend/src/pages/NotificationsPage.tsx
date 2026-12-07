@@ -2,12 +2,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { RequestErrorNotice } from '../components/RequestErrorNotice';
+import { useNotificationActions } from '../hooks/useNotificationActions.ts';
 import {
   getMyNotifications,
-  markNotificationAsRead,
-  markAllNotificationsAsRead,
-  deleteNotification,
-  clearReadNotifications,
   subscribeToNotificationsRead,
   subscribeToNotificationsChanged,
   getNotificationPreferences,
@@ -112,7 +109,7 @@ function NotifIcon({ typeCode }: { typeCode?: string | null }) {
   return <div className={`${base} bg-slate-100`}><Info size={18} className="text-slate-500" /></div>;
 }
 
-export function NotificationsPage() {
+export function NotificationsPage({ administrative = false }: { administrative?: boolean } = {}) {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -128,8 +125,7 @@ export function NotificationsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const latestRequest = useRef(0);
   const reloadNotifications = useRef<(() => Promise<void>) | null>(null);
-  const deletionPending = useRef(false);
-  const [deleting, setDeleting] = useState(false);
+  const { pending, run } = useNotificationActions();
   const [loadError, setLoadError] = useState<unknown>(null);
   const [loadedQuery, setLoadedQuery] = useState<string | null>(null);
   const queryKey = JSON.stringify([page, filterStatus, searchTerm, categoryFilter]);
@@ -176,7 +172,8 @@ export function NotificationsPage() {
       setNotifications(res.notifications || []);
       setUnreadCount(res.unreadCount || 0);
       setTotalPages(pages);
-      setTotalCount(res.total ?? res.notifications.length);
+      setTotalCount(current => res.totalCount ?? (filterStatus === 'all' && categoryFilter === 'all' && !searchTerm
+        ? res.total ?? res.notifications.length : current));
       setLoadedQuery(JSON.stringify([page, filterStatus, searchTerm, categoryFilter]));
     }).catch((err: unknown) => {
       if (requestId === latestRequest.current) setLoadError(err);
@@ -204,6 +201,7 @@ export function NotificationsPage() {
   useEffect(() => subscribeToNotificationsRead(({ typeCode, unreadCount }) => {
     setNotifications(current => current.map(notification => !typeCode || notification.typeCode === typeCode ? { ...notification, isRead: true } : notification));
     setUnreadCount(unreadCount);
+    void reloadNotifications.current?.();
   }), []);
 
   const closePreferences = () => {
@@ -264,75 +262,42 @@ export function NotificationsPage() {
     }
   };
 
-  const handleMarkOne = async (notif: AppNotification) => {
+  const handleMarkOne = (notif: AppNotification) => {
     if (!notif.isRead) {
-      try {
-        await markNotificationAsRead(notif.id);
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n))
-        );
-        setUnreadCount((c) => Math.max(0, c - 1));
-      } catch (err) {
-        console.error('Error al marcar notificación:', err);
-      }
+      void run({ type: 'read', id: notif.id, title: notif.title });
     }
     if (notif.actionUrl) {
       navigate(notif.actionUrl);
     }
   };
 
-  const handleMarkAll = async () => {
-    try {
-      await markAllNotificationsAsRead();
-    } catch (err) {
-      console.error('Error al marcar todas como leídas:', err);
-    }
+  const handleMarkAll = () => {
+    void run({ type: 'read-all' });
   };
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
+  const handleDelete = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    if (deletionPending.current) return;
-    deletionPending.current = true;
-    setDeleting(true);
-    try {
-      // The successful mutation notifies both views to reload server counts.
-      await deleteNotification(id);
-    } catch (err) {
-      console.error('Error al eliminar notificación:', err);
-    } finally {
-      deletionPending.current = false;
-      if (reloadNotifications.current) setDeleting(false);
-    }
+    void run({ type: 'delete', id });
   };
 
-  const handleClearRead = async () => {
-    if (deletionPending.current) return;
-    deletionPending.current = true;
-    setDeleting(true);
-    try {
-      await clearReadNotifications();
-    } catch (err) {
-      console.error('Error al limpiar leídas:', err);
-    } finally {
-      deletionPending.current = false;
-      if (reloadNotifications.current) setDeleting(false);
-    }
+  const handleClearRead = () => {
+    void run({ type: 'clear-read' });
   };
 
   return (
-    <div className="min-h-screen bg-[#f9fafb] text-gray-800" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-      <Navbar />
+    <div role="region" aria-label="Centro de notificaciones" className="min-h-screen bg-[var(--neutral-50)] text-gray-800" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+      {!administrative && <Navbar />}
 
       <main className="max-w-4xl mx-auto py-8 px-4 sm:px-6">
         {/* Header Section */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-gray-200">
           <div>
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-[#f0f9e0] flex items-center justify-center text-[#72B626]">
+              <div className="w-10 h-10 rounded-xl bg-[var(--brand-green-50)] flex items-center justify-center text-[var(--brand-green)]">
                 <Bell size={22} strokeWidth={2.5} />
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Centro de Notificaciones</h1>
+                <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Centro de notificaciones</h1>
                 <p className="text-sm text-gray-500">
                   Consulta tus avisos, alertas de proyectos e historial de actividad.
                 </p>
@@ -364,8 +329,8 @@ export function NotificationsPage() {
             {unreadCount > 0 && loadedQuery !== null && (
               <button
                 onClick={handleMarkAll}
-                disabled={loading || loadError !== null}
-                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#72B626] hover:bg-[#5e9620] text-xs font-bold text-white transition-colors cursor-pointer shadow-sm border-none"
+                disabled={pending || loading || loadError !== null}
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-xs font-bold text-white transition-colors cursor-pointer shadow-sm border-none"
               >
                 <CheckCheck size={15} strokeWidth={2.5} />
                 <span>Marcar todas leídas</span>
@@ -399,13 +364,13 @@ export function NotificationsPage() {
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border-none flex items-center gap-1.5 ${
                   filterStatus === 'unread'
-                    ? 'bg-white text-[#4a7f1a] shadow-xs'
+                    ? 'bg-white text-[var(--brand-green-700)] shadow-xs'
                     : 'text-gray-500 hover:text-gray-800 bg-transparent'
                 }`}
               >
                 <span>No leídas</span>
                 {unreadCount > 0 && (
-                  <span className="bg-[#72B626] text-white text-[10px] px-1.5 py-0.2 rounded-full">
+                  <span className="bg-[var(--brand-green)] text-white text-[10px] px-1.5 py-0.2 rounded-full">
                     {unreadCount}
                   </span>
                 )}
@@ -429,7 +394,7 @@ export function NotificationsPage() {
             {hasCurrentData && notifications.some((n) => n.isRead) && (
               <button
                 onClick={handleClearRead}
-                disabled={deleting || loading || loadError !== null}
+                disabled={pending || loading || loadError !== null}
                 className="text-xs font-semibold text-gray-400 hover:text-rose-600 transition-colors flex items-center gap-1 self-end sm:self-auto cursor-pointer bg-transparent border-none"
               >
                 <Trash2 size={14} />
@@ -450,7 +415,7 @@ export function NotificationsPage() {
                   setSearchTerm(e.target.value);
                   setPage(1);
                 }}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:border-[#72B626] transition-colors shadow-xs"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:border-[var(--brand-green)] transition-colors shadow-xs"
               />
             </div>
 
@@ -463,15 +428,15 @@ export function NotificationsPage() {
                   setPage(1);
                 }}
                 aria-label="Filtrar por categoría"
-                className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none focus:border-[#72B626] transition-colors shadow-xs cursor-pointer"
+                className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none focus:border-[var(--brand-green)] transition-colors shadow-xs cursor-pointer"
               >
                 <option value="all">Todas las categorías</option>
-                <option value="campaign">Campañas y Proyectos</option>
-                <option value="investment">Inversiones y Aportes</option>
+                <option value="campaign">Campañas y proyectos</option>
+                <option value="investment">Inversiones y aportes</option>
                 <option value="kyc">Identidad y KYC</option>
-                <option value="chat">Mensajes y Comentarios</option>
-                <option value="financial">Auditoría Financiera</option>
-                <option value="system">Sistema y General</option>
+                <option value="chat">Mensajes y comentarios</option>
+                <option value="financial">Auditoría financiera</option>
+                <option value="system">Sistema y general</option>
               </select>
             </div>
           </div>
@@ -481,12 +446,12 @@ export function NotificationsPage() {
         {loadError !== null && <RequestErrorNotice error={loadError} fallback="No se pudieron cargar las notificaciones. Intenta nuevamente." onRetry={() => void fetchNotifications()} stale={loadedQuery !== null} retrying={loading} />}
         {loading ? (
           <div className="py-24 flex flex-col items-center justify-center space-y-3 bg-white rounded-2xl border border-gray-200">
-            <div className="w-10 h-10 border-4 border-gray-200 border-t-[#72B626] rounded-full animate-spin"></div>
-            <p className="text-gray-400 font-bold uppercase tracking-wider text-xs">Cargando notificaciones...</p>
+            <div className="w-10 h-10 border-4 border-gray-200 border-t-[var(--brand-green)] rounded-full animate-spin"></div>
+            <p className="text-gray-400 font-bold tracking-wider text-xs">Cargando notificaciones...</p>
           </div>
         ) : loadError !== null && (!hasCurrentData || notifications.length === 0) ? null : notifications.length === 0 ? (
           <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center shadow-sm">
-            <div className="w-14 h-14 rounded-2xl bg-[#f0f9e0] text-[#72B626] flex items-center justify-center mx-auto mb-3.5">
+            <div className="w-14 h-14 rounded-2xl bg-[var(--brand-green-50)] text-[var(--brand-green)] flex items-center justify-center mx-auto mb-3.5">
               <BellRing size={26} strokeWidth={2} />
             </div>
             <h3 className="text-base font-bold text-gray-900">No se encontraron notificaciones</h3>
@@ -520,7 +485,7 @@ export function NotificationsPage() {
                   className={`p-4 sm:p-5 rounded-2xl border transition-all duration-200 cursor-pointer group flex items-start gap-4 ${
                     notif.isRead
                       ? 'bg-white border-gray-200 hover:border-gray-300 hover:shadow-xs'
-                      : 'bg-[#fbfef5] border-[#72B626]/30 shadow-xs hover:border-[#72B626]'
+                      : 'bg-[var(--neutral-50)] border-[var(--brand-green)]/30 shadow-xs hover:border-[var(--brand-green)]'
                   }`}
                 >
                   <NotifIcon typeCode={notif.typeCode} />
@@ -528,11 +493,11 @@ export function NotificationsPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border uppercase tracking-wider ${badge.color}`}>
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border  tracking-wider ${badge.color}`}>
                           {badge.label}
                         </span>
                         {!notif.isRead && (
-                          <span className="w-2 h-2 rounded-full bg-[#72B626] shrink-0" title="No leída" />
+                          <span className="w-2 h-2 rounded-full bg-[var(--brand-green)] shrink-0" title="No leída" />
                         )}
                       </div>
 
@@ -553,7 +518,7 @@ export function NotificationsPage() {
                     <div className="flex items-center justify-between mt-3 pt-2 border-t border-gray-100">
                       <div className="flex items-center gap-2">
                         {notif.actionUrl && (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#72B626] group-hover:underline">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--brand-green)] group-hover:underline">
                             Ver detalles <ExternalLink size={12} />
                           </span>
                         )}
@@ -563,7 +528,7 @@ export function NotificationsPage() {
                         <button
                           type="button"
                           onClick={(e) => handleDelete(e, notif.id)}
-                          disabled={deleting || loadError !== null}
+                          disabled={pending || loadError !== null}
                           className="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition-colors opacity-0 group-hover:opacity-100 cursor-pointer border-none bg-transparent"
                           title="Eliminar notificación"
                         >
@@ -610,10 +575,10 @@ export function NotificationsPage() {
           <div className="bg-white rounded-3xl border border-gray-200 shadow-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 animate-in fade-in duration-200">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-[#f0f9e0] text-[#72B626] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-[var(--brand-green-50)] text-[var(--brand-green)] flex items-center justify-center">
                   <Sliders size={18} />
                 </div>
-                <h3 className="text-base font-bold text-gray-900">Preferencias de Notificación</h3>
+                <h3 className="text-base font-bold text-gray-900">Preferencias de notificación</h3>
               </div>
               <button
                 onClick={closePreferences}
@@ -639,7 +604,7 @@ export function NotificationsPage() {
                     type="checkbox"
                     checked={preferences.inAppEnabled}
                     onChange={(e) => setPreferences({ ...preferences, inAppEnabled: e.target.checked })}
-                    className="w-4 h-4 text-[#72B626] rounded focus:ring-0 cursor-pointer"
+                    className="w-4 h-4 text-[var(--brand-green)] rounded focus:ring-0 cursor-pointer"
                   />
                 </label>
 
@@ -652,52 +617,52 @@ export function NotificationsPage() {
                     type="checkbox"
                     checked={preferences.emailEnabled}
                     onChange={(e) => setPreferences({ ...preferences, emailEnabled: e.target.checked })}
-                    className="w-4 h-4 text-[#72B626] rounded focus:ring-0 cursor-pointer"
+                    className="w-4 h-4 text-[var(--brand-green)] rounded focus:ring-0 cursor-pointer"
                   />
                 </label>
 
                 {preferences.emailChannel?.available === false && <div role="status" className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
                   {preferences.emailChannel.reason === 'unverified'
-                    ? <>Verifica tu correo en <a href="/account-settings" className="underline font-semibold">Configuración de Cuenta</a> para recibir estos avisos.</>
+                    ? <>Verifica tu correo en <a href="/account-settings" className="underline font-semibold">Configuración de cuenta</a> para recibir estos avisos.</>
                     : 'El canal de correo no está disponible para esta cuenta. Tu preferencia se conserva, pero los avisos no se enviarán hasta que el servicio esté habilitado y configurado.'}
                 </div>}
                 <p className="text-[11px] text-gray-500">El correo y los avisos dentro de la app son independientes. La recuperación de contraseña y la verificación de correo siguen disponibles aunque desactives estos avisos.</p>
                 <label className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-100 cursor-pointer">
                   <div>
-                    <span className="text-xs font-bold text-gray-900 block">Estados de Campañas</span>
+                    <span className="text-xs font-bold text-gray-900 block">Estados de campañas</span>
                     <span className="text-[11px] text-gray-500">Aprobación, revisión, publicación y metas alcanzadas</span>
                   </div>
                   <input
                     type="checkbox"
                     checked={preferences.campaignStatusUpdates}
                     onChange={(e) => setPreferences({ ...preferences, campaignStatusUpdates: e.target.checked })}
-                    className="w-4 h-4 text-[#72B626] rounded focus:ring-0 cursor-pointer"
+                    className="w-4 h-4 text-[var(--brand-green)] rounded focus:ring-0 cursor-pointer"
                   />
                 </label>
 
                 <label className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-100 cursor-pointer">
                   <div>
-                    <span className="text-xs font-bold text-gray-900 block">Inversiones y Aportes</span>
+                    <span className="text-xs font-bold text-gray-900 block">Inversiones y aportes</span>
                     <span className="text-[11px] text-gray-500">Alertas de pagos recibidos, confirmaciones y reembolsos</span>
                   </div>
                   <input
                     type="checkbox"
                     checked={preferences.investmentAlerts}
                     onChange={(e) => setPreferences({ ...preferences, investmentAlerts: e.target.checked })}
-                    className="w-4 h-4 text-[#72B626] rounded focus:ring-0 cursor-pointer"
+                    className="w-4 h-4 text-[var(--brand-green)] rounded focus:ring-0 cursor-pointer"
                   />
                 </label>
 
                 <label className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-100 cursor-pointer">
                   <div>
-                    <span className="text-xs font-bold text-gray-900 block">Mensajes y Comentarios</span>
+                    <span className="text-xs font-bold text-gray-900 block">Mensajes y comentarios</span>
                     <span className="text-[11px] text-gray-500">Avisos de nuevos chats o consultas en tus proyectos</span>
                   </div>
                   <input
                     type="checkbox"
                     checked={preferences.commentAlerts}
                     onChange={(e) => setPreferences({ ...preferences, commentAlerts: e.target.checked })}
-                    className="w-4 h-4 text-[#72B626] rounded focus:ring-0 cursor-pointer"
+                    className="w-4 h-4 text-[var(--brand-green)] rounded focus:ring-0 cursor-pointer"
                   />
                 </label>
               </div>
@@ -711,7 +676,7 @@ export function NotificationsPage() {
                   type="checkbox"
                   checked={preferences.milestoneUpdates}
                   onChange={(e) => setPreferences({ ...preferences, milestoneUpdates: e.target.checked })}
-                  className="w-4 h-4 text-[#72B626] rounded focus:ring-0 cursor-pointer"
+                  className="w-4 h-4 text-[var(--brand-green)] rounded focus:ring-0 cursor-pointer"
                 />
               </label>
 
@@ -733,9 +698,9 @@ export function NotificationsPage() {
                 <button
                   type="submit"
                   disabled={!prefsLoaded || loadingPrefs || savingPrefs || prefsSuccess}
-                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#72B626] hover:bg-[#5e9620] cursor-pointer shadow-sm border-none disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] cursor-pointer shadow-sm border-none disabled:opacity-50"
                 >
-                  {savingPrefs ? 'Guardando...' : 'Guardar Cambios'}
+                  {savingPrefs ? 'Guardando...' : 'Guardar cambios'}
                 </button>
               </div>
             </form>

@@ -78,9 +78,11 @@ export interface CampaignMilestone {
 }
 
 export interface CreateCampaignMilestoneDto {
+  clientId?: string;
   title: string;
-  description?: string;
-  targetDate?: string;
+  description?: string | null;
+  targetDate?: string | null;
+  completedDate?: string | null;
   status?: MilestoneStatus;
   progressPercentage?: number;
   sortOrder?: number;
@@ -88,9 +90,9 @@ export interface CreateCampaignMilestoneDto {
 
 export interface UpdateCampaignMilestoneDto {
   title?: string;
-  description?: string;
-  targetDate?: string;
-  completedDate?: string;
+  description?: string | null;
+  targetDate?: string | null;
+  completedDate?: string | null;
   status?: MilestoneStatus;
   progressPercentage?: number;
   sortOrder?: number;
@@ -109,8 +111,9 @@ export interface FundingPlanItem {
 }
 
 export interface CreateFundingPlanItemDto {
+  id?: string;
   category: string;
-  description?: string;
+  description?: string | null;
   amount: number;
   percentage?: number;
   sortOrder?: number;
@@ -119,6 +122,12 @@ export interface CreateFundingPlanItemDto {
 export type MovementType = 'income' | 'expense';
 
 export interface CampaignFinancialMovement {
+  source?: 'manual' | 'investment' | 'refund' | 'legacy';
+  investmentId?: string | null;
+  hasBeenReviewed?: boolean;
+  reviewedAt?: string | null;
+  reviewedBy?: string | null;
+  reviewNotes?: string | null;
   id: string;
   campaignId: string;
   createdBy?: string;
@@ -137,6 +146,7 @@ export interface CampaignFinancialMovement {
 }
 
 export interface CreateFinancialMovementDto {
+  clientId?: string;
   type: MovementType;
   concept: string;
   category: string;
@@ -176,11 +186,11 @@ export interface CreateCampaignDto {
   description: string;
   shortDescription?: string;
   goalAmount: number;
-  endDate?: string;
+  endDate?: string | null;
   categoryIds?: string[];
   rewards?: CreateRewardTierDto[];
   fundingPlan?: CreateFundingPlanItemDto[];
-  videoUrl?: string;
+  videoUrl?: string | null;
 }
 
 
@@ -329,11 +339,20 @@ export interface UpdateRewardTierDto extends Partial<CreateRewardTierDto> {
 
 export interface RewardClaim {
   investment_status?: string;
+  refunded_amount?: number;
   allowed_statuses?: string[];
   claim_id: string;
   claim_status: string;
   tracking_number: string | null;
   tracking_url: string | null;
+  incidents?: {
+    id: string;
+    status: 'open' | 'resolved';
+    description: string;
+    reported_at: string;
+    resolution: string | null;
+    resolved_at: string | null;
+  }[];
   investment_id: string;
   amount: number;
   invested_at: string;

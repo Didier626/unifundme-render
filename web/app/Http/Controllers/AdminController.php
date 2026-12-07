@@ -203,12 +203,17 @@ class AdminController extends Controller
     public function reviewKyc(Request $r, EntrepreneurProfile $profile, Notifier $notifier)
     {
         $data = $r->validate(['action' => 'required|in:approve,reject', 'reason' => 'nullable|string|max:2000']);
-        abort_unless($profile->kyc_status === 'pending', 422, 'El perfil no tiene un KYC pendiente.');
-        $approved = $data['action'] === 'approve';
-        $profile->update(['kyc_status' => $approved ? 'approved' : 'rejected', 'identity_verified' => $approved, 'identity_verified_at' => $approved ? now() : null, 'kyc_rejection_reason' => $approved ? null : ($data['reason'] ?? null)]);
-        $notifier->send($profile->user_id, 'kyc_reviewed', 'Verificación de identidad revisada', $approved ? 'Tu identidad fue verificada.' : ('Verificación rechazada. '.($data['reason'] ?? '')));
+        return DB::transaction(function () use ($profile, $data, $notifier) {
+            $current = EntrepreneurProfile::whereKey($profile->id)->lockForUpdate()->firstOrFail();
+            if ($current->kyc_status !== 'pending') {
+                return response()->json(['message' => 'El perfil no tiene un KYC pendiente.', 'code' => 'KYC_ALREADY_REVIEWED'], 422);
+            }
+            $approved = $data['action'] === 'approve';
+            $current->update(['kyc_status' => $approved ? 'approved' : 'rejected', 'identity_verified' => $approved, 'identity_verified_at' => $approved ? now() : null, 'kyc_rejection_reason' => $approved ? null : ($data['reason'] ?? null)]);
+            $notifier->send($current->user_id, 'kyc_reviewed', 'Verificación de identidad revisada', $approved ? 'Tu identidad fue verificada.' : ('Verificación rechazada. '.($data['reason'] ?? '')));
 
-        return Api::ok(PrivateFileLinks::profileData($profile->fresh()), 200, false);
+            return Api::ok(PrivateFileLinks::profileData($current->fresh()), 200, false);
+        });
     }
 
     public function reviewDocument(Request $r, Campaign $campaign, CampaignDocument $document, Notifier $notifier)
@@ -513,7 +518,7 @@ class AdminController extends Controller
         $movements = $campaign->financialMovements()->with(['creator', 'reviewer'])->get();
         $expenses = $movements->where('type', 'expense');
 
-        $comparison = $fundingPlans->map(function ($plan) use ($expenses) {
+        $comparison = $fundingPlans->map(function ($plan) use ($expenses, $campaign) {
             $categoryExpenses = $expenses->where('category', $plan->category);
             $spent = (float) $categoryExpenses->sum('amount');
             $budget = (float) $plan->amount;
@@ -525,7 +530,7 @@ class AdminController extends Controller
                 'category' => $plan->category,
                 'description' => $plan->description,
                 'budgetedAmount' => $budget,
-                'budgetedPercentage' => (float) $plan->percentage,
+                'budgetedPercentage' => \App\Services\FundingPlanBudget::percentage($plan->amount, $campaign->goal_amount),
                 'spentAmount' => $spent,
                 'variance' => $variance,
                 'isOverbudget' => $isOverbudget,

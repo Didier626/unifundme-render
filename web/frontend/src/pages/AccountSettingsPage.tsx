@@ -1,21 +1,20 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Settings,
   Eye,
   EyeOff,
   ShieldCheck,
   User,
-  LogOut,
-  AlertTriangle,
   ChevronRight,
   CheckCircle,
   XCircle,
   Clock,
+  AlertTriangle,
 } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../hooks/useAuth';
-import { changePassword, logout } from '../api/auth.api';
+import { changePassword } from '../api/auth.api';
 import { getApiErrorMessage } from '../utils/apiError';
 import { EmailVerificationControls } from '../components/EmailVerificationControls';
 
@@ -42,7 +41,7 @@ function PasswordStrengthBar({ password }: { password: string }) {
   const score = [hasLength, hasUpper, hasNumber, hasSpecial].filter(Boolean).length;
 
   const labels = ['', 'Muy débil', 'Débil', 'Buena', 'Fuerte'];
-  const colors = ['', 'bg-red-400', 'bg-orange-400', 'bg-yellow-400', 'bg-[#72B626]'];
+  const colors = ['', 'bg-red-400', 'bg-orange-400', 'bg-yellow-400', 'bg-[var(--brand-green)]'];
 
   if (!password) return null;
 
@@ -58,7 +57,7 @@ function PasswordStrengthBar({ password }: { password: string }) {
           />
         ))}
       </div>
-      <p className={`text-[11px] font-medium ${score <= 1 ? 'text-red-500' : score === 2 ? 'text-orange-500' : score === 3 ? 'text-yellow-600' : 'text-[#72B626]'}`}>
+      <p className={`text-[11px] font-medium ${score <= 1 ? 'text-red-500' : score === 2 ? 'text-orange-500' : score === 3 ? 'text-yellow-600' : 'text-[var(--brand-green)]'}`}>
         {password ? labels[score] : ''}
       </p>
     </div>
@@ -78,8 +77,7 @@ function Skeleton() {
   );
 }
 
-export function AccountSettingsPage() {
-  const navigate = useNavigate();
+export function AccountSettingsPage({ administrative = false }: { administrative?: boolean } = {}) {
   const { user, loading, error: authError, refreshUser } = useAuth();
 
   // Formulario cambio de contraseña
@@ -93,16 +91,12 @@ export function AccountSettingsPage() {
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState(false);
 
-  // Confirmación de logout
-  const [logoutConfirm, setLogoutConfirm] = useState(false);
-  const [logoutLoading, setLogoutLoading] = useState(false);
-
   const userRole = localStorage.getItem('userRole');
-  const profilePath = userRole === 'entrepreneur' ? '/entrepreneur-profile' : '/profile';
+  const profilePath = administrative ? '/admin/profile' : userRole === 'entrepreneur' ? '/entrepreneur-profile' : '/profile';
   const profileLabel =
-    userRole === 'entrepreneur' ? 'Perfil de Emprendedor' : 'Perfil de Donador';
+    administrative ? 'Perfil administrativo' : userRole === 'entrepreneur' ? 'Perfil de emprendedor' : 'Perfil de donador';
   const profileDesc =
-    userRole === 'entrepreneur'
+    administrative ? 'Consulta y actualiza la información de tu cuenta administrativa.' : userRole === 'entrepreneur'
       ? 'Gestiona tu información como emprendedor, tus campañas y datos de contacto.'
       : 'Gestiona tu información como donador, historial de inversiones y preferencias.';
 
@@ -146,34 +140,24 @@ export function AccountSettingsPage() {
     }
   };
 
-  const handleLogout = async () => {
-    setLogoutLoading(true);
-    try {
-      await logout();
-    } catch {
-      // La sesión local se limpia aunque el servidor no responda.
-    }
-    navigate('/login');
-  };
-
   const inputClass =
-    'w-full px-4 py-2.5 rounded-xl border border-gray-200 text-[14px] text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#72B626]/30 focus:border-[#72B626] transition-all placeholder-gray-400';
+    'w-full px-4 py-2.5 rounded-xl border border-gray-200 text-[14px] text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-[var(--brand-green)]/30 focus:border-[var(--brand-green)] transition-all placeholder-gray-400';
 
   return (
     <div
       className="min-h-screen bg-gray-50"
       style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
     >
-      <Navbar />
+      {!administrative && <Navbar />}
 
       <div className="max-w-2xl mx-auto px-4 py-10 space-y-6">
         {/* Header */}
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#72B626]/10 flex items-center justify-center flex-shrink-0">
-            <Settings size={22} className="text-[#72B626]" strokeWidth={2} />
+          <div className="w-11 h-11 rounded-2xl bg-[var(--brand-green)]/10 flex items-center justify-center flex-shrink-0">
+            <Settings size={22} className="text-[var(--brand-green)]" strokeWidth={2} />
           </div>
           <div>
-            <h1 className="text-[22px] font-bold text-gray-900">Configuración de Cuenta</h1>
+            <h1 className="text-[22px] font-bold text-gray-900">Configuración de cuenta</h1>
             {user && (
               <p className="text-[13px] text-gray-500 mt-0.5">{user.email}</p>
             )}
@@ -191,22 +175,22 @@ export function AccountSettingsPage() {
 
         {!loading && user && (
           <>
-            {/* ── Sección Seguridad y Acceso ── */}
+            {/* ── Sección Seguridad y acceso ── */}
             <section className="bg-white rounded-[24px] border border-gray-100 shadow-sm p-6 space-y-5">
               <div className="flex items-center gap-2">
-                <ShieldCheck size={18} className="text-[#72B626]" strokeWidth={2} />
-                <h2 className="text-[15px] font-semibold text-gray-800">Seguridad y Acceso</h2>
+                <ShieldCheck size={18} className="text-[var(--brand-green)]" strokeWidth={2} />
+                <h2 className="text-[15px] font-semibold text-gray-800">Seguridad y acceso</h2>
               </div>
 
               {/* Email */}
               <div className="space-y-1">
-                <label className="text-[12px] font-medium text-gray-500 uppercase tracking-wide">
+                <label className="text-[12px] font-medium text-gray-500 tracking-wide">
                   Correo electrónico
                 </label>
                 <div className="flex items-center gap-2">
                   <span className="text-[14px] text-gray-800 font-medium">{user.email}</span>
                   {user.emailVerified ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#f0fae4] text-[#4a7f1a] text-[11px] font-semibold">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--neutral-100)] text-[var(--brand-green-700)] text-[11px] font-semibold">
                       <CheckCircle size={11} strokeWidth={2.5} />
                       Verificado
                     </span>
@@ -220,18 +204,18 @@ export function AccountSettingsPage() {
               </div>
 
               {/* Proveedor OAuth */}
-              {!user.emailVerified && <EmailVerificationControls onRefresh={refreshUser} />}
+              {!user.emailVerified && <EmailVerificationControls onRefresh={refreshUser} administrative={administrative} />}
               {isGoogleUser && (
                 <div className="space-y-1">
-                  <label className="text-[12px] font-medium text-gray-500 uppercase tracking-wide">
+                  <label className="text-[12px] font-medium text-gray-500 tracking-wide">
                     Método de acceso
                   </label>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-[12px] font-semibold">
                     <svg className="w-3.5 h-3.5" viewBox="0 0 48 48" fill="none">
-                      <path d="M44.5 20H24v8.5h11.8C34.3 33.3 30 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.1 8 3l6-6C34.5 6.3 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20c11 0 20-8 20-20 0-1.3-.2-2.7-.5-4z" fill="#FFC107"/>
-                      <path d="M6.3 14.7l7 5.1C15.2 16.2 19.3 13.5 24 13.5c3.1 0 5.9 1.1 8 3l6-6C34.5 6.3 29.6 4 24 4c-7.7 0-14.4 4.4-17.7 10.7z" fill="#FF3D00"/>
-                      <path d="M24 44c5.5 0 10.4-2 14-5.2l-6.5-5.5C29.5 35.2 27 36 24 36c-5.9 0-10.9-3.8-12.7-9.1l-7 5.4C7.7 39.7 15.3 44 24 44z" fill="#4CAF50"/>
-                      <path d="M44.5 20H24v8.5h11.8C34.9 31.5 32.7 33.5 30 34.8l6.5 5.5C40.9 37 44.5 31 44.5 24c0-1.3-.2-2.7-.5-4z" fill="#1976D2"/>
+                      <path d="M44.5 20H24v8.5h11.8C34.3 33.3 30 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.1 8 3l6-6C34.5 6.3 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20c11 0 20-8 20-20 0-1.3-.2-2.7-.5-4z" fill="var(--brand-wine-500)"/>
+                      <path d="M6.3 14.7l7 5.1C15.2 16.2 19.3 13.5 24 13.5c3.1 0 5.9 1.1 8 3l6-6C34.5 6.3 29.6 4 24 4c-7.7 0-14.4 4.4-17.7 10.7z" fill="var(--brand-wine-500)"/>
+                      <path d="M24 44c5.5 0 10.4-2 14-5.2l-6.5-5.5C29.5 35.2 27 36 24 36c-5.9 0-10.9-3.8-12.7-9.1l-7 5.4C7.7 39.7 15.3 44 24 44z" fill="var(--brand-green-400)"/>
+                      <path d="M44.5 20H24v8.5h11.8C34.9 31.5 32.7 33.5 30 34.8l6.5 5.5C40.9 37 44.5 31 44.5 24c0-1.3-.2-2.7-.5-4z" fill="var(--brand-green-400)"/>
                     </svg>
                     Cuenta Google
                   </span>
@@ -240,7 +224,7 @@ export function AccountSettingsPage() {
 
               {/* Último acceso */}
               <div className="space-y-1">
-                <label className="text-[12px] font-medium text-gray-500 uppercase tracking-wide flex items-center gap-1">
+                <label className="text-[12px] font-medium text-gray-500 tracking-wide flex items-center gap-1">
                   <Clock size={11} strokeWidth={2} />
                   Último acceso
                 </label>
@@ -350,7 +334,7 @@ export function AccountSettingsPage() {
                       </div>
                     )}
                     {pwSuccess && (
-                      <div className="flex items-center gap-2 p-3 rounded-xl bg-[#f0fae4] border border-[#c3e89a] text-[#4a7f1a] text-[12px]">
+                      <div className="flex items-center gap-2 p-3 rounded-xl bg-[var(--neutral-100)] border border-[var(--brand-green-200)] text-[var(--brand-green-700)] text-[12px]">
                         <CheckCircle size={14} />
                         ¡Contraseña actualizada! Las demás sesiones se cerraron.
                       </div>
@@ -359,7 +343,7 @@ export function AccountSettingsPage() {
                     <button
                       type="submit"
                       disabled={pwLoading}
-                      className="w-full py-2.5 rounded-xl bg-[#72B626] hover:bg-[#4a7f1a] text-white text-[14px] font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                      className="w-full py-2.5 rounded-xl bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white text-[14px] font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
                       {pwLoading ? (
                         <>
@@ -378,78 +362,33 @@ export function AccountSettingsPage() {
               </div>
             </section>
 
-            {/* ── Sección Mi Perfil ── */}
+            {/* ── Sección Mi perfil ── */}
             <section className="bg-white rounded-[24px] border border-gray-100 shadow-sm p-6">
               <div className="flex items-center gap-2 mb-4">
-                <User size={18} className="text-[#72B626]" strokeWidth={2} />
-                <h2 className="text-[15px] font-semibold text-gray-800">Mi Perfil</h2>
+                <User size={18} className="text-[var(--brand-green)]" strokeWidth={2} />
+                <h2 className="text-[15px] font-semibold text-gray-800">Mi perfil</h2>
               </div>
 
               <p className="text-[13px] text-gray-500 mb-4">{profileDesc}</p>
 
               <Link
                 to={profilePath}
-                className="flex items-center justify-between px-4 py-3 rounded-xl border border-gray-200 hover:border-[#72B626] hover:bg-[#f9fef2] transition-all group"
+                className="flex items-center justify-between px-4 py-3 rounded-xl border border-gray-200 hover:border-[var(--brand-green)] hover:bg-[var(--neutral-50)] transition-all group"
                 style={{ textDecoration: 'none' }}
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#72B626]/10 flex items-center justify-center">
-                    <User size={15} className="text-[#72B626]" strokeWidth={2} />
+                  <div className="w-8 h-8 rounded-lg bg-[var(--brand-green)]/10 flex items-center justify-center">
+                    <User size={15} className="text-[var(--brand-green)]" strokeWidth={2} />
                   </div>
-                  <span className="text-[14px] font-medium text-gray-700 group-hover:text-[#4a7f1a]">
+                  <span className="text-[14px] font-medium text-gray-700 group-hover:text-[var(--brand-green-700)]">
                     {profileLabel}
                   </span>
                 </div>
-                <ChevronRight size={16} className="text-gray-400 group-hover:text-[#72B626]" />
+                <ChevronRight size={16} className="text-gray-400 group-hover:text-[var(--brand-green)]" />
               </Link>
             </section>
 
-            {/* ── Zona de Peligro ── */}
-            <section className="bg-white rounded-[24px] border border-red-100 shadow-sm p-6">
-              <div className="flex items-center gap-2 mb-4">
-                <AlertTriangle size={18} className="text-red-600" strokeWidth={2} />
-                <h2 className="text-[15px] font-semibold text-gray-800">Zona de Peligro</h2>
-              </div>
 
-              {!logoutConfirm ? (
-                <button
-                  onClick={() => setLogoutConfirm(true)}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 text-[14px] font-medium transition-colors cursor-pointer"
-                >
-                  <LogOut size={16} strokeWidth={2} />
-                  Cerrar sesión
-                </button>
-              ) : (
-                <div className="flex flex-col gap-3 p-4 rounded-xl bg-red-50 border border-red-100">
-                  <p className="text-[13px] text-red-700 font-medium">
-                    ¿Estás seguro de que quieres cerrar sesión?
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={handleLogout}
-                      disabled={logoutLoading}
-                      className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] font-semibold transition-colors disabled:opacity-60 flex items-center gap-1.5"
-                    >
-                      {logoutLoading ? (
-                        <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
-                        </svg>
-                      ) : (
-                        <LogOut size={13} />
-                      )}
-                      Sí, cerrar sesión
-                    </button>
-                    <button
-                      onClick={() => setLogoutConfirm(false)}
-                      className="px-4 py-2 rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 text-[13px] font-medium transition-colors"
-                    >
-                      Cancelar
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
           </>
         )}
       </div>

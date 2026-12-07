@@ -84,7 +84,7 @@ export async function getMessages(
 ): Promise<Message[]> {
   const params: Record<string, unknown> = { limit };
   if (beforeId) params.beforeId = beforeId;
-  const { data } = await api.get(`/chat/conversations/${conversationId}/messages`, { params });
+  const { data } = await api.get(`/chat/conversations/${conversationId}/messages`, { params, timeout: 15000 });
   return data.data;
 }
 

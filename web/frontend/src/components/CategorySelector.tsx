@@ -70,15 +70,15 @@ export function CategorySelector({ selected, onChange }: Props) {
   if (loading) {
     return (
       <div className="py-10 flex flex-col items-center justify-center gap-4">
-        <div className="w-8 h-8 border-4 border-slate-200 border-t-[#72B626] rounded-full animate-spin" />
-        <span className="text-[11px] font-black uppercase text-slate-400 tracking-widest leading-none">Cargando sectores...</span>
+        <div className="w-8 h-8 border-4 border-slate-200 border-t-[var(--brand-green)] rounded-full animate-spin" />
+        <span className="text-[11px] font-black text-slate-400 tracking-widest leading-none">Cargando sectores...</span>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-red-50 border border-red-100 text-[#c62828] p-4 rounded-xl text-[13px] font-bold flex items-center gap-2">
+      <div className="bg-red-50 border border-red-100 text-[var(--brand-wine-500)] p-4 rounded-xl text-[13px] font-bold flex items-center gap-2">
         <AlertCircle size={16} strokeWidth={2.5} /> {error}
       </div>
     );
@@ -87,7 +87,7 @@ export function CategorySelector({ selected, onChange }: Props) {
   return (
     <div className="flex flex-col gap-4 font-['Plus Jakarta Sans',sans-serif]">
       {/* Contador de seleccionados */}
-      <p className="text-[13px] font-bold text-slate-500 uppercase tracking-tight ml-1">
+      <p className="text-[13px] font-bold text-slate-500 tracking-tight ml-1">
         {selected.length === 0
           ? 'Selecciona los sectores de tu interés'
           : `${selected.length} sector${selected.length > 1 ? 'es' : ''} seleccionado${selected.length > 1 ? 's' : ''}`}
@@ -98,7 +98,7 @@ export function CategorySelector({ selected, onChange }: Props) {
         {categories.map((cat) => {
           const isSelected = selected.includes(cat.id);
           const IconComponent = CATEGORY_ICONS[cat.name] ?? Pin;
-          const chipColor = cat.color ?? '#72B626';
+          const chipColor = cat.color ?? 'var(--brand-green)';
           
           return (
             <button
@@ -108,17 +108,17 @@ export function CategorySelector({ selected, onChange }: Props) {
               className={`
                 flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 cursor-pointer border-[1.5px] shadow-sm active:scale-95 text-left group
                 ${isSelected 
-                  ? 'bg-white font-black text-[#1c2b1e] border-[#72B626] shadow-md translate-y-[-2px]' 
-                  : 'bg-gray-50/50 border-gray-100 text-slate-500 hover:bg-white hover:border-[#72B626]'
+                  ? 'bg-white font-black text-[var(--neutral-900)] border-[var(--brand-green)] shadow-md translate-y-[-2px]'
+                  : 'bg-gray-50/50 border-gray-100 text-slate-500 hover:bg-white hover:border-[var(--brand-green)]'
                 }
               `}
               onClick={() => toggle(cat.id)}
               aria-pressed={isSelected}
             >
-              <span className={`transition-transform group-hover:scale-110 ${isSelected ? 'text-[#72B626]' : 'text-slate-400'}`}>
+              <span className={`transition-transform group-hover:scale-110 ${isSelected ? 'text-[var(--brand-green)]' : 'text-slate-400'}`}>
                  <IconComponent size={18} strokeWidth={isSelected ? 2.5 : 2} />
               </span>
-              <span className="text-[11px] uppercase tracking-wider flex-1 truncate font-bold">{cat.displayName}</span>
+              <span className="text-[11px] tracking-wider flex-1 truncate font-bold">{cat.displayName}</span>
               {isSelected && (
                 <div 
                   className="w-4 h-4 rounded-full flex items-center justify-center text-white shrink-0"

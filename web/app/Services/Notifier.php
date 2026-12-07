@@ -28,20 +28,22 @@ class Notifier
         ?string $referenceType = 'campaign',
         ?string $actionUrl = null,
         array $data = [],
-        string $channel = 'in_app'
+        string $channel = 'in_app',
+        ?array $deliveryContext = null
     ): ?Notification {
         $user = User::find($userId);
         if (! $user) {
             return null;
         }
 
-        return DB::transaction(function () use ($user, $userId, $code, $title, $body, $campaignId, $referenceType, $actionUrl, $data, $channel) {
+        return DB::transaction(function () use ($user, $userId, $code, $title, $body, $campaignId, $referenceType, $actionUrl, $data, $channel, $deliveryContext) {
             $url = $actionUrl ?: ($campaignId ? '/campaign/'.$campaignId : null);
             if (in_array($channel, ['in_app', 'email'], true) && NotificationPreferences::supportsEmail($code)
                 && NotificationPreferences::allows($user, $code, 'email') && app(ActivityMailChannel::class)->status($user)['available']) {
                 $delivery = ActivityEmailDelivery::create([
                     'user_id' => $userId, 'email' => $user->email, 'type_code' => $code,
                     'title' => $title, 'body' => $body, 'action_url' => $url,
+                    'delivery_context' => $deliveryContext,
                 ]);
                 DB::afterCommit(fn () => app(ActivityMailOutbox::class)->dispatch($delivery));
             }
@@ -175,18 +177,7 @@ class Notifier
      */
     public function campaignUpdatePublished(Campaign $campaign, CampaignUpdate $update): int
     {
-        $investorIds = $campaign->investments()
-            ->where('status', 'completed')
-            ->pluck('investor_id')
-            ->unique();
-
-        return $this->sendToMany(
-            $investorIds,
-            'campaign_update',
-            'Nuevo avance de campaña',
-            "{$campaign->title}: {$update->title}",
-            $campaign->id
-        );
+        return app(CampaignFollowing::class)->updatePublished($campaign, $update);
     }
 
     /**

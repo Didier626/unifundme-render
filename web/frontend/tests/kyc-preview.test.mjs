@@ -1,7 +1,7 @@
 import test, { beforeEach, afterEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import ts from 'typescript';
 import { JSDOM } from 'jsdom';
 import { act, createElement, useState } from 'react';
@@ -19,8 +19,10 @@ URL.revokeObjectURL = () => {};
 const { createRoot } = await import('react-dom/client');
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (['/KycFileViewer', '/InfoHint'].some(path => specifier.endsWith(path))) return nextResolve(specifier + '.tsx', context);
-    if (['/kycFiles', '/entrepreneur.api'].some(path => specifier.endsWith(path))) return nextResolve(specifier + '.ts', context);
+    if (specifier.startsWith('.') && context.parentURL?.includes('/frontend/src/')) for (const extension of ['.ts', '.tsx']) {
+      const url = new URL(specifier + extension, context.parentURL);
+      if (existsSync(url)) return {url: url.href, shortCircuit: true};
+    }
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {

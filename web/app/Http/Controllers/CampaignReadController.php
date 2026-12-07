@@ -7,6 +7,8 @@ use App\Models\CampaignDocument;
 use App\Models\CampaignMilestone;
 use App\Models\CampaignUpdate;
 use App\Services\CampaignFinance;
+use App\Services\CampaignTeamPermissions;
+use App\Services\FundingPlanBudget;
 use App\Support\Api;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\Request;
@@ -55,14 +57,14 @@ class CampaignReadController extends Controller
     {
         $this->authorizePublic($campaign);
 
-        return Api::ok($campaign->fundingPlan()->get(['id', 'campaign_id', 'category', 'description', 'amount', 'percentage', 'sort_order', 'created_at', 'updated_at']));
+        return Api::ok(FundingPlanBudget::present($campaign));
     }
 
     public function fundingPlan(Request $request, Campaign $campaign)
     {
         CampaignController::authorizeOwner($request, $campaign, true);
 
-        return Api::ok($campaign->fundingPlan);
+        return Api::ok(FundingPlanBudget::present($campaign));
     }
 
     public function publicFinancialLedger(Campaign $campaign, CampaignFinance $finance)
@@ -88,7 +90,7 @@ class CampaignReadController extends Controller
 
     public function milestones(Request $request, Campaign $campaign)
     {
-        CampaignController::authorizeOwner($request, $campaign, true);
+        CampaignTeamPermissions::authorize($request, $campaign, 'manageMilestones', allowAdmin: true);
 
         return Api::ok($this->milestonesQuery($campaign, false)->get());
     }
@@ -102,7 +104,7 @@ class CampaignReadController extends Controller
 
     public function milestone(Request $request, Campaign $campaign, string $milestone)
     {
-        CampaignController::authorizeOwner($request, $campaign, true);
+        CampaignTeamPermissions::authorize($request, $campaign, 'manageMilestones', allowAdmin: true);
 
         return Api::ok($this->milestonesQuery($campaign, false)->findOrFail($milestone));
     }
@@ -119,7 +121,7 @@ class CampaignReadController extends Controller
 
     public function updates(Request $request, Campaign $campaign)
     {
-        CampaignController::authorizeOwner($request, $campaign, true);
+        CampaignTeamPermissions::authorize($request, $campaign, 'publishUpdates', allowAdmin: true);
 
         return Api::ok($this->updatesQuery($campaign, false)->get());
     }

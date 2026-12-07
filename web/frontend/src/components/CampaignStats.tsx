@@ -13,7 +13,7 @@ interface Props {
 export function CampaignStats({ currentAmount, goalAmount, currency, endDate, investorCount }: Props) {
   const now = useClock();
   const rowClass = "flex justify-between items-center py-1 font-['Plus Jakarta Sans',sans-serif]";
-  const labelClass = "text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-1.5";
+  const labelClass = "text-[11px] font-black text-slate-400 tracking-widest flex items-center gap-1.5";
   const valueClass = "text-[13px] font-bold text-slate-900";
 
   let daysRemaining: number | null = null;
@@ -26,10 +26,10 @@ export function CampaignStats({ currentAmount, goalAmount, currency, endDate, in
     <div className="flex flex-col gap-1">
       <div className={rowClass}>
         <span className={labelClass}>Recaudado</span>
-        <span className={`${valueClass} text-[#72B626]`}>{formatCampaignCurrency(currentAmount, currency)}</span>
+        <span className={`${valueClass} text-[var(--brand-green)]`}>{formatCampaignCurrency(currentAmount, currency)}</span>
       </div>
       <div className={rowClass}>
-        <span className={labelClass}>Meta Objetivo</span>
+        <span className={labelClass}>Meta objetivo</span>
         <span className={valueClass}>{formatCampaignCurrency(goalAmount, currency)}</span>
       </div>
       {investorCount !== undefined && (
@@ -45,7 +45,7 @@ export function CampaignStats({ currentAmount, goalAmount, currency, endDate, in
         <div className={rowClass}>
           <span className={labelClass}>
             <Calendar size={12} strokeWidth={2.5} />
-            Días Restantes
+            Días restantes
           </span>
           <span className={valueClass}>
             {daysRemaining !== null ? (daysRemaining > 0 ? daysRemaining : 'Finalizada') : '∞'}

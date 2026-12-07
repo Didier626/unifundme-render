@@ -43,7 +43,7 @@ export function PasswordRecoveryPage({ reset = false }: { reset?: boolean }) {
     finally { pending.current = false; setBusy(false); }
   }
 
-  const inputClass = 'w-full rounded-xl border border-gray-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-[#72B626] disabled:opacity-60';
+  const inputClass = 'w-full rounded-xl border border-gray-300 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-[var(--brand-green)] disabled:opacity-60';
   return (
     <main className="min-h-screen bg-gray-50 flex items-center justify-center px-5 py-12">
       <div className="w-full max-w-md rounded-2xl bg-white border border-gray-200 p-8 shadow-sm space-y-5">
@@ -61,11 +61,11 @@ export function PasswordRecoveryPage({ reset = false }: { reset?: boolean }) {
               <p className="text-xs text-gray-500">Entre 8 y 128 caracteres, con al menos una mayúscula y un número.</p>
               <div><label htmlFor="confirm-password" className="block text-sm font-semibold mb-2">Confirmar contraseña</label><input id="confirm-password" type="password" autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} disabled={busy} className={inputClass} /></div>
             </> : <div><label htmlFor="recovery-email" className="block text-sm font-semibold mb-2">Correo electrónico</label><input id="recovery-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} disabled={busy} className={inputClass} /></div>}
-            <button type="submit" disabled={busy} className="w-full rounded-xl bg-[#72B626] py-3 font-semibold text-white disabled:opacity-60">{busy ? 'Procesando...' : reset ? 'Guardar nueva contraseña' : 'Enviar enlace de recuperación'}</button>
+            <button type="submit" disabled={busy} className="w-full rounded-xl bg-[var(--brand-green)] py-3 font-semibold text-white disabled:opacity-60">{busy ? 'Procesando...' : reset ? 'Guardar nueva contraseña' : 'Enviar enlace de recuperación'}</button>
           </form>
         )}
-        {reset && <Link to="/forgot-password" className="block text-sm font-semibold text-[#4a7f1a] underline">Solicitar un nuevo enlace</Link>}
-        <Link to="/login" className="block text-sm text-gray-600 underline">Volver al inicio de sesión</Link>
+        {reset && <Link to="/forgot-password" className="action-button text-sm font-semibold text-[var(--brand-green-700)]">Solicitar un nuevo enlace</Link>}
+        <Link to="/login" className="action-button text-sm text-gray-600">Volver al inicio de sesión</Link>
       </div>
     </main>
   );

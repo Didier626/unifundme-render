@@ -12,6 +12,6 @@ const api = axios.create({
  * Endpoint público — no requiere JWT.
  */
 export async function getCategories(): Promise<Category[]> {
-  const { data } = await api.get<ApiSuccessResponse<Category[]>>('/categories');
+  const { data } = await api.get<ApiSuccessResponse<Category[]>>('/categories', { timeout: 15000 });
   return data.data;
 }

@@ -73,9 +73,9 @@ test('the preferences dialog displays the saved milestone switch alongside the o
   saved = { ...defaults, milestoneUpdates: false, commentAlerts: false };
   await open();
   assert.equal(checkbox('Hitos y avances').checked, false);
-  assert.equal(checkbox('Mensajes y Comentarios').checked, false);
-  assert.equal(checkbox('Inversiones y Aportes').checked, true);
-  assert.equal(checkbox('Estados de Campañas').checked, true);
+  assert.equal(checkbox('Mensajes y comentarios').checked, false);
+  assert.equal(checkbox('Inversiones y aportes').checked, true);
+  assert.equal(checkbox('Estados de campañas').checked, true);
 });
 
 test('changing milestone preferences sends the canonical field and preserves unrelated and per-event settings', async t => {

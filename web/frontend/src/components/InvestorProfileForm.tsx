@@ -1,7 +1,8 @@
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
+import { DONOR_PROFILE_TYPES, DONOR_PROFILE_NOTE } from '../utils/donorProfile.ts';
 import type { InvestorProfile } from '../types/investor.types';
 import { CategorySelector } from './CategorySelector';
 import { User, Scale, Home, CircleDollarSign, Target, Sparkles, Save } from 'lucide-react';
@@ -39,6 +40,7 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors },
   } = useForm<z.input<typeof schema>, unknown, FormValues>({
     resolver: zodResolver(schema),
@@ -59,6 +61,8 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
       maxInvestment: '',
     },
   });
+
+  const selectedType = useWatch({ control, name: 'investorType' }) || 'individual';
 
   // Pre-llenar formulario si ya existe perfil
   const [sourceProfile, setSourceProfile] = useState<InvestorProfile | null>(null);
@@ -87,10 +91,10 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
 
   }
 
-  const inputClass = "w-full border-gray-200 border-[1.5px] rounded-xl px-4 py-3 text-[15px] outline-none transition-all bg-gray-50/50 focus:bg-white focus:border-[#72B626] focus:ring-4 focus:ring-[#72B626]/10 placeholder:text-gray-400 font-medium";
-  const labelClass = "text-[12px] font-black text-slate-500 mb-2 block uppercase tracking-wider ml-1";
-  const sectionTitle = "text-[14px] font-black text-[#1c2b1e] border-b border-gray-100 pb-3 mb-6 uppercase tracking-widest flex items-center gap-2";
-  const errorClass = "border-[#c62828] focus:border-[#c62828] focus:ring-red-500/10 bg-red-50 focus:bg-red-50";
+  const inputClass = "w-full border-gray-200 border-[1.5px] rounded-xl px-4 py-3 text-[15px] outline-none transition-all bg-gray-50/50 focus:bg-white focus:border-[var(--brand-green)] focus:ring-4 focus:ring-[var(--brand-green)]/10 placeholder:text-gray-400 font-medium";
+  const labelClass = "text-[12px] font-black text-slate-500 mb-2 block tracking-wider ml-1";
+  const sectionTitle = "text-[14px] font-black text-[var(--neutral-900)] border-b border-gray-100 pb-3 mb-6 tracking-widest flex items-center gap-2";
+  const errorClass = "border-[var(--brand-wine-500)] focus:border-[var(--brand-wine-500)] focus:ring-red-500/10 bg-red-50 focus:bg-red-50";
 
   return (
     <form className="flex flex-col gap-12 font-['Plus Jakarta Sans',sans-serif]" onSubmit={handleSubmit((data) => onSubmit({ ...data, preferredCategories: selectedCategories }))} noValidate>
@@ -98,14 +102,14 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
       {/* ── DATOS PERSONALES ─────────────────────────────── */}
       <div className="flex flex-col">
         <div className={sectionTitle}>
-           <span className="w-8 h-8 rounded-lg bg-[#f0f9e0] text-[#72B626] flex items-center justify-center text-sm shadow-sm border border-gray-100">
+           <span className="w-8 h-8 rounded-lg bg-[var(--brand-green-50)] text-[var(--brand-green)] flex items-center justify-center text-sm shadow-sm border border-gray-100">
              <User size={16} strokeWidth={2.5} />
            </span>
-           Identidad & Trayectoria
+           Identidad y trayectoria
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="flex flex-col">
-            <label htmlFor="firstName" className={labelClass}>Nombre <span className="text-[#c62828]">*</span></label>
+            <label htmlFor="firstName" className={labelClass}>Nombre <span className="text-[var(--brand-wine-500)]">*</span></label>
             <input
               id="firstName"
               type="text"
@@ -113,11 +117,11 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
               className={`${inputClass} ${errors.firstName ? errorClass : ''}`}
               {...register('firstName')}
             />
-            {errors.firstName && <span className="text-[11px] font-bold text-[#c62828] mt-2 ml-1">{errors.firstName.message}</span>}
+            {errors.firstName && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{errors.firstName.message}</span>}
           </div>
 
           <div className="flex flex-col">
-            <label htmlFor="lastName" className={labelClass}>Apellido <span className="text-[#c62828]">*</span></label>
+            <label htmlFor="lastName" className={labelClass}>Apellido <span className="text-[var(--brand-wine-500)]">*</span></label>
             <input
               id="lastName"
               type="text"
@@ -125,11 +129,11 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
               className={`${inputClass} ${errors.lastName ? errorClass : ''}`}
               {...register('lastName')}
             />
-            {errors.lastName && <span className="text-[11px] font-bold text-[#c62828] mt-2 ml-1">{errors.lastName.message}</span>}
+            {errors.lastName && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{errors.lastName.message}</span>}
           </div>
 
           <div className="flex flex-col">
-            <label htmlFor="displayName" className={labelClass}>Nombre público (Avatar)</label>
+            <label htmlFor="displayName" className={labelClass}>Nombre público (avatar)</label>
             <input
               id="displayName"
               type="text"
@@ -141,15 +145,20 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
 
           <div className="flex flex-col relative">
             <label htmlFor="investorType" className={labelClass}>Tipo de perfil donador</label>
-            <select id="investorType" {...register('investorType')} className={`${inputClass} cursor-pointer appearance-none bg-[url('https://www.svgrepo.com/show/511116/dropdown.svg')] bg-[length:16px] bg-[right_1rem_center] bg-no-repeat`}>
-              <option value="individual">Individual</option>
-              <option value="institutional">Institucional</option>
-              <option value="angel">Donador Ángel</option>
+            <select id="investorType" aria-describedby="investor-type-help" {...register('investorType')} className={`${inputClass} cursor-pointer appearance-none bg-[url('https://www.svgrepo.com/show/511116/dropdown.svg')] bg-[length:16px] bg-[right_1rem_center] bg-no-repeat`}>
+              {Object.entries(DONOR_PROFILE_TYPES).map(([value, option]) => <option key={value} value={value}>{option.label}</option>)}
             </select>
+            <div id="investor-type-help" className="mt-3 space-y-2 rounded-xl bg-green-50 p-3 text-sm leading-relaxed text-slate-600">
+              <p>{DONOR_PROFILE_TYPES[selectedType].description}</p>
+              <details><summary className="cursor-pointer font-semibold text-green-800">Conocer los tres tipos de perfil</summary>
+                <dl className="mt-2 space-y-2">{Object.entries(DONOR_PROFILE_TYPES).map(([value, option]) => <div key={value}><dt className="font-semibold">{option.label}</dt><dd>{option.description}</dd></div>)}</dl>
+              </details>
+              <p className="text-xs">{DONOR_PROFILE_NOTE}</p>
+            </div>
           </div>
 
           <div className="flex flex-col md:col-span-2">
-            <label htmlFor="bio" className={labelClass}>Resumen de Trayectoria</label>
+            <label htmlFor="bio" className={labelClass}>Resumen de trayectoria</label>
             <textarea
               id="bio"
               rows={4}
@@ -164,10 +173,10 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
       {/* ── INFORMACIÓN FISCAL ───────────────────────────── */}
       <div className="flex flex-col">
         <div className={sectionTitle}>
-           <span className="w-8 h-8 rounded-lg bg-[#f0f9e0] text-[#72B626] flex items-center justify-center text-sm shadow-sm border border-gray-100">
+           <span className="w-8 h-8 rounded-lg bg-[var(--brand-green-50)] text-[var(--brand-green)] flex items-center justify-center text-sm shadow-sm border border-gray-100">
              <Scale size={16} strokeWidth={2.5} />
            </span>
-           Documentación de Capital
+           Documentación de capital
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="flex flex-col">
@@ -186,14 +195,14 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
       {/* ── DIRECCIÓN ────────────────────────────────────── */}
       <div className="flex flex-col">
         <div className={sectionTitle}>
-           <span className="w-8 h-8 rounded-lg bg-[#f0f9e0] text-[#1c2b1e] flex items-center justify-center text-sm shadow-sm border border-gray-100">
+           <span className="w-8 h-8 rounded-lg bg-[var(--brand-green-50)] text-[var(--neutral-900)] flex items-center justify-center text-sm shadow-sm border border-gray-100">
              <Home size={16} strokeWidth={2.5} />
            </span>
-           Residencia Operativa
+           Residencia operativa
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="flex flex-col md:col-span-2">
-            <label htmlFor="addressLine1" className={labelClass}>Dirección Principal</label>
+            <label htmlFor="addressLine1" className={labelClass}>Dirección principal</label>
             <input
               id="addressLine1"
               type="text"
@@ -204,7 +213,7 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
           </div>
 
           <div className="flex flex-col md:col-span-2">
-            <label htmlFor="addressLine2" className={labelClass}>Complemento (Apto, Bloque, Oficina)</label>
+            <label htmlFor="addressLine2" className={labelClass}>Complemento (apto, bloque, oficina)</label>
             <input
               id="addressLine2"
               type="text"
@@ -220,17 +229,17 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
           </div>
 
           <div className="flex flex-col">
-            <label htmlFor="state" className={labelClass}>Estado / Departamento</label>
+            <label htmlFor="state" className={labelClass}>Estado / departamento</label>
             <input id="state" type="text" placeholder="Antioquia" className={inputClass} {...register('state')} />
           </div>
 
           <div className="flex flex-col">
-            <label htmlFor="country" className={labelClass}>País de Residencia</label>
+            <label htmlFor="country" className={labelClass}>País de residencia</label>
             <input id="country" type="text" placeholder="Colombia" className={inputClass} {...register('country')} />
           </div>
 
           <div className="flex flex-col">
-            <label htmlFor="postalCode" className={labelClass}>Código Postal</label>
+            <label htmlFor="postalCode" className={labelClass}>Código postal</label>
             <input id="postalCode" type="text" placeholder="050001" className={inputClass} {...register('postalCode')} />
           </div>
         </div>
@@ -239,14 +248,14 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
       {/* ── PREFERENCIAS DE DONACIÓN ────────────────────── */}
       <div className="flex flex-col">
         <div className={sectionTitle}>
-           <span className="w-8 h-8 rounded-lg bg-[#aed581]/20 text-[#72B626] flex items-center justify-center text-sm shadow-sm border border-[#aed581]/50">
+           <span className="w-8 h-8 rounded-lg bg-[var(--brand-lime-300)]/20 text-[var(--brand-green)] flex items-center justify-center text-sm shadow-sm border border-[var(--brand-lime-300)]/50">
              <CircleDollarSign size={16} strokeWidth={2.5} />
            </span>
-           Límites de Capital
+           Límites de capital
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="flex flex-col">
-            <label htmlFor="minInvestment" className={labelClass}>Donación Mínima (Bs)</label>
+            <label htmlFor="minInvestment" className={labelClass}>Donación mínima (Bs)</label>
             <input
               id="minInvestment"
               type="number"
@@ -255,11 +264,11 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
               className={`${inputClass} ${errors.minInvestment ? errorClass : ''}`}
               {...register('minInvestment')}
             />
-            {errors.minInvestment && <span className="text-[11px] font-bold text-[#c62828] mt-2 ml-1">{String(errors.minInvestment.message)}</span>}
+            {errors.minInvestment && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{String(errors.minInvestment.message)}</span>}
           </div>
 
           <div className="flex flex-col">
-            <label htmlFor="maxInvestment" className={labelClass}>Capacidad Máxima (Bs)</label>
+            <label htmlFor="maxInvestment" className={labelClass}>Capacidad máxima (Bs)</label>
             <input
               id="maxInvestment"
               type="number"
@@ -268,7 +277,7 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
               className={`${inputClass} ${errors.maxInvestment ? errorClass : ''}`}
               {...register('maxInvestment')}
             />
-            {errors.maxInvestment && <span className="text-[11px] font-bold text-[#c62828] mt-2 ml-1">{String(errors.maxInvestment.message)}</span>}
+            {errors.maxInvestment && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{String(errors.maxInvestment.message)}</span>}
           </div>
         </div>
       </div>
@@ -276,10 +285,10 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
       {/* ── SECTORES DE INTERÉS ──────────────────────────── */}
       <div className="flex flex-col">
         <div className={sectionTitle}>
-           <span className="w-8 h-8 rounded-lg bg-[#f0f9e0] text-[#72B626] flex items-center justify-center text-sm shadow-sm border border-gray-100">
+           <span className="w-8 h-8 rounded-lg bg-[var(--brand-green-50)] text-[var(--brand-green)] flex items-center justify-center text-sm shadow-sm border border-gray-100">
              <Target size={16} strokeWidth={2.5} />
            </span>
-           Sectores de Interés Técnico
+           Sectores de interés técnico
         </div>
         <CategorySelector
           selected={selectedCategories}
@@ -292,25 +301,25 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
         <button
           type="submit"
           id="btn-save-profile"
-          className="bg-[#72B626] hover:bg-[#1c2b1e] text-white font-black px-12 py-4 rounded-xl transition-all active:scale-95 shadow-lg shadow-[#72B626]/20/20 border-none cursor-pointer flex items-center justify-center gap-3 disabled:opacity-50"
+          className="bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] text-white font-black px-12 py-4 rounded-xl transition-all active:scale-95 shadow-lg shadow-[var(--brand-green)]/20/20 border-none cursor-pointer flex items-center justify-center gap-3 disabled:opacity-50"
           disabled={saving}
         >
           {saving ? (
             <>
               <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              Sincronizando Cambios...
+              Sincronizando cambios...
             </>
           ) : (
             <>
               {isNew ? (
                 <>
                   <Sparkles size={20} strokeWidth={2.5} />
-                  Crear Perfil Corporativo
+                  Crear perfil corporativo
                 </>
               ) : (
                 <>
                   <Save size={20} strokeWidth={2.5} />
-                  Actualizar Perfil Corporativo
+                  Actualizar perfil corporativo
                 </>
               )}
             </>

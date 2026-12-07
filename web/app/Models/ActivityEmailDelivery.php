@@ -8,6 +8,6 @@ class ActivityEmailDelivery extends Record
 
     protected function casts(): array
     {
-        return ['queued_at' => 'datetime', 'sent_at' => 'datetime', 'attempts' => 'integer'];
+        return ['queued_at' => 'datetime', 'sent_at' => 'datetime', 'attempts' => 'integer', 'delivery_context' => 'array'];
     }
 }

@@ -55,7 +55,8 @@ class NotificationReadFilterTest extends TestCase
             foreach (['' => [$read->id, $unread->id], '?unread=true' => [$unread->id], '?unread=false' => [$read->id],
                 '?unread=1' => [$unread->id], '?unread=0' => [$read->id]] as $query => $ids) {
                 $response = $this->login($user)->getJson($route.$query)->assertOk()
-                    ->assertJsonPath('data.total', count($ids))->assertJsonPath('data.unreadCount', 1);
+                    ->assertJsonPath('data.total', count($ids))->assertJsonPath('data.unreadCount', 1)
+                    ->assertJsonPath('data.totalCount', 2);
                 $this->assertEqualsCanonicalizing($ids, array_column($response->json('data.notifications'), 'id'));
             }
         }
@@ -94,7 +95,7 @@ class NotificationReadFilterTest extends TestCase
             $response = $this->getJson('/api/v1/notifications/me?unread=false&typeCode=new_comment&q=Selected&limit=2&page='.$page)
                 ->assertOk()->assertJsonPath('data.total', 5)->assertJsonPath('data.totalPages', 3)
                 ->assertJsonPath('data.page', $page)->assertJsonPath('data.perPage', 2)
-                ->assertJsonPath('data.unreadCount', 1)->assertJsonCount($count, 'data.notifications');
+                ->assertJsonPath('data.unreadCount', 1)->assertJsonPath('data.totalCount', 8)->assertJsonCount($count, 'data.notifications');
             array_push($seen, ...array_column($response->json('data.notifications'), 'id'));
         }
         $this->assertSame($expected, $seen);

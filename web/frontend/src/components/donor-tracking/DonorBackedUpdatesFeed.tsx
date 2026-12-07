@@ -37,13 +37,13 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
       <div className="bg-white rounded-[24px] p-6 sm:p-8 border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <div className="flex items-center gap-2 mb-2">
-            <span className="px-3 py-1 rounded-full bg-green-50 text-[#72B626] text-[11px] font-black uppercase tracking-widest flex items-center gap-1.5">
+            <span className="px-3 py-1 rounded-full bg-green-50 text-[var(--brand-green)] text-[11px] font-black tracking-widest flex items-center gap-1.5">
               <Sparkles size={14} strokeWidth={2.5} />
-              Bitácora de Impacto
+              Bitácora de impacto
             </span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-[#1c2b1e] tracking-tight">
-            Novedades de Mis Proyectos Apoyados
+          <h2 className="text-xl sm:text-2xl font-black text-[var(--neutral-900)] tracking-tight">
+            Novedades de mis proyectos apoyados
           </h2>
           <p className="text-[13px] sm:text-[14px] text-slate-500 font-medium mt-1 max-w-xl leading-relaxed">
             Mantente al tanto del progreso, avances técnicos y avisos compartidos por los emprendedores que has respaldado.
@@ -75,8 +75,8 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
       {/* ── Content ── */}
       {loading ? (
         <div className="bg-white rounded-2xl p-12 text-center border border-gray-100">
-          <div className="w-8 h-8 border-3 border-gray-200 border-t-[#72B626] rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-[12px] font-bold text-slate-400 uppercase tracking-widest">
+          <div className="w-8 h-8 border-3 border-gray-200 border-t-[var(--brand-green)] rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-[12px] font-bold text-slate-400 tracking-widest">
             Sincronizando bitácora de proyectos...
           </p>
         </div>
@@ -84,16 +84,16 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
         <div role="alert" className="bg-white rounded-2xl p-8 text-center border border-red-100">
           <AlertTriangle size={28} className="text-red-500 mx-auto mb-3" />
           <p className="text-sm text-red-700">{error}</p>
-          <button type="button" onClick={onRetry} className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 text-[#4a7f1a] font-bold border-none cursor-pointer">
+          <button type="button" onClick={onRetry} className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 text-[var(--brand-green-700)] font-bold border-none cursor-pointer">
             <RefreshCw size={16} /> Reintentar
           </button>
         </div>
       ) : updates.length === 0 ? (
         <div className="bg-white rounded-[32px] border border-dashed border-gray-200 p-12 sm:p-16 text-center">
-          <div className="w-16 h-16 rounded-2xl bg-green-50 text-[#72B626] flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 rounded-2xl bg-green-50 text-[var(--brand-green)] flex items-center justify-center mx-auto mb-4">
             <Sparkles size={32} />
           </div>
-          <h3 className="text-xl font-black text-[#1c2b1e] tracking-tight mb-2">
+          <h3 className="text-xl font-black text-[var(--neutral-900)] tracking-tight mb-2">
             Sin novedades publicadas aún
           </h3>
           <p className="text-[14px] text-slate-400 font-medium max-w-md mx-auto leading-relaxed">
@@ -102,9 +102,9 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
           </p>
           <Link
             to="/explore"
-            className="inline-flex items-center gap-2 mt-6 px-6 py-3 rounded-xl bg-[#72B626] text-white font-black text-[12px] uppercase tracking-wider no-underline hover:bg-[#5fa01d] transition-all shadow-sm"
+            className="inline-flex items-center gap-2 mt-6 px-6 py-3 rounded-xl bg-[var(--brand-green)] text-white font-black text-[12px] tracking-wider no-underline hover:bg-[var(--brand-green-600)] transition-all shadow-sm"
           >
-            <span>Explorar más Proyectos</span>
+            <span>Explorar más proyectos</span>
             <ArrowRight size={15} />
           </Link>
         </div>
@@ -132,14 +132,14 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full bg-[#1c2b1e]" />
+                        <div className="w-full h-full bg-[var(--neutral-900)]" />
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-[#72B626]">
+                      <p className="text-[10px] font-black tracking-widest text-[var(--brand-green)]">
                         Proyecto que apoyas
                       </p>
-                      <h4 className="text-[15px] sm:text-[16px] font-black text-[#1c2b1e] tracking-tight truncate">
+                      <h4 className="text-[15px] sm:text-[16px] font-black text-[var(--neutral-900)] tracking-tight truncate">
                         {update.campaignTitle}
                       </h4>
                     </div>
@@ -151,9 +151,9 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
                     </span>
                     <Link
                       to={`/campaign/${update.campaignId}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#f5fce8] text-[#4a7f1a] hover:bg-[#72B626] hover:text-white text-[11px] font-black uppercase tracking-wider transition-all no-underline"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--brand-lime-50)] text-[var(--brand-green-700)] hover:bg-[var(--brand-green)] hover:text-white text-[11px] font-black tracking-wider transition-all no-underline"
                     >
-                      <span>Ver Campaña</span>
+                      <span>Ver campaña</span>
                       <ExternalLink size={12} />
                     </Link>
                   </div>
@@ -162,7 +162,7 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
                 {/* Author & Timestamp */}
                 <div className="flex items-center justify-between gap-3 mb-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#1c2b1e] to-[#72B626] flex items-center justify-center text-white text-[11px] font-black overflow-hidden shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[var(--neutral-900)] to-[var(--brand-green)] flex items-center justify-center text-white text-[11px] font-black overflow-hidden shrink-0">
                       {getImageUrl(update.entrepreneurAvatar) ? (
                         <img src={getImageUrl(update.entrepreneurAvatar)} alt="" className="w-full h-full object-cover" />
                       ) : (
@@ -170,11 +170,11 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
                       )}
                     </div>
                     <div>
-                      <p className="text-[12px] font-black text-[#1c2b1e] leading-none">
+                      <p className="text-[12px] font-black text-[var(--neutral-900)] leading-none">
                         {author}
                       </p>
                       {update.entrepreneurDisplayName && (
-                        <p className="text-[10px] text-[#72B626] font-bold">
+                        <p className="text-[10px] text-[var(--brand-green)] font-bold">
                           @{update.entrepreneurDisplayName}
                         </p>
                       )}
@@ -192,7 +192,7 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
                 </div>
 
                 {/* Update Title & Content */}
-                <h3 className="text-[17px] sm:text-[18px] font-black text-[#1c2b1e] tracking-tight mb-2">
+                <h3 className="text-[17px] sm:text-[18px] font-black text-[var(--neutral-900)] tracking-tight mb-2">
                   {update.title}
                 </h3>
                 <div className="text-[13px] sm:text-[14px] text-slate-600 leading-relaxed whitespace-pre-wrap mb-4">
@@ -228,7 +228,7 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
                         return (
                           <div
                             key={aIdx}
-                            className="bg-[#f5fce8] border border-green-100 rounded-xl p-3 text-[12px] text-slate-700 italic"
+                            className="bg-[var(--brand-lime-50)] border border-green-100 rounded-xl p-3 text-[12px] text-slate-700 italic"
                           >
                             "{att.text}"
                           </div>

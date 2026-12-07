@@ -1,5 +1,11 @@
-import { lazy, useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CampaignReportDownloads } from './CampaignReportDownloads';
+import { useClock } from '../hooks/useClock.ts';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AsyncContent } from './AsyncContent.tsx';
+import { RequestErrorNotice } from './RequestErrorNotice';
+import { CampaignDocumentDeleteAction } from './CampaignDocumentDeleteAction';
+import { CampaignTeamPanel } from './CampaignTeamPanel';
 import { useAsyncResource } from '../hooks/useAsyncResource.ts';
 
 import { campaignStatusLabel } from '../utils/campaignStatus';
@@ -9,6 +15,8 @@ import type { EntrepreneurCampaign } from '../types/campaign.types';
 import { CircularFundingRing } from './CircularFundingRing';
 import { CampaignInvestorsTab } from './CampaignInvestorsTab';
 import { CampaignRewardsTab } from './CampaignRewardsTab';
+import { CampaignMilestonesTab } from './CampaignMilestonesTab';
+import { CampaignFundingPlanTab } from './CampaignFundingPlanTab';
 import {
   getCampaignFinancialProgress,
   getCampaignHistory as getEntrepreneurHistory,
@@ -49,6 +57,10 @@ import {
   ShieldCheck,
   ExternalLink,
 } from 'lucide-react';
+
+const CampaignFinancialMovements = lazy(() =>
+  import('./CampaignFinancialMovements').then(module => ({ default: module.CampaignFinancialMovements })),
+);
 
 const CampaignAnalyticsDashboard = lazy(() =>
   import('./CampaignAnalyticsDashboard').then((module) => ({
@@ -93,14 +105,21 @@ interface Props {
   // Entrepreneur actions
   onSubmitForReview?: () => void;
   onPublish?: () => void;
+  onReturnToDraft?: () => void;
   onEdit?: (campaign: EntrepreneurCampaign) => void;
-  onUploadImage?: (campaignId: string, file: File) => Promise<boolean>;
+  onUploadImage?: (campaignId: string, file: File) => Promise<EntrepreneurCampaign | null>;
+  refreshError?: unknown;
+  refreshing?: boolean;
+  onRefresh?: () => void;
   // Admin actions
   isAdmin?: boolean;
+  // Administrative data access without enabling document/campaign review actions.
+  adminView?: boolean;
   onApprove?: () => void;
   onReject?: (feedback: string) => void;
   // Shared
   actionLoading?: boolean;
+  actionError?: string | null;
   rewardTiers?: RewardTier[];
   entrepreneur?: EntrepreneurInfo;
   // Additional Attributes for Expert View
@@ -125,12 +144,18 @@ function CampaignPreviewContent({
   onClose,
   onSubmitForReview,
   onPublish,
+  onReturnToDraft,
   onEdit,
   onUploadImage,
+  refreshError,
+  refreshing,
+  onRefresh,
   actionLoading,
+  actionError,
   rewardTiers,
   entrepreneur,
   isAdmin,
+  adminView,
   onApprove,
   onReject,
   minInvestment,
@@ -143,8 +168,19 @@ function CampaignPreviewContent({
   auditScore,
 }: Props) {
   const [uploading, setUploading] = useState(false);
+  const coverPending = useRef(false);
+  const coverInput = useRef<HTMLInputElement>(null);
+  const [pendingCover, setPendingCover] = useState<File | null>(null);
+  const [coverSaved, setCoverSaved] = useState(false);
+  const [coverError, setCoverError] = useState<unknown>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  const [documentNotice, setDocumentNotice] = useState('');
   const [adminFeedback, setAdminFeedback] = useState('');
-  const [activeTab, setActiveTab] = useState<'details' | 'investors' | 'rewards' | 'documents' | 'analytics'>('details');
+  const [activeTab, setActiveTab] = useState<'details' | 'investors' | 'rewards' | 'documents' | 'analytics' | 'milestones' | 'fundingPlan' | 'movements' | 'reports' | 'team'>('details');
 
   const [updatingDocumentId, setUpdatingDocumentId] = useState<string | null>(null);
 
@@ -200,26 +236,30 @@ function CampaignPreviewContent({
   };
 
   const effectiveRewards = rewardTiers || campaign?.rewardTiers || [];
+  const now = useClock();
+  const canReturnToDraft = !isAdmin && !adminView && !!onReturnToDraft && campaign?.status === 'approved' && !!campaign.endDate && new Date(campaign.endDate).getTime() <= now;
   const supportedType = isSupportedCampaignType(campaign?.campaignType);
-  const canEdit = supportedType && (campaign?.status === 'draft' || campaign?.status === 'rejected');
-  const canSubmit = supportedType && (campaign?.status === 'draft' || campaign?.status === 'rejected');
-  const canPublish = supportedType && campaign?.status === 'approved';
+  const canDeleteDocuments = !isAdmin && !adminView && (campaign?.status === 'draft' || campaign?.status === 'rejected');
+  const canEdit = !isAdmin && !adminView && !!onEdit && supportedType && (campaign?.status === 'draft' || campaign?.status === 'rejected');
+  const canSubmit = !isAdmin && !adminView && !!onSubmitForReview && supportedType && (campaign?.status === 'draft' || campaign?.status === 'rejected');
+  const canPublish = !isAdmin && !adminView && !!onPublish && supportedType && campaign?.status === 'approved';
   const isPendingReview = campaign?.status === 'pending_review' || campaign?.status === 'in_review';
 
   const campaignId = campaign?.id ?? '';
-  const fetchHistory = useCallback(() => isAdmin ? getAdminHistory(campaignId) : getEntrepreneurHistory(campaignId), [campaignId,isAdmin]);
+  const adminAccess = Boolean(isAdmin || adminView);
+  const fetchHistory = useCallback(() => adminAccess ? getAdminHistory(campaignId) : getEntrepreneurHistory(campaignId), [campaignId,adminAccess]);
   const historyResource = useAsyncResource(fetchHistory, open && !!campaignId);
   const history = historyResource.data ?? [];
   const historyLoading = historyResource.loading;
-  const fetchFinance = useCallback(() => isAdmin ? getAdminFinancialProgress(campaignId) : getCampaignFinancialProgress(campaignId), [campaignId,isAdmin]);
+  const fetchFinance = useCallback(() => adminAccess ? getAdminFinancialProgress(campaignId) : getCampaignFinancialProgress(campaignId), [campaignId,adminAccess]);
   const financeResource = useAsyncResource(
     fetchFinance,
     open &&
       !!campaignId &&
-      (campaign?.status === 'published' || campaign?.status === 'funded' || !!isAdmin)
+      (campaign?.status === 'published' || campaign?.status === 'partially_funded' || campaign?.status === 'funded' || !!isAdmin)
   );
   const finance = financeResource.data;
-  const fetchDocuments = useCallback(() => isAdmin ? getAdminCampaignDocuments(campaignId) : getEntrepreneurDocuments(campaignId), [campaignId,isAdmin]);
+  const fetchDocuments = useCallback(() => adminAccess ? getAdminCampaignDocuments(campaignId) : getEntrepreneurDocuments(campaignId), [campaignId,adminAccess]);
   const documentsResource = useAsyncResource(fetchDocuments, open && !!campaignId && activeTab === 'documents');
   const documents = documentsResource.data ?? [];
   const documentsLoading = documentsResource.loading;
@@ -239,10 +279,10 @@ function CampaignPreviewContent({
 
   const handleReviewDocument = async (docId: string, status: 'approved' | 'rejected') => {
     if (status === 'rejected') {
-      const feedback = await showPrompt('Rechazar Documento', 'Motivo del rechazo del documento:');
+      const feedback = await showPrompt('Rechazar documento', 'Motivo del rechazo del documento:');
       if (feedback === null) return; // Cancelled
       if (!feedback.trim()) {
-        await showAlert('Rechazo Inválido', 'El motivo del rechazo es obligatorio.');
+        await showAlert('Rechazo inválido', 'El motivo del rechazo es obligatorio.');
         return;
       }
       
@@ -264,22 +304,25 @@ function CampaignPreviewContent({
     }
   };
 
-  const handleImageClick = () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (file && campaign && onUploadImage) {
-        setUploading(true);
-        try {
-          await onUploadImage(campaign.id, file);
-        } finally {
-          setUploading(false);
-        }
+  const uploadCover = async (file: File) => {
+    if (coverPending.current || actionLoading || !campaign || !onUploadImage) return;
+    coverPending.current = true;
+    setUploading(true);
+    setPendingCover(file);
+    setCoverSaved(false);
+    setCoverError(null);
+    try {
+      const confirmed = await onUploadImage(campaign.id, file);
+      if (mounted.current && confirmed) {
+        setPendingCover(null);
+        setCoverSaved(true);
       }
-    };
-    input.click();
+    } catch (failure) {
+      if (mounted.current) setCoverError(failure);
+    } finally {
+      coverPending.current = false;
+      if (mounted.current) setUploading(false);
+    }
   };
 
   if (!open || !campaign) return null;
@@ -293,31 +336,31 @@ function CampaignPreviewContent({
 
   const node = (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6 font-['Plus Jakarta Sans',sans-serif] animate-in fade-in duration-300" role="dialog" aria-modal="true" aria-labelledby="preview-title">
-      <div className="absolute inset-0 bg-[#1c2b1e]/80 backdrop-blur-md" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-[var(--neutral-900)]/80 backdrop-blur-md" onClick={() => { if (!actionLoading && !coverPending.current) onClose(); }} aria-hidden="true" />
 
-      <div className="bg-[#f8fafc] rounded-[40px] w-full max-w-[1200px] max-h-[95vh] overflow-hidden relative z-10 shadow-[0_32px_64px_-12px_rgba(0,0,0,0.3)] animate-in zoom-in-95 duration-500 border border-white/20 flex flex-col">
+      <div className="bg-[var(--neutral-50)] rounded-[40px] w-full max-w-[1200px] max-h-[95dvh] overflow-hidden relative z-10 shadow-[0_32px_64px_-12px_color-mix(in_srgb,var(--neutral-black)_30%,transparent)] animate-in zoom-in-95 duration-500 border border-white/20 flex flex-col">
 
         {/* Top Navigation Bar */}
-        <header className="bg-white/80 backdrop-blur-xl px-4 md:px-10 py-4 md:py-6 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-0 z-30 relative">
+        <header className="shrink-0 bg-white/80 backdrop-blur-xl px-4 md:px-10 py-4 md:py-6 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-0 z-30 relative">
           <div className="flex items-center gap-6 w-full sm:w-auto">
             <div className="flex flex-col">
               <div className="hidden sm:flex flex-wrap items-center gap-2 md:gap-3 mb-1">
-                <span className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full text-[10px] font-black uppercase tracking-widest border border-indigo-100">
+                <span className="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full text-[10px] font-black tracking-widest border border-indigo-100">
                   ID: {campaign.id.split('-')[0]}
                 </span>
-                <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest leading-none">
-                  {isAdmin ? 'Módulo de Revisión de Capital' : 'Revisión Técnica de Proyecto'}
+                <span className="text-[10px] font-black text-slate-400 tracking-widest leading-none">
+                  {isAdmin ? 'Módulo de revisión de capital' : 'Revisión técnica de proyecto'}
                 </span>
                 {auditScore !== undefined && (
                   <div className="flex items-center gap-1.5 ml-2">
                     <div className="w-1.5 h-1.5 rounded-full bg-indigo-400"></div>
-                    <span className="text-[10px] font-black text-indigo-600 uppercase tracking-widest">
+                    <span className="text-[10px] font-black text-indigo-600 tracking-widest">
                       Score: {auditScore}/100
                     </span>
                   </div>
                 )}
               </div>
-              <h2 id="preview-title" className="text-xl md:text-2xl font-black text-[#1c2b1e] tracking-tight leading-none mb-2 max-w-xl truncate pr-12 sm:pr-0">
+              <h2 id="preview-title" className="text-xl md:text-2xl font-black text-[var(--neutral-900)] tracking-tight leading-none mb-2 max-w-xl truncate pr-12 sm:pr-0">
                 {campaign.title}
               </h2>
               <p className="text-sm text-gray-600">{campaignTypeLabel(campaign.campaignType)}</p>
@@ -331,11 +374,11 @@ function CampaignPreviewContent({
 
           <div className="flex items-center gap-2 md:gap-4 absolute top-4 right-4 sm:relative sm:top-auto sm:right-auto">
             <div className="hidden md:flex flex-col items-end mr-2 md:mr-4">
-              <span className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Estado Actual</span>
-              <span className={`px-3 md:px-4 py-1 md:py-1.5 rounded-xl text-[10px] md:text-[11px] font-black uppercase tracking-widest shadow-sm border ${campaign.status === 'pending_review' || campaign.status === 'in_review'
+              <span className="text-[9px] md:text-[10px] font-black text-slate-400 tracking-widest mb-1">Estado actual</span>
+              <span className={`px-3 md:px-4 py-1 md:py-1.5 rounded-xl text-[10px] md:text-[11px] font-black  tracking-widest shadow-sm border ${campaign.status === 'pending_review' || campaign.status === 'in_review'
                 ? 'bg-amber-50 text-amber-600 border-amber-100'
                 : campaign.status === 'approved' || campaign.status === 'published'
-                  ? 'bg-[#f0f9e0] text-[#72B626] border-gray-100'
+                  ? 'bg-[var(--brand-green-50)] text-[var(--brand-green)] border-gray-100'
                   : campaign.status === 'rejected'
                     ? 'bg-red-50 text-red-600 border-red-100'
                     : 'bg-slate-50 text-slate-500 border-slate-100'
@@ -346,63 +389,52 @@ function CampaignPreviewContent({
             <button
               type="button"
               className="w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-slate-100 hover:bg-red-50 text-slate-400 hover:text-red-500 transition-all active:scale-95 flex items-center justify-center border-none cursor-pointer group"
-              onClick={onClose}
+              onClick={() => { if (!coverPending.current) onClose(); }}
+              disabled={actionLoading || uploading}
+              aria-label="Cerrar vista previa"
             >
               <X size={20} strokeWidth={2.5} className="md:w-6 md:h-6 group-hover:rotate-90 transition-transform" />
             </button>
           </div>
         </header>
+        {actionError && (
+          <div role="alert" className="mx-4 md:mx-10 my-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            {actionError}
+          </div>
+        )}
+        {Boolean(refreshError) && <div className="mx-4 md:mx-10">
+          <RequestErrorNotice error={refreshError} fallback="No se pudo actualizar el listado de campañas. Los cambios confirmados se conservaron."
+            stale onRetry={onRefresh} retrying={refreshing} />
+        </div>}
 
-        {/* Tab Navigation */}
-        <div className="bg-white px-4 md:px-10 border-b border-slate-100 flex items-center gap-6 md:gap-8 z-30 overflow-x-auto scrollbar-hide whitespace-nowrap">
-          <button
-            onClick={() => setActiveTab('details')}
-            className={`py-4 md:py-5 text-[11px] md:text-[12px] font-black uppercase tracking-widest border-b-4 transition-all border-none cursor-pointer shrink-0 ${activeTab === 'details' ? 'border-[#72B626] text-[#1c2b1e]' : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
-          >
-            Detalles de Proyecto
-          </button>
-          {(campaign.status === 'published' || campaign.status === 'funded' || isAdmin) && (
-            <button
-              onClick={() => setActiveTab('analytics')}
-              className={`py-4 md:py-5 text-[11px] md:text-[12px] font-black uppercase tracking-widest border-b-4 transition-all border-none cursor-pointer flex items-center gap-2 shrink-0 ${activeTab === 'analytics' ? 'border-[#72B626] text-[#1c2b1e]' : 'border-transparent text-slate-400 hover:text-slate-600'
-                }`}
-            >
-              <TrendingUp size={14} className={activeTab === 'analytics' ? 'text-green-500' : 'text-slate-400'} />
-              Progreso Económico
+        {/* Tabs retain their height; only the content below scrolls. */}
+        <nav aria-label="Secciones de la vista previa" className="shrink-0 bg-white px-4 md:px-8 py-3 border-b border-slate-200 flex flex-wrap items-center gap-2 max-h-[30dvh] overflow-y-auto relative z-20">
+          {([
+            { id: 'team', label: 'Equipo', visible: !adminAccess },
+            { id: 'details', label: 'Detalles de proyecto' },
+            { id: 'analytics', label: 'Progreso económico', visible: ['published', 'partially_funded', 'funded'].includes(campaign.status) || isAdmin },
+            { id: 'investors', label: `Donadores activos (${investorsTotal})`, visible: ['published', 'partially_funded', 'funded'].includes(campaign.status) },
+            { id: 'milestones', label: 'Hitos' },
+            { id: 'movements', label: 'Movimientos financieros', visible: !adminAccess },
+            { id: 'reports', label: 'Reportes' },
+            { id: 'fundingPlan', label: 'Plan de fondos' },
+            { id: 'rewards', label: 'Recompensas', visible: !!campaign.rewardTiers?.length && !isAdmin },
+            { id: 'documents', label: 'Documentación' },
+          ] satisfies { id: typeof activeTab; label: string; visible?: boolean }[]).filter(tab => tab.visible !== false).map(tab => (
+            <button key={tab.id} type="button" aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}
+              className={`min-h-11 rounded-xl px-3 py-2 text-sm font-bold leading-snug flex items-center justify-center gap-2 border cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700 ${activeTab === tab.id
+                ? 'bg-[var(--neutral-900)] border-[var(--neutral-900)] text-white shadow-sm'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-green-50 hover:border-green-200'}`}>
+              {tab.id === 'analytics' && <TrendingUp size={16} aria-hidden="true" className="shrink-0" />}
+              {tab.id === 'rewards' && <Gift size={16} aria-hidden="true" className="shrink-0" />}
+              {tab.id === 'documents' && <FileText size={16} aria-hidden="true" className="shrink-0" />}
+              {tab.label}
             </button>
-          )}
-          {(campaign.status === 'published' || campaign.status === 'funded') && (
-            <button
-              onClick={() => setActiveTab('investors')}
-              className={`py-4 md:py-5 text-[11px] md:text-[12px] font-black uppercase tracking-widest border-b-4 transition-all border-none cursor-pointer shrink-0 ${activeTab === 'investors' ? 'border-[#72B626] text-[#1c2b1e]' : 'border-transparent text-slate-400 hover:text-slate-600'
-                }`}
-            >
-              Donadores Activos ({investorsTotal})
-            </button>
-          )}
-          {campaign.rewardTiers && campaign.rewardTiers.length > 0 && !isAdmin && (
-            <button
-              onClick={() => setActiveTab('rewards')}
-              className={`py-4 md:py-5 text-[11px] md:text-[12px] font-black uppercase tracking-widest border-b-4 transition-all border-none cursor-pointer flex items-center gap-2 shrink-0 ${activeTab === 'rewards' ? 'border-[#72B626] text-[#1c2b1e]' : 'border-transparent text-slate-400 hover:text-slate-600'
-                }`}
-            >
-              <Gift size={14} className={activeTab === 'rewards' ? 'text-amber-500' : 'text-slate-400'} />
-              Recompensas
-            </button>
-          )}
-          <button
-            onClick={() => setActiveTab('documents')}
-            className={`py-4 md:py-5 text-[11px] md:text-[12px] font-black uppercase tracking-widest border-b-4 transition-all border-none cursor-pointer flex items-center gap-2 shrink-0 ${activeTab === 'documents' ? 'border-[#72B626] text-[#1c2b1e]' : 'border-transparent text-slate-400 hover:text-slate-600'
-              }`}
-          >
-            <FileText size={14} className={activeTab === 'documents' ? 'text-blue-500' : 'text-slate-400'} />
-            Documentación
-          </button>
-        </div>
+          ))}
+        </nav>
 
         {/* Main Content Area */}
-        <div className="flex-1 overflow-y-auto flex flex-col lg:flex-row bg-[#f8fafc]">
+        <div className="min-h-0 flex-1 overflow-y-auto flex flex-col lg:flex-row bg-[var(--neutral-50)]">
           {activeTab === 'details' ? (
             <>
               {/* Left Column: Detailed Content */}
@@ -415,13 +447,13 @@ function CampaignPreviewContent({
                         <AlertTriangle size={24} strokeWidth={2.5} />
                       </div>
                       <div className="flex flex-col">
-                        <h3 className="text-[12px] font-black uppercase tracking-[0.2em] leading-none mb-1">Propuesta Rechazada</h3>
-                        <span className="text-[10px] font-bold opacity-60 uppercase tracking-widest">Requiere ajustes técnicos para aprobación</span>
+                        <h3 className="text-[12px] font-black tracking-[0.2em] leading-none mb-1">Propuesta rechazada</h3>
+                        <span className="text-[10px] font-bold opacity-60 tracking-widest">Requiere ajustes técnicos para aprobación</span>
                       </div>
                     </div>
                     <div className="bg-white/80 p-6 rounded-[24px] border border-red-100 italic text-[15px] text-red-900/80 font-medium leading-relaxed relative">
-                      <div className="absolute -top-3 -left-3 bg-red-100 text-red-600 px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border border-white shadow-sm">
-                        Retroalimentación Oficial
+                      <div className="absolute -top-3 -left-3 bg-red-100 text-red-600 px-3 py-1 rounded-full text-[9px] font-black tracking-widest border border-white shadow-sm">
+                        Retroalimentación oficial
                       </div>
                       "{history.find(h => h.to_status === 'rejected')?.feedback || 'No se ha proporcionado un motivo detallado aún. Por favor, revisa las especificaciones generales.'}"
                     </div>
@@ -443,13 +475,13 @@ function CampaignPreviewContent({
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-slate-800 to-slate-900 flex flex-col items-center justify-center text-slate-600">
                         <ImageIcon size={80} strokeWidth={1} className="mb-4 opacity-20" />
-                        <span className="text-[12px] font-black uppercase tracking-[0.2em] opacity-40">Digital Asset Missing</span>
+                        <span className="text-[12px] font-black tracking-[0.2em] opacity-40">Imagen no disponible</span>
                       </div>
                     )}
 
                     {/* Type & Category Overlays */}
                     <div className="absolute top-6 left-6 flex flex-wrap gap-3">
-                      <span className="px-4 py-2 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl text-[11px] font-black text-white uppercase tracking-widest shadow-xl flex items-center gap-2">
+                      <span className="px-4 py-2 bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl text-[11px] font-black text-white tracking-widest shadow-xl flex items-center gap-2">
                         {campaign.categoryName || 'General'}
                       </span>
                     </div>
@@ -462,26 +494,39 @@ function CampaignPreviewContent({
                       </div>
                     )}
 
-                    {onUploadImage && !isAdmin && (
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center backdrop-blur-sm">
+                    {onUploadImage && !adminAccess && (
+                      <div className="absolute inset-0 bg-black/40 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-all flex items-center justify-center backdrop-blur-sm">
+                        <input type="file" ref={coverInput} hidden aria-label="Archivo de portada" accept="image/jpeg,image/png,image/webp,image/avif"
+                          onChange={event => {
+                            const file = event.target.files?.[0];
+                            event.target.value = '';
+                            if (file) void uploadCover(file);
+                          }} />
                         <button
-                          onClick={handleImageClick}
-                          disabled={uploading}
-                          className="bg-white text-[#1c2b1e] px-8 py-4 rounded-[20px] font-black text-[13px] uppercase tracking-widest shadow-2xl flex items-center gap-3 transition-all active:scale-95 disabled:opacity-50 border-none cursor-pointer"
+                          onClick={() => { if (!coverPending.current) coverInput.current?.click(); }}
+                          disabled={uploading || actionLoading}
+                          className="bg-white text-[var(--neutral-900)] px-8 py-4 rounded-[20px] font-black text-[13px] tracking-widest shadow-2xl flex items-center gap-3 transition-all active:scale-95 disabled:opacity-50 border-none cursor-pointer"
                         >
                           {uploading ? <Loader2 className="animate-spin" /> : <Camera size={18} />}
-                          Actualizar Portada
+                          Actualizar portada
                         </button>
                       </div>
                     )}
                   </div>
+                  {coverSaved && <p role="status" className="text-sm text-green-800">Portada guardada correctamente.</p>}
+                  {Boolean(coverError) && <RequestErrorNotice error={coverError} fallback="No se pudo subir la portada." />}
+                  {pendingCover && !uploading && <div className="space-y-2 text-sm">
+                    <p>Archivo pendiente: {pendingCover.name}</p>
+                    <button type="button" disabled={actionLoading} className="action-button font-bold text-green-800 disabled:opacity-50"
+                      onClick={() => void uploadCover(pendingCover)}>Reintentar subida de portada</button>
+                  </div>}
                 </section>
 
                 {/* Project Specifications */}
                 <section className="space-y-8">
                   <div className="flex items-center gap-3 text-slate-900 border-b border-slate-200 pb-4">
                     <FileText size={20} strokeWidth={2.5} />
-                    <h3 className="text-[12px] font-black uppercase tracking-[0.2em]">Especificaciones Técnicas</h3>
+                    <h3 className="text-[12px] font-black tracking-[0.2em]">Especificaciones técnicas</h3>
                   </div>
 
                   <div className="space-y-8">
@@ -500,7 +545,7 @@ function CampaignPreviewContent({
                     {tags && tags.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-4">
                         {tags.map((tag, idx) => (
-                          <span key={idx} className="px-3 py-1 bg-slate-100 text-slate-500 rounded-lg text-[10px] font-bold uppercase tracking-wider">
+                          <span key={idx} className="px-3 py-1 bg-slate-100 text-slate-500 rounded-lg text-[10px] font-bold tracking-wider">
                             #{tag}
                           </span>
                         ))}
@@ -512,7 +557,7 @@ function CampaignPreviewContent({
                     <div className="bg-amber-50/50 border border-amber-100 p-8 rounded-[32px] space-y-4 shadow-sm">
                       <div className="flex items-center gap-3 text-amber-700">
                         <AlertTriangle size={20} strokeWidth={2.5} />
-                        <h4 className="text-[11px] font-black uppercase tracking-widest">Riesgos y Mitigación de Pérdida</h4>
+                        <h4 className="text-[11px] font-black tracking-widest">Riesgos y mitigación de pérdida</h4>
                       </div>
                       <p className="text-[14px] text-amber-900/70 font-medium italic leading-relaxed">
                         "{risksAndChallenges}"
@@ -524,12 +569,12 @@ function CampaignPreviewContent({
                 {/* Financial Product Structure (Tiers) */}
                 <section className="space-y-6">
                   <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-                    <div className="flex items-center gap-3 text-[#72B626]">
+                    <div className="flex items-center gap-3 text-[var(--brand-green)]">
                       <TrendingUp size={20} strokeWidth={2.5} />
-                      <h3 className="text-[12px] font-black uppercase tracking-[0.2em]">Estructura de Captación</h3>
+                      <h3 className="text-[12px] font-black tracking-[0.2em]">Estructura de captación</h3>
                     </div>
-                    <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">
-                      {effectiveRewards.length} Niveles Disponibles
+                    <span className="text-[11px] font-black text-slate-400 tracking-widest">
+                      {effectiveRewards.length} Niveles disponibles
                     </span>
                   </div>
 
@@ -537,10 +582,10 @@ function CampaignPreviewContent({
                     {effectiveRewards.map((tier, idx) => (
                       <div key={idx} className="p-6 bg-white border border-slate-100 rounded-3xl flex flex-col gap-4 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all group">
                         <div className="flex justify-between items-start">
-                          <div className="w-12 h-12 rounded-2xl bg-[#f0f9e0] text-[#72B626] flex items-center justify-center group-hover:bg-[#72B626] group-hover:text-white transition-colors">
+                          <div className="w-12 h-12 rounded-2xl bg-[var(--brand-green-50)] text-[var(--brand-green)] flex items-center justify-center group-hover:bg-[var(--brand-green)] group-hover:text-white transition-colors">
                             <Rocket size={20} />
                           </div>
-                          <span className="text-lg font-black text-[#1c2b1e]">
+                          <span className="text-lg font-black text-[var(--neutral-900)]">
                             {tier.minPercentage}% - {tier.maxPercentage}%
                           </span>
                         </div>
@@ -558,7 +603,7 @@ function CampaignPreviewContent({
                   <section className="space-y-6">
                     <div className="flex items-center gap-3 text-slate-900 border-b border-slate-200 pb-4">
                       <Globe size={20} strokeWidth={2.5} />
-                      <h3 className="text-[12px] font-black uppercase tracking-[0.2em]">Presencia Digital</h3>
+                      <h3 className="text-[12px] font-black tracking-[0.2em]">Presencia digital</h3>
                     </div>
                     <div className="flex flex-wrap gap-4">
                       {Object.entries(socialLinks).map(([platform, url]) => (
@@ -567,7 +612,7 @@ function CampaignPreviewContent({
                           href={url as string}
                           target="_blank"
                           rel="noreferrer"
-                          className="px-6 py-3 bg-white border border-slate-200 rounded-2xl text-[12px] font-black uppercase tracking-widest text-slate-600 hover:bg-slate-50 hover:text-indigo-600 hover:border-indigo-100 transition-all shadow-sm flex items-center gap-3 no-underline"
+                          className="px-6 py-3 bg-white border border-slate-200 rounded-2xl text-[12px] font-black tracking-widest text-slate-600 hover:bg-slate-50 hover:text-indigo-600 hover:border-indigo-100 transition-all shadow-sm flex items-center gap-3 no-underline"
                         >
                           <span className="opacity-50">{platform}</span>
                           <ExternalLink size={14} />
@@ -584,11 +629,11 @@ function CampaignPreviewContent({
                 {/* Funding Radar Section */}
                 <section className="p-10 border-b border-slate-100 space-y-8 bg-slate-50/50">
                   <div className="flex justify-between items-center bg-white p-6 rounded-[28px] border border-slate-200 shadow-sm">
-                    <span className="text-[11px] font-black uppercase tracking-widest text-slate-400">Estado de Campaña</span>
-                    <span className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border ${campaign.status === 'pending_review' || campaign.status === 'in_review'
+                    <span className="text-[11px] font-black tracking-widest text-slate-400">Estado de campaña</span>
+                    <span className={`px-4 py-2 rounded-xl text-[11px] font-black  tracking-widest border ${campaign.status === 'pending_review' || campaign.status === 'in_review'
                       ? 'bg-amber-50 text-amber-600 border-amber-100'
                       : campaign.status === 'approved' || campaign.status === 'published'
-                        ? 'bg-[#f0f9e0] text-[#72B626] border-gray-100'
+                        ? 'bg-[var(--brand-green-50)] text-[var(--brand-green)] border-gray-100'
                         : campaign.status === 'rejected'
                           ? 'bg-red-50 text-red-600 border-red-100'
                           : 'bg-slate-50 text-slate-500 border-slate-100'
@@ -599,13 +644,13 @@ function CampaignPreviewContent({
                   <div className="flex flex-col items-center">
                     <CircularFundingRing currentAmount={cur} goalAmount={goal} />
                     <div className="mt-6 text-center">
-                      <span className="text-[11px] font-black uppercase tracking-widest text-slate-400 block mb-1">Recaudado</span>
-                      <span className="text-4xl font-black text-[#1c2b1e] tracking-tight">
+                      <span className="text-[11px] font-black tracking-widest text-slate-400 block mb-1">Recaudado</span>
+                      <span className="text-4xl font-black text-[var(--neutral-900)] tracking-tight">
                         {formatCampaignCurrency(cur, currency)}
                       </span>
                       <div className="flex items-center justify-center gap-2 mt-2">
-                        <div className="w-2 h-2 rounded-full bg-[#72B626] animate-pulse"></div>
-                        <span className="text-[13px] font-black text-[#72B626]">
+                        <div className="w-2 h-2 rounded-full bg-[var(--brand-green)] animate-pulse"></div>
+                        <span className="text-[13px] font-black text-[var(--brand-green)]">
                           {Math.round((cur / goal) * 100)}% Completado
                         </span>
                       </div>
@@ -614,11 +659,11 @@ function CampaignPreviewContent({
 
                   <div className="grid grid-cols-2 gap-4 pt-6 border-t border-slate-200/60">
                     <div className="space-y-1">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Donación Mínima</span>
+                      <span className="text-[10px] font-black text-slate-400 tracking-widest">Donación mínima</span>
                       <p className="text-[16px] font-black text-slate-800">{formatCampaignCurrency(minInvestment || 1, currency)}</p>
                     </div>
                     <div className="space-y-1 text-right">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Donación Máxima</span>
+                      <span className="text-[10px] font-black text-slate-400 tracking-widest">Donación máxima</span>
                       <p className="text-[16px] font-black text-slate-800">{maxInvestment ? formatCampaignCurrency(maxInvestment, currency) : 'Sin límite'}</p>
                     </div>
                   </div>
@@ -629,15 +674,15 @@ function CampaignPreviewContent({
                       <span className="font-black text-slate-900">{campaign.location || 'Global'}</span>
                     </div>
                     <div className="flex justify-between items-center text-[12px]">
-                      <span className="font-bold text-slate-500 flex items-center gap-2"><Calendar size={14} /> Fecha Inicio</span>
+                      <span className="font-bold text-slate-500 flex items-center gap-2"><Calendar size={14} /> Fecha inicio</span>
                       <span className="font-black text-slate-900">{campaign.startDate ? formatShortDate(campaign.startDate) : 'No definida'}</span>
                     </div>
                     <div className="flex justify-between items-center text-[12px]">
-                      <span className="font-bold text-slate-500 flex items-center gap-2"><Clock size={14} /> Fecha Límite</span>
+                      <span className="font-bold text-slate-500 flex items-center gap-2"><Clock size={14} /> Fecha límite</span>
                       <span className="font-black text-slate-900">{campaign.endDate ? formatShortDate(campaign.endDate) : 'Indefinida'}</span>
                     </div>
                     <div className="flex justify-between items-center text-[12px]">
-                      <span className="font-bold text-slate-500 flex items-center gap-2"><Users size={14} /> Donadores Activos</span>
+                      <span className="font-bold text-slate-500 flex items-center gap-2"><Users size={14} /> Donadores activos</span>
                       <span className="font-black text-slate-900">{investorsTotal} Participantes</span>
                     </div>
                   </div>
@@ -647,7 +692,7 @@ function CampaignPreviewContent({
                 <section className="p-10 border-b border-slate-100 space-y-6">
                   <div className="flex items-center gap-3 text-slate-900">
                     <User size={18} strokeWidth={2.5} />
-                    <h3 className="text-[11px] font-black uppercase tracking-widest text-[#1c2b1e]">Revisión del Emprendedor</h3>
+                    <h3 className="text-[11px] font-black tracking-widest text-[var(--neutral-900)]">Revisión del emprendedor</h3>
                   </div>
 
                   {entrepreneur ? (
@@ -686,7 +731,7 @@ function CampaignPreviewContent({
                         <User size={24} />
                       </div>
                       <div>
-                        <p className="text-[13px] font-black text-slate-900 uppercase tracking-tight mb-1">Información del Emprendedor</p>
+                        <p className="text-[13px] font-black text-slate-900 tracking-tight mb-1">Información del emprendedor</p>
                         <p className="text-[11px] font-medium text-slate-400 leading-tight max-w-[200px]">
                           {isAdmin ? 'No se pudo recuperar el perfil del emprendedor vinculado a esta campaña.' : 'Aún no has completado tu perfil de emprendedor. Ve a la sección de perfil para actualizarlo.'}
                         </p>
@@ -697,12 +742,12 @@ function CampaignPreviewContent({
                   <div className="flex flex-col gap-3">
                     {entrepreneur?.website && (
                       <a href={entrepreneur.website} target="_blank" rel="noreferrer" className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-indigo-500 transition-all group">
-                        <span className="text-[12px] font-black text-slate-400 group-hover:text-indigo-600">Portal Corporativo</span>
+                        <span className="text-[12px] font-black text-slate-400 group-hover:text-indigo-600">Portal corporativo</span>
                         <Globe size={16} className="text-slate-300 group-hover:text-indigo-500" />
                       </a>
                     )}
                     {socialLinks && Object.entries(socialLinks).map(([platform, url]) => (
-                      <a key={platform} href={url as string} target="_blank" rel="noreferrer" className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-indigo-500 transition-all group capitalize">
+                      <a key={platform} href={url as string} target="_blank" rel="noreferrer" className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:border-indigo-500 transition-all group">
                         <span className="text-[12px] font-black text-slate-400 group-hover:text-indigo-600">{platform}</span>
                         <Share2 size={16} className="text-slate-300 group-hover:text-indigo-500" />
                       </a>
@@ -714,9 +759,9 @@ function CampaignPreviewContent({
                 {(history.length > 0 || historyLoading) && (
                   <section className="p-10 space-y-6">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3 text-[#72B626]">
+                      <div className="flex items-center gap-3 text-[var(--brand-green)]">
                         <Clock size={18} strokeWidth={2.5} />
-                        <h3 className="text-[11px] font-black uppercase tracking-widest">Historial de Revisión</h3>
+                        <h3 className="text-[11px] font-black tracking-widest">Historial de revisión</h3>
                       </div>
                     </div>
 
@@ -741,7 +786,7 @@ function CampaignPreviewContent({
                           </div>
                         ))
                       ) : (
-                        <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest text-center pl-4">Nueva Propuesta Técnica</p>
+                        <p className="text-[10px] font-black text-slate-300 tracking-widest text-center pl-4">Nueva propuesta técnica</p>
                       )}
                     </div>
                   </section>
@@ -749,9 +794,9 @@ function CampaignPreviewContent({
                 {/* Recent Capital Inflow (Inversores) */}
                 {recent && recent.length > 0 && (
                   <section className="p-10 border-b border-slate-100 space-y-6">
-                    <div className="flex items-center gap-3 text-[#1c2b1e]">
+                    <div className="flex items-center gap-3 text-[var(--neutral-900)]">
                       <TrendingUp size={18} strokeWidth={2.5} />
-                      <h3 className="text-[11px] font-black uppercase tracking-widest">Donaciones Recientes</h3>
+                      <h3 className="text-[11px] font-black tracking-widest">Donaciones recientes</h3>
                     </div>
                     <div className="space-y-4">
                       {recent.map((inv, i) => (
@@ -761,15 +806,15 @@ function CampaignPreviewContent({
                               {(inv.investorDisplayName || 'Anónimo').substring(0, 2).toUpperCase()}
                             </div>
                             <div className="flex flex-col">
-                              <span className="text-[12px] font-bold text-slate-700">{inv.isAnonymous ? 'Donador Anónimo' : (inv.investorDisplayName || 'Usuario')}</span>
+                              <span className="text-[12px] font-bold text-slate-700">{inv.isAnonymous ? 'Donador anónimo' : (inv.investorDisplayName || 'Usuario')}</span>
                               {inv.rewardTitle && (
-                                <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest flex items-center gap-1">
+                                <span className="text-[10px] font-black text-amber-600 tracking-widest flex items-center gap-1">
                                   <Heart size={8} fill="currentColor" /> {inv.rewardTitle}
                                 </span>
                               )}
                             </div>
                           </div>
-                          <span className="text-[12px] font-black text-[#72B626]">+{formatCampaignCurrency(inv.amount, currency)}</span>
+                          <span className="text-[12px] font-black text-[var(--brand-green)]">+{formatCampaignCurrency(inv.amount, currency)}</span>
                         </div>
                       ))}
                     </div>
@@ -777,14 +822,28 @@ function CampaignPreviewContent({
                 )}
               </aside>
             </>
+          ) : activeTab === 'team' && !adminAccess ? (
+            <div className="flex-1 overflow-y-auto"><CampaignTeamPanel campaignId={campaignId} /></div>
           ) : activeTab === 'investors' ? (
             <div className="flex-1 p-10 lg:p-12 overflow-y-auto bg-slate-50/30">
-              <CampaignInvestorsTab campaignId={campaign.id} currency={currency} isAdmin={isAdmin} />
+              <CampaignInvestorsTab campaignId={campaign.id} currency={currency} isAdmin={adminAccess} />
             </div>
           ) : activeTab === 'rewards' ? (
             <div className="flex-1 p-10 lg:p-12 overflow-y-auto bg-slate-50/30">
-              <CampaignRewardsTab campaignId={campaign.id} currency={currency} readOnly={true} isAdmin={isAdmin} canManageClaims={!isAdmin} />
+              <CampaignRewardsTab campaignId={campaign.id} currency={currency} readOnly={true} isAdmin={adminAccess} canManageClaims={!adminAccess} />
             </div>
+          ) : activeTab === 'movements' && !adminAccess ? (
+            <div className="flex-1 p-6 overflow-y-auto">
+              <AsyncContent label="Cargando movimientos…">
+                <CampaignFinancialMovements key={campaignId} campaignId={campaignId} onChanged={financeResource.refetch} />
+              </AsyncContent>
+            </div>
+          ) : activeTab === 'reports' ? (
+            <div className="flex-1 p-6 overflow-y-auto"><CampaignReportDownloads key={campaignId} campaignId={campaignId} /></div>
+          ) : activeTab === 'fundingPlan' ? (
+            <div className="flex-1 p-6 lg:p-10 overflow-y-auto bg-slate-50/30"><CampaignFundingPlanTab campaignId={campaignId} adminView={adminAccess}/></div>
+          ) : activeTab === 'milestones' ? (
+            <div className="flex-1 p-6 lg:p-10 overflow-y-auto bg-slate-50/30"><CampaignMilestonesTab campaignId={campaignId} readOnly={adminAccess}/></div>
           ) : activeTab === 'analytics' ? (
             <div className="flex-1 p-10 lg:p-12 overflow-y-auto bg-slate-50/30">
               <AsyncContent label="Cargando estadísticas...">
@@ -799,15 +858,22 @@ function CampaignPreviewContent({
           ) : activeTab === 'documents' ? (
             <div className="flex-1 p-10 lg:p-12 overflow-y-auto bg-slate-50/30">
               <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
-                <h3 className="text-xl font-black text-[#1c2b1e] mb-6 flex items-center gap-2">
+                <h3 className="text-xl font-black text-[var(--neutral-900)] mb-6 flex items-center gap-2">
                   <FileText size={24} className="text-blue-500" />
-                  Documentos de Respaldo
+                  Documentos de respaldo
                 </h3>
                 {isAdmin && <p className="mb-5 text-sm text-slate-500">Aprobar un documento no lo publica. Publica únicamente archivos aptos para consulta por cualquier visitante; puedes retirar su publicación en cualquier momento.</p>}
+                {!adminAccess && !canDeleteDocuments && <p className="mb-4 text-sm text-slate-500">Solo se pueden eliminar documentos de campañas en borrador o rechazadas.</p>}
+                <button type="button" className="action-button mb-4 text-sm font-bold text-green-800 disabled:opacity-50"
+                  disabled={documentsLoading || documentsResource.refreshing} onClick={() => void loadDocuments()}>Actualizar documentos guardados</button>
+                {documentNotice && <p role="status" className="mb-4 text-sm text-green-800">{documentNotice}</p>}
+                {Boolean(documentsResource.error) && <RequestErrorNotice error={documentsResource.error}
+                  fallback="No se pudieron cargar los documentos. Los cambios confirmados se conservaron."
+                  stale={documentsResource.data !== null} onRetry={loadDocuments} retrying={documentsResource.refreshing} />}
                 {documentsLoading ? (
                   <div className="flex justify-center py-10"><Loader2 className="animate-spin text-slate-300" size={32} /></div>
                 ) : documents.length === 0 ? (
-                  <p className="text-slate-400 text-center py-10">No hay documentos subidos para esta campaña.</p>
+                  !documentsResource.error && <p className="text-slate-400 text-center py-10">No hay documentos subidos para esta campaña.</p>
                 ) : (
                   <div className="space-y-4">
                     {documents.map((doc) => (
@@ -815,14 +881,21 @@ function CampaignPreviewContent({
                         <div className="flex-1">
                           <p className="font-bold text-[14px] mb-1">{doc.original_name}</p>
                           <p className="text-[12px] text-slate-500">{doc.justification}</p>
-                          <p className="text-[10px] text-slate-400 mt-1 uppercase tracking-widest">
-                            Estado: <span className={`font-bold ${doc.status === 'approved' ? 'text-[#72B626]' : doc.status === 'rejected' ? 'text-red-500' : 'text-amber-500'}`}>{doc.status === 'approved' ? 'Aprobado' : doc.status === 'rejected' ? 'Rechazado' : 'Pendiente'}</span>
+                          <p className="text-[10px] text-slate-400 mt-1 tracking-widest">
+                            Estado: <span className={`font-bold ${doc.status === 'approved' ? 'text-[var(--brand-green)]' : doc.status === 'rejected' ? 'text-red-500' : 'text-amber-500'}`}>{doc.status === 'approved' ? 'Aprobado' : doc.status === 'rejected' ? 'Rechazado' : 'Pendiente'}</span>
                           </p>
                           <p className="text-xs text-slate-500 mt-1">{doc.is_public ? 'Autorizado para publicación' : 'Privado'}</p>
                           {doc.reviewer_notes && <p className="text-[11px] text-red-500 mt-1 italic">"{doc.reviewer_notes}"</p>}
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          <a href={getImageUrl(doc.file_url)} target="_blank" rel="noreferrer" className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[12px] font-bold no-underline">Ver Documento</a>
+                          <a href={getImageUrl(doc.file_url)} target="_blank" rel="noreferrer" className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[12px] font-bold no-underline">Ver documento</a>
+                          {canDeleteDocuments && <CampaignDocumentDeleteAction campaignId={campaign.id} document={doc}
+                            disabled={Boolean(documentsResource.error) || documentsResource.refreshing || Boolean(actionLoading)}
+                            onDeleted={id => {
+                              documentsResource.setData(previous => previous?.filter(item => item.id !== id) ?? []);
+                              setDocumentNotice('Documento eliminado.');
+                              void loadDocuments();
+                            }} />}
                           {isAdmin && doc.status === 'approved' && (
                             <button type="button" disabled={updatingDocumentId !== null || documentsLoading} onClick={() => handleDocumentVisibility(doc.id, !doc.is_public)} className="px-4 py-2 bg-blue-50 text-blue-700 rounded-lg text-xs font-bold border-none cursor-pointer disabled:opacity-50">
                               {updatingDocumentId === doc.id ? 'Guardando...' : doc.is_public ? 'Retirar publicación' : 'Publicar evidencia'}
@@ -830,7 +903,7 @@ function CampaignPreviewContent({
                           )}
                           {isAdmin && doc.status === 'pending' && (
                             <>
-                              <button onClick={() => handleReviewDocument(doc.id, 'approved')} className="px-4 py-2 bg-[#f0f9e0] hover:bg-[#f0f9e0] text-[#4a7f1a] rounded-lg text-[12px] font-bold border-none cursor-pointer">Aprobar</button>
+                              <button onClick={() => handleReviewDocument(doc.id, 'approved')} className="px-4 py-2 bg-[var(--brand-green-50)] hover:bg-[var(--brand-green-50)] text-[var(--brand-green-700)] rounded-lg text-[12px] font-bold border-none cursor-pointer">Aprobar</button>
                               <button onClick={() => handleReviewDocument(doc.id, 'rejected')} className="px-4 py-2 bg-red-50 hover:bg-red-100 text-red-700 rounded-lg text-[12px] font-bold border-none cursor-pointer">Rechazar</button>
                             </>
                           )}
@@ -845,8 +918,13 @@ function CampaignPreviewContent({
         </div>
 
         {/* Action Panel: Compact Sticky Footer */}
-        {((isAdmin && isPendingReview) || (!isAdmin && (canSubmit || canPublish))) && (
-          <footer className="sticky bottom-0 bg-white/80 backdrop-blur-md border-t border-slate-200 px-8 py-5 z-30 shadow-[0_-10px_30px_-15px_rgba(0,0,0,0.05)]">
+        {adminView && !isAdmin && isPendingReview && (
+          <div className="border-t border-slate-200 bg-white px-6 py-4">
+            <Link to="/admin/campaigns/review" className="font-bold text-green-800 underline">Ir a revisión de campañas</Link>
+          </div>
+        )}
+        {((isAdmin && isPendingReview && (onApprove || onReject)) || (!isAdmin && (canSubmit || canPublish))) && (
+          <footer className="sticky bottom-0 bg-white/80 backdrop-blur-md border-t border-slate-200 px-8 py-5 z-30 shadow-[0_-10px_30px_-15px_color-mix(in_srgb,var(--neutral-black)_5%,transparent)]">
             {isAdmin && isPendingReview ? (
               <div className="flex flex-col md:flex-row items-center gap-6">
                 <div className="flex-1 w-full relative">
@@ -863,16 +941,16 @@ function CampaignPreviewContent({
                 <div className="flex items-center gap-3 w-full md:w-auto">
                   <button
                     onClick={() => onReject?.(adminFeedback)}
-                    disabled={actionLoading || !adminFeedback.trim()}
-                    className="flex-1 md:px-6 h-14 bg-red-50 hover:bg-red-500 text-red-600 hover:text-white rounded-2xl font-black text-[12px] uppercase tracking-widest transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed border-none cursor-pointer flex items-center justify-center gap-2 min-w-[140px]"
+                    disabled={actionLoading || !onReject || !adminFeedback.trim()}
+                    className="flex-1 md:px-6 h-14 bg-red-50 hover:bg-red-500 text-red-600 hover:text-white rounded-2xl font-black text-[12px] tracking-widest transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed border-none cursor-pointer flex items-center justify-center gap-2 min-w-[140px]"
                     title={!adminFeedback.trim() ? "Debe escribir un motivo para rechazar" : ""}
                   >
                     <XCircle size={18} /> Rechazar
                   </button>
                   <button
                     onClick={() => { if (supportedType) onApprove?.(); }}
-                    disabled={actionLoading || !supportedType}
-                    className="flex-1 md:px-10 h-14 bg-[#1c2b1e] hover:bg-[#72B626] text-white rounded-2xl font-black text-[12px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-[#1c2b1e]/20/10 border-none cursor-pointer flex items-center justify-center gap-2 min-w-[160px]"
+                    disabled={actionLoading || !onApprove || !supportedType}
+                    className="flex-1 md:px-10 h-14 bg-[var(--neutral-900)] hover:bg-[var(--brand-green)] text-white rounded-2xl font-black text-[12px] tracking-widest transition-all active:scale-95 shadow-lg shadow-[var(--neutral-900)]/20/10 border-none cursor-pointer flex items-center justify-center gap-2 min-w-[160px]"
                   >
                     {actionLoading ? <Loader2 className="animate-spin" size={18} /> : <><CheckCircle size={18} /> Aprobar</>}
                   </button>
@@ -882,14 +960,14 @@ function CampaignPreviewContent({
               <div className="flex flex-col md:flex-row justify-between items-center gap-6">
                 <div className="hidden lg:flex items-center gap-3 text-slate-400">
                   <ShieldCheck size={18} />
-                  <span className="text-[11px] font-bold uppercase tracking-wider">Certificación de Integridad Auditable</span>
+                  <span className="text-[11px] font-bold tracking-wider">Certificación de integridad auditable</span>
                 </div>
                 <div className="flex gap-3 w-full md:w-auto">
                   {canEdit && (
                     <button
                       onClick={() => onEdit?.(campaign!)}
                       disabled={actionLoading}
-                      className="flex-1 md:w-48 h-14 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-black text-[12px] uppercase tracking-widest transition-all active:scale-95 border-none cursor-pointer flex items-center justify-center gap-2"
+                      className="flex-1 md:w-48 h-14 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-black text-[12px] tracking-widest transition-all active:scale-95 border-none cursor-pointer flex items-center justify-center gap-2"
                     >
                       <FileText size={16} strokeWidth={2.5} /> Editar
                     </button>
@@ -898,16 +976,22 @@ function CampaignPreviewContent({
                     <button
                       onClick={onSubmitForReview}
                       disabled={actionLoading}
-                      className="flex-1 md:w-56 h-14 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl font-black text-[12px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-amber-500/20 border-none cursor-pointer flex items-center justify-center gap-2"
+                      className="flex-1 md:w-56 h-14 bg-amber-500 hover:bg-amber-600 text-white rounded-2xl font-black text-[12px] tracking-widest transition-all active:scale-95 shadow-lg shadow-amber-500/20 border-none cursor-pointer flex items-center justify-center gap-2"
                     >
-                      <AlertTriangle size={16} strokeWidth={2.5} /> Enviar Revisión
+                      <AlertTriangle size={16} strokeWidth={2.5} /> Enviar revisión
                     </button>
                   )}
-                  {canPublish && (
+                  {canReturnToDraft && (
+                    <button type="button" onClick={onReturnToDraft} disabled={actionLoading}
+                      className="px-4 py-3 bg-amber-50 text-amber-900 rounded-2xl font-bold">
+                      Devolver a borrador para corregir fecha
+                    </button>
+                  )}
+                  {canPublish && !canReturnToDraft && (
                     <button
                       onClick={onPublish}
                       disabled={actionLoading}
-                      className="flex-1 md:w-56 h-14 bg-[#72B626] hover:bg-[#1c2b1e] text-white rounded-2xl font-black text-[12px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-[#72B626]/20/20 border-none cursor-pointer flex items-center justify-center gap-2"
+                      className="flex-1 md:w-56 h-14 bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] text-white rounded-2xl font-black text-[12px] tracking-widest transition-all active:scale-95 shadow-lg shadow-[var(--brand-green)]/20/20 border-none cursor-pointer flex items-center justify-center gap-2"
                     >
                       <Rocket size={16} strokeWidth={2.5} /> Lanzar
                     </button>
@@ -922,11 +1006,11 @@ function CampaignPreviewContent({
         {dialog && dialog.isOpen && (
           <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 font-['Plus Jakarta Sans',sans-serif] animate-in fade-in duration-200">
             <div 
-              className="absolute inset-0 bg-[#1c2b1e]/60 backdrop-blur-sm" 
+              className="absolute inset-0 bg-[var(--neutral-900)]/60 backdrop-blur-sm"
               onClick={() => dialog.onCancel ? dialog.onCancel() : dialog.onConfirm()} 
             />
             <div className="bg-white rounded-3xl w-full max-w-md p-6 relative z-10 shadow-2xl animate-in zoom-in-95 duration-200 border border-slate-100">
-              <h3 className="text-lg font-black text-[#1c2b1e] mb-2">{dialog.title}</h3>
+              <h3 className="text-lg font-black text-[var(--neutral-900)] mb-2">{dialog.title}</h3>
               <p className="text-slate-500 font-medium text-sm mb-4 leading-relaxed">{dialog.message}</p>
               
               {dialog.type === 'prompt' && (
@@ -949,17 +1033,17 @@ function CampaignPreviewContent({
                 {dialog.type !== 'alert' && (
                   <button
                     onClick={() => dialog.onCancel?.()}
-                    className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs uppercase tracking-widest transition-all active:scale-95 border-none cursor-pointer"
+                    className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs tracking-widest transition-all active:scale-95 border-none cursor-pointer"
                   >
                     Cancelar
                   </button>
                 )}
                 <button
                   onClick={() => dialog.onConfirm(dialogInput)}
-                  className={`px-5 py-2.5 font-bold rounded-xl text-xs uppercase tracking-widest transition-all active:scale-95 border-none cursor-pointer text-white ${
+                  className={`px-5 py-2.5 font-bold rounded-xl text-xs  tracking-widest transition-all active:scale-95 border-none cursor-pointer text-white ${
                     dialog.type === 'prompt' && dialog.title.toLowerCase().includes('rechaz')
                       ? 'bg-red-500 hover:bg-red-600 shadow-lg shadow-red-500/20'
-                      : 'bg-[#1c2b1e] hover:bg-[#72B626] shadow-lg shadow-[#1c2b1e]/20'
+                      : 'bg-[var(--neutral-900)] hover:bg-[var(--brand-green)] shadow-lg shadow-[var(--neutral-900)]/20'
                   }`}
                 >
                   Aceptar

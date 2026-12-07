@@ -3,8 +3,10 @@
 namespace App\Jobs;
 
 use App\Models\ActivityEmailDelivery;
+use App\Models\CampaignTeamInvitation;
 use App\Models\User;
 use App\Services\ActivityMailChannel;
+use App\Services\CampaignFollowing;
 use App\Support\NotificationPreferences;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -36,7 +38,15 @@ class SendActivityEmail implements ShouldQueue
         }
         $delivery = ActivityEmailDelivery::findOrFail($this->deliveryId);
         $user = User::find($delivery->user_id);
-        if (! $user || $user->email !== $delivery->email || ! $channel->status($user)['available'] || ! NotificationPreferences::allows($user, $delivery->type_code, 'email')) {
+        $contextAllowed = true;
+        if ($user && $delivery->delivery_context) {
+            $invitationId = $delivery->delivery_context['teamInvitationId'] ?? null;
+            $contextAllowed = $invitationId
+                ? (CampaignTeamInvitation::find($invitationId)?->canNotify($user) ?? false)
+                : app(CampaignFollowing::class)->canDeliver($user, $delivery->delivery_context);
+        }
+        if (! $user || $user->email !== $delivery->email || ! $channel->status($user)['available'] || ! NotificationPreferences::allows($user, $delivery->type_code, 'email')
+            || ! $contextAllowed) {
             $delivery->update(['status' => 'skipped', 'last_error' => 'recipient_or_preferences_changed']);
 
             return;

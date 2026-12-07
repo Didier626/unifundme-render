@@ -316,6 +316,24 @@ CREATE TABLE reward_claims (
   FOREIGN KEY (investment_id) REFERENCES investments(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE reward_claim_incidents (
+  id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
+  reward_claim_id VARCHAR(36) NOT NULL,
+  reported_by VARCHAR(36) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'open',
+  previous_claim_status VARCHAR(20) NOT NULL,
+  description TEXT NOT NULL,
+  resolution TEXT,
+  resolved_by VARCHAR(36),
+  resolved_at TIMESTAMP NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_reward_claim_incidents_claim_status (reward_claim_id, status),
+  FOREIGN KEY (reward_claim_id) REFERENCES reward_claims(id) ON DELETE CASCADE,
+  FOREIGN KEY (reported_by) REFERENCES users(id) ON DELETE RESTRICT,
+  FOREIGN KEY (resolved_by) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE transactions (
   id VARCHAR(36) PRIMARY KEY DEFAULT (UUID()),
   investment_id VARCHAR(36),

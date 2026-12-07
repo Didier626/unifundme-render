@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
+use App\Models\AdminProfile;
 use App\Models\CampaignDocument;
 use App\Models\Category;
 use App\Models\EntrepreneurProfile;
@@ -69,10 +70,17 @@ class PrivateDocumentLinksTest extends TestCase
         $owner = $this->user();
         $document = $this->document($this->campaign($owner));
         foreach ([$this->user('investor'), $owner, $this->user('admin'), $this->user('super_admin')] as $user) {
+            $administrative = $user->isAdministrative();
+            if ($administrative) {
+                AdminProfile::create(['user_id' => $user->id, 'first_name' => 'Nombre', 'last_name' => 'Prueba',
+                    'access_level' => $user->roles()->whereIn('name', ['admin', 'super_admin'])->value('name')]);
+                $this->login($user)->putJson('/api/v1/investors/me/profile', ['bio' => $document->file_url])->assertForbidden();
+            }
             foreach ([$document->file_url, '/api/v1/private-files/documents/unregistered.pdf',
                 '/api/v1/private-files/documents/../kyc/id.pdf',
                 '/api/v1/private-files/documents%2Fsecret.pdf'] as $text) {
-                $this->login($user)->putJson('/api/v1/investors/me/profile', ['bio' => $text])
+                $this->login($user)->putJson($administrative ? '/api/v1/admin/me/profile' : '/api/v1/investors/me/profile',
+                    ['bio' => $text, ...($administrative ? ['firstName' => 'Nombre', 'lastName' => 'Prueba'] : [])])
                     ->assertOk()->assertJsonPath('data.bio', $text)->assertDontSee('signature=');
             }
         }

@@ -8,7 +8,6 @@ import type {
   CampaignMilestone,
   CreateCampaignMilestoneDto,
   UpdateCampaignMilestoneDto,
-  MilestoneEvidence,
 } from '../types/campaign.types';
 import type { CampaignUpdate, CampaignAttachment } from '../types/campaign-content.types';
 import axios from 'axios';
@@ -24,7 +23,7 @@ import type {
   UpdateRewardTierDto,
   RewardClaim,
 } from '../types/campaign.types';
-import type { CampaignHistoryItem } from '../types/admin.types';
+import type { CampaignHistoryItem, FinancialMovementHistoryEntry } from '../types/admin.types';
 import { collectCampaignPages } from '../utils/campaignPages';
 
 interface ApiSuccessResponse<T> {
@@ -63,7 +62,7 @@ export async function getMyCampaigns(
 ): Promise<PaginatedResponse<EntrepreneurCampaign>> {
   const { data } = await api.get<ApiSuccessResponse<PaginatedResponse<EntrepreneurCampaign>>>(
     '/entrepreneurs/me/campaigns',
-    { params: buildCampaignQueryParams(query) },
+    { params: buildCampaignQueryParams(query), timeout: 15000 },
   );
   return data.data;
 }
@@ -120,6 +119,13 @@ export async function publishCampaign(
   return data.data;
 }
 
+export async function returnCampaignToDraft(campaignId: string): Promise<EntrepreneurCampaign> {
+  const { data } = await api.post<ApiSuccessResponse<EntrepreneurCampaign>>(
+    `/entrepreneurs/me/campaigns/${campaignId}/return-to-draft`,
+  );
+  return data.data;
+}
+
 export async function getCampaignFinancialProgress(
   campaignId: string,
 ): Promise<CampaignFinancialProgress> {
@@ -141,13 +147,14 @@ export async function getPublicCampaignFinancialProgress(
 export async function uploadCampaignImage(
   campaignId: string,
   file: File,
+  signal?: AbortSignal,
 ): Promise<EntrepreneurCampaign> {
   const formData = new FormData();
   formData.append('file', file);
   const { data } = await api.post<ApiSuccessResponse<EntrepreneurCampaign>>(
     `/entrepreneurs/me/campaigns/${campaignId}/cover`,
     formData,
-    { headers: { 'Content-Type': 'multipart/form-data' } },
+    { headers: { 'Content-Type': 'multipart/form-data' }, signal, timeout: 60000 },
   );
   return data.data;
 }
@@ -224,11 +231,24 @@ export async function getRewardClaims(
 export async function updateRewardClaim(
   campaignId: string,
   claimId: string,
-  dto: { status?: string; trackingNumber?: string; trackingUrl?: string; notes?: string },
-): Promise<{ id: string; status: string; allowedStatuses: string[] }> {
-  const { data } = await api.patch<ApiSuccessResponse<{ id: string; status: string; allowedStatuses: string[] }>>(
+  dto: { status?: string; trackingNumber?: string | null; trackingUrl?: string | null; notes?: string },
+): Promise<{ id: string; status: string; allowedStatuses: string[]; trackingNumber: string | null; trackingUrl: string | null }> {
+  const { data } = await api.patch<ApiSuccessResponse<{ id: string; status: string; allowedStatuses: string[]; trackingNumber: string | null; trackingUrl: string | null }>>(
     `/campaigns/${campaignId}/rewards/claims/${claimId}`,
     dto,
+  );
+  return data.data;
+}
+
+export async function resolveRewardClaimIncident(
+  campaignId: string,
+  claimId: string,
+  incidentId: string,
+  resolution: string,
+): Promise<{ incident: NonNullable<RewardClaim['incidents']>[number]; claim_status: string; allowed_statuses: string[] }> {
+  const { data } = await api.patch<ApiSuccessResponse<{ incident: NonNullable<RewardClaim['incidents']>[number]; claim_status: string; allowed_statuses: string[] }>>(
+    `/campaigns/${campaignId}/rewards/claims/${claimId}/incidents/${incidentId}`,
+    { resolution },
   );
   return data.data;
 }
@@ -248,14 +268,17 @@ export async function uploadCampaignDocument(
   campaignId: string,
   file: File,
   justification: string,
+  uploadId?: string,
+  signal?: AbortSignal,
 ): Promise<CampaignDocument> {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('justification', justification);
+  if (uploadId) formData.append('uploadId', uploadId);
   const { data } = await api.post<ApiSuccessResponse<CampaignDocument>>(
     `/entrepreneurs/me/campaigns/${campaignId}/documents`,
     formData,
-    { headers: { 'Content-Type': 'multipart/form-data' } },
+    { headers: { 'Content-Type': 'multipart/form-data' }, signal },
   );
   return data.data;
 }
@@ -265,6 +288,7 @@ export async function getCampaignDocuments(
 ): Promise<CampaignDocument[]> {
   const { data } = await api.get<ApiSuccessResponse<CampaignDocument[]>>(
     `/entrepreneurs/me/campaigns/${campaignId}/documents`,
+    { timeout: 15000 },
   );
   return data.data;
 }
@@ -273,16 +297,19 @@ export async function deleteCampaignDocument(
   campaignId: string,
   docId: string,
 ): Promise<void> {
-  await api.delete(`/entrepreneurs/me/campaigns/${campaignId}/documents/${docId}`);
+  await api.delete(`/entrepreneurs/me/campaigns/${campaignId}/documents/${docId}`, { timeout: 15000 });
 }
 
 export async function createCampaignUpdate(
   campaignId: string,
-  dto: {title: string; content: string; isPublic?: boolean; attachments?: CampaignAttachment[]},
+  dto: {clientId?: string; title: string; content: string; isPublic?: boolean; attachments?: CampaignAttachment[]},
   file?: File,
+  collaboration = false,
 ): Promise<CampaignUpdate> {
+  const path = collaboration ? `/campaigns/${campaignId}/collaboration/updates` : `/entrepreneurs/me/campaigns/${campaignId}/updates`;
   if (file) {
     const formData = new FormData();
+    if (dto.clientId) formData.append('clientId', dto.clientId);
     formData.append('title', dto.title);
     formData.append('content', dto.content);
     if (dto.isPublic !== undefined) {
@@ -290,14 +317,14 @@ export async function createCampaignUpdate(
     }
     formData.append('file', file);
     const { data } = await api.post<ApiSuccessResponse<CampaignUpdate>>(
-      `/entrepreneurs/me/campaigns/${campaignId}/updates`,
+      path,
       formData,
       { headers: { 'Content-Type': 'multipart/form-data' } },
     );
     return data.data;
   } else {
     const { data } = await api.post<ApiSuccessResponse<CampaignUpdate>>(
-      `/entrepreneurs/me/campaigns/${campaignId}/updates`,
+      path,
       dto,
     );
     return data.data;
@@ -306,7 +333,7 @@ export async function createCampaignUpdate(
 
 export async function getCampaignFundingPlan(campaignId: string): Promise<FundingPlanItem[]> {
   const { data } = await api.get<ApiSuccessResponse<FundingPlanItem[]>>(
-    `/campaigns/${campaignId}/funding-plan`
+    `/entrepreneurs/me/campaigns/${campaignId}/funding-plan`
   );
   return data.data;
 }
@@ -320,6 +347,23 @@ export async function updateCampaignFundingPlan(
     { fundingPlan }
   );
   return data.data;
+}
+
+export interface FundingPlanContext {
+  items: FundingPlanItem[];
+  goalAmount: number;
+  currency: string;
+  status: EntrepreneurCampaign['status'];
+}
+
+export async function getFundingPlanContext(campaignId: string, admin = false): Promise<FundingPlanContext> {
+  const path = admin ? `/admin/campaigns/${campaignId}` : `/entrepreneurs/me/campaigns/${campaignId}`;
+  const [plan,campaign] = await Promise.all([
+    api.get<ApiSuccessResponse<FundingPlanItem[]>>(path+'/funding-plan'),
+    api.get<ApiSuccessResponse<{goalAmount?:number;goal_amount?:number;currency:string;status:EntrepreneurCampaign['status']}>>(path),
+  ]);
+  const metadata = campaign.data.data;
+  return {items:plan.data.data,goalAmount:metadata.goalAmount??metadata.goal_amount??0,currency:metadata.currency,status:metadata.status};
 }
 
 export async function addCampaignFundingPlanItem(
@@ -353,9 +397,44 @@ export async function getCampaignFinancialMovements(
 ): Promise<PaginatedResponse<CampaignFinancialMovement>> {
   const { data } = await api.get<ApiSuccessResponse<PaginatedResponse<CampaignFinancialMovement>>>(
     `/entrepreneurs/me/campaigns/${campaignId}/financial-movements`,
-    { params }
+    { params, timeout: 15000 }
   );
   return data.data;
+}
+
+export async function getFinancialMovementHistory(campaignId: string, movementId: string): Promise<FinancialMovementHistoryEntry[]> {
+  const { data } = await api.get<ApiSuccessResponse<FinancialMovementHistoryEntry[]>>(
+    `/entrepreneurs/me/campaigns/${campaignId}/financial-movements/${movementId}/history`,
+    { timeout: 15000 },
+  );
+  // The history renderer also serves administrative snapshots, which use database field names.
+  function snapshotFields(snapshot: Record<string, unknown>): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(snapshot).map(([key, value]) => [
+      key.replace(/[A-Z]/g, letter => '_' + letter.toLowerCase()), value,
+    ]));
+  }
+  return data.data.map(entry => ({
+    ...entry,
+    before: entry.before === null ? null : snapshotFields(entry.before),
+    after: snapshotFields(entry.after),
+  }));
+}
+
+export async function downloadCampaignReport(campaignId: string, format: 'pdf' | 'csv'): Promise<void> {
+  const response = await api.get(`/campaigns/${campaignId}/report`, {
+    params: { format }, responseType: 'blob', timeout: 30000,
+  });
+  const url = URL.createObjectURL(response.data);
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `reporte_${campaignId}.${format}`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 export async function addCampaignFinancialMovement(
@@ -372,14 +451,15 @@ export async function addCampaignFinancialMovement(
     const { data } = await api.post<ApiSuccessResponse<CampaignFinancialMovement>>(
       `/entrepreneurs/me/campaigns/${campaignId}/financial-movements`,
       formData,
-      { headers: { 'Content-Type': 'multipart/form-data' } }
+      { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 30000 }
     );
     return data.data;
   }
 
   const { data } = await api.post<ApiSuccessResponse<CampaignFinancialMovement>>(
     `/entrepreneurs/me/campaigns/${campaignId}/financial-movements`,
-    dto
+    dto,
+    { timeout: 30000 },
   );
   return data.data;
 }
@@ -391,7 +471,8 @@ export async function updateCampaignFinancialMovement(
 ): Promise<CampaignFinancialMovement> {
   const { data } = await api.patch<ApiSuccessResponse<CampaignFinancialMovement>>(
     `/entrepreneurs/me/campaigns/${campaignId}/financial-movements/${movementId}`,
-    dto
+    dto,
+    { timeout: 30000 },
   );
   return data.data;
 }
@@ -401,48 +482,55 @@ export async function deleteCampaignFinancialMovement(
   movementId: string
 ): Promise<void> {
   await api.delete(
-    `/entrepreneurs/me/campaigns/${campaignId}/financial-movements/${movementId}`
+    `/entrepreneurs/me/campaigns/${campaignId}/financial-movements/${movementId}`,
+    { timeout: 15000 },
   );
 }
 
 export async function uploadMovementReceipt(
   campaignId: string,
   movementId: string,
-  receiptFile: File
+  receiptFile: File,
+  clientId?: string,
 ): Promise<CampaignFinancialMovement> {
   const formData = new FormData();
   formData.append('receipt', receiptFile);
+  if (clientId) formData.append('clientId', clientId);
   const { data } = await api.post<ApiSuccessResponse<CampaignFinancialMovement>>(
     `/entrepreneurs/me/campaigns/${campaignId}/financial-movements/${movementId}/receipt`,
     formData,
-    { headers: { 'Content-Type': 'multipart/form-data' } }
+    { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 30000 }
   );
   return data.data;
 }
 
-export async function getCampaignMilestones(campaignId: string): Promise<CampaignMilestone[]> {
+const milestonesPath = (id: string, collaboration: boolean) => collaboration ? `/campaigns/${id}/collaboration/milestones` : `/entrepreneurs/me/campaigns/${id}/milestones`;
+
+export async function getCampaignMilestones(campaignId: string, collaboration = false): Promise<CampaignMilestone[]> {
   const { data } = await api.get<ApiSuccessResponse<CampaignMilestone[]>>(
-    `/campaigns/${campaignId}/milestones`
+    `${milestonesPath(campaignId, collaboration)}`
   );
   return data.data;
 }
 
 export async function getCampaignMilestoneById(
   campaignId: string,
-  milestoneId: string
+  milestoneId: string,
+  collaboration = false
 ): Promise<CampaignMilestone> {
   const { data } = await api.get<ApiSuccessResponse<CampaignMilestone>>(
-    `/campaigns/${campaignId}/milestones/${milestoneId}`
+    `${milestonesPath(campaignId, collaboration)}/${milestoneId}`
   );
   return data.data;
 }
 
 export async function addCampaignMilestone(
   campaignId: string,
-  dto: CreateCampaignMilestoneDto
+  dto: CreateCampaignMilestoneDto,
+  collaboration = false
 ): Promise<CampaignMilestone> {
   const { data } = await api.post<ApiSuccessResponse<CampaignMilestone>>(
-    `/entrepreneurs/me/campaigns/${campaignId}/milestones`,
+    `${milestonesPath(campaignId, collaboration)}`,
     dto
   );
   return data.data;
@@ -451,10 +539,11 @@ export async function addCampaignMilestone(
 export async function updateCampaignMilestone(
   campaignId: string,
   milestoneId: string,
-  dto: UpdateCampaignMilestoneDto
+  dto: UpdateCampaignMilestoneDto,
+  collaboration = false
 ): Promise<CampaignMilestone> {
   const { data } = await api.patch<ApiSuccessResponse<CampaignMilestone>>(
-    `/entrepreneurs/me/campaigns/${campaignId}/milestones/${milestoneId}`,
+    `${milestonesPath(campaignId, collaboration)}/${milestoneId}`,
     dto
   );
   return data.data;
@@ -462,10 +551,11 @@ export async function updateCampaignMilestone(
 
 export async function deleteCampaignMilestone(
   campaignId: string,
-  milestoneId: string
+  milestoneId: string,
+  collaboration = false
 ): Promise<void> {
   await api.delete(
-    `/entrepreneurs/me/campaigns/${campaignId}/milestones/${milestoneId}`
+    `${milestonesPath(campaignId, collaboration)}/${milestoneId}`
   );
 }
 
@@ -474,15 +564,18 @@ export async function uploadMilestoneEvidence(
   milestoneId: string,
   file: File,
   title: string,
-  description?: string
-): Promise<MilestoneEvidence> {
+  description?: string,
+  uploadId?: string,
+  collaboration = false,
+): Promise<CampaignMilestone> {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('title', title);
   if (description) formData.append('description', description);
+  if (uploadId) formData.append('uploadId', uploadId);
 
-  const { data } = await api.post<ApiSuccessResponse<MilestoneEvidence>>(
-    `/entrepreneurs/me/campaigns/${campaignId}/milestones/${milestoneId}/evidence`,
+  const { data } = await api.post<ApiSuccessResponse<CampaignMilestone>>(
+    `${milestonesPath(campaignId, collaboration)}/${milestoneId}/evidence`,
     formData,
     { headers: { 'Content-Type': 'multipart/form-data' } }
   );
@@ -494,5 +587,15 @@ export async function getCampaignUpdates(campaignId: string): Promise<CampaignUp
     `/campaigns/${campaignId}/updates`
   );
   return data.data;
+}
+
+export async function getAdminMilestones(campaignId: string): Promise<CampaignMilestone[]> {
+  const {data} = await api.get<ApiSuccessResponse<CampaignMilestone[]>>(`/admin/campaigns/${campaignId}/milestones`);
+  return data.data;
+}
+
+export async function fetchMilestoneEvidence(campaignId: string, milestoneId: string, evidenceId: string): Promise<Blob> {
+  const {data} = await api.get<Blob>(`/campaigns/${campaignId}/milestones/${milestoneId}/evidence/${evidenceId}`, {responseType:'blob'});
+  return data;
 }
 

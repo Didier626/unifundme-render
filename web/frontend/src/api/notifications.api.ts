@@ -24,6 +24,7 @@ export interface AppNotification {
 export interface NotificationsResponse {
   notifications: AppNotification[];
   unreadCount: number;
+  totalCount?: number;
   total?: number;
   page?: number;
   perPage?: number;
@@ -64,6 +65,7 @@ export async function getMyNotifications(params?: {
 }): Promise<NotificationsResponse> {
   const { data } = await api.get<{ data: NotificationsResponse }>('/notifications/me', {
     params,
+    timeout: 15000,
   });
   return data.data;
 }
@@ -88,7 +90,9 @@ export async function getUnreadCount(): Promise<number> {
 }
 
 export async function markNotificationAsRead(id: string): Promise<AppNotification> {
-  const { data } = await api.patch<{ data: AppNotification }>(`/notifications/${id}/read`);
+  const token = localStorage.getItem('accessToken');
+  const { data } = await api.patch<{ data: AppNotification }>(`/notifications/${id}/read`, undefined, { timeout: 15000 });
+  notifyNotificationsChanged(token);
   return data.data;
 }
 
@@ -107,10 +111,11 @@ export function subscribeToNotificationsRead(listener: (result: NotificationsRea
 }
 
 export async function markAllNotificationsAsRead(typeCode?: string): Promise<{ updatedCount: number; unreadCount: number }> {
+  const token = localStorage.getItem('accessToken');
   const { data } = await api.patch<{ data: { updatedCount: number; unreadCount: number } }>('/notifications/read-all', {
     typeCode,
-  });
-  if (typeof window !== 'undefined') {
+  }, { timeout: 15000 });
+  if (typeof window !== 'undefined' && localStorage.getItem('accessToken') === token) {
     window.dispatchEvent(new window.CustomEvent(NOTIFICATIONS_READ_EVENT, { detail: { ...data.data, typeCode } }));
   }
   return data.data;
@@ -123,18 +128,24 @@ export function subscribeToNotificationsChanged(listener: () => void): () => voi
   return () => window.removeEventListener(NOTIFICATIONS_CHANGED_EVENT, listener);
 }
 
-function notifyNotificationsChanged(): void {
-  if (typeof window !== 'undefined') window.dispatchEvent(new window.Event(NOTIFICATIONS_CHANGED_EVENT));
+function notifyNotificationsChanged(token: string | null): void {
+  if (typeof window !== 'undefined' && localStorage.getItem('accessToken') === token) window.dispatchEvent(new window.Event(NOTIFICATIONS_CHANGED_EVENT));
 }
 
 export async function deleteNotification(id: string): Promise<void> {
-  await api.delete(`/notifications/${id}`);
-  notifyNotificationsChanged();
+  const token = localStorage.getItem('accessToken');
+  try {
+    await api.delete(`/notifications/${id}`, { timeout: 15000 });
+  } catch (error: unknown) {
+    if (!axios.isAxiosError(error) || error.response?.status !== 404) throw error;
+  }
+  notifyNotificationsChanged(token);
 }
 
 export async function clearReadNotifications(): Promise<{ deletedCount: number }> {
-  const { data } = await api.delete<{ data: { deletedCount: number } }>('/notifications/clear-read');
-  notifyNotificationsChanged();
+  const token = localStorage.getItem('accessToken');
+  const { data } = await api.delete<{ data: { deletedCount: number } }>('/notifications/clear-read', { timeout: 15000 });
+  notifyNotificationsChanged(token);
   return data.data;
 }
 

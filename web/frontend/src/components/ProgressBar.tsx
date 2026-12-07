@@ -21,9 +21,9 @@ export function ProgressBar({ value, tone = 'auto', className, trackClassName, m
 
   const toneClasses = {
     low: 'bg-gradient-to-r from-slate-300 to-slate-400',
-    mid: 'bg-gradient-to-r from-[#aed581] to-[#72B626]', // Lima a Verde
-    high: 'bg-gradient-to-r from-[#72B626] to-[#72B626]', // Verde a Esmeralda
-    complete: 'bg-gradient-to-r from-[#72B626] to-[#72B626] shadow-[0_0_12px_rgba(46,125,50,0.3)]',
+    mid: 'bg-gradient-to-r from-[var(--brand-lime)] to-[var(--brand-green)]', // Lima a Verde
+    high: 'bg-gradient-to-r from-[var(--brand-green)] to-[var(--brand-green)]', // Verde a Esmeralda
+    complete: 'bg-gradient-to-r from-[var(--brand-green)] to-[var(--brand-green)] shadow-[0_0_12px_color-mix(in_srgb,var(--brand-green-500)_30%,transparent)]',
   };
 
   return (
@@ -56,7 +56,7 @@ export function ProgressBar({ value, tone = 'auto', className, trackClassName, m
               >
                 {/* Tick dot */}
                 <div
-                  className={`w-3.5 h-3.5 rounded-full border-2 transition-all duration-300 cursor-pointer shadow-[0_2px_4px_rgba(0,0,0,0.1)] ${
+                  className={`w-3.5 h-3.5 rounded-full border-2 transition-all duration-300 cursor-pointer shadow-[0_2px_4px_color-mix(in_srgb,var(--neutral-black)_10%,transparent)] ${
                     isReached
                       ? 'bg-green-500 border-white scale-110 shadow-green-500/20'
                       : 'bg-slate-300 border-white hover:bg-slate-400 hover:scale-105'
@@ -64,12 +64,12 @@ export function ProgressBar({ value, tone = 'auto', className, trackClassName, m
                 />
 
                 {/* Tooltip Popup */}
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-[#0f172a] text-white text-[10px] font-black uppercase tracking-wider py-1.5 px-3 rounded-lg opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none whitespace-nowrap shadow-xl z-50">
+                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-[var(--neutral-900)] text-white text-[10px] font-black tracking-wider py-1.5 px-3 rounded-lg opacity-0 group-hover:opacity-100 transition-all duration-200 pointer-events-none whitespace-nowrap shadow-xl z-50">
                   <span className="text-emerald-400 mr-1">{m.percentage}%</span> {m.label}
                   {/* Triangle tooltip tail */}
                   <div
                     className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-4 border-transparent"
-                    style={{ borderTopColor: '#0f172a' }}
+                    style={{ borderTopColor: 'var(--neutral-900)' }}
                   />
                 </div>
               </div>

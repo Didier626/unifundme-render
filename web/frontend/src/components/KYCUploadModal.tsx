@@ -93,8 +93,8 @@ export function KYCUploadModal({ onClose, onSuccess }: KYCUploadModalProps) {
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
         <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 shrink-0">
           <div>
-            <h3 className="text-xl font-bold text-gray-900">Verificación de Identidad (KYC)</h3>
-            <p className="text-sm text-gray-500 mt-1">Paso {step} de 2: {step === 1 ? 'Documento de Identidad' : 'Validación Facial'}</p>
+            <h3 className="text-xl font-bold text-gray-900">Verificación de identidad (KYC)</h3>
+            <p className="text-sm text-gray-500 mt-1">Paso {step} de 2: {step === 1 ? 'Documento de identidad' : 'Validación facial'}</p>
           </div>
           <button onClick={onClose} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full">✕</button>
         </div>
@@ -102,7 +102,7 @@ export function KYCUploadModal({ onClose, onSuccess }: KYCUploadModalProps) {
           {error && <div className="mb-4 p-4 bg-red-50 border border-red-200 text-red-600 rounded-xl text-sm font-medium">{error}</div>}
           {step === 1 && (
             <div>
-              <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">Sube tu Documento Oficial <InfoHint text="Formato imagen o PDF, legible y vigente." /></label>
+              <label className="block text-sm font-bold text-gray-700 mb-2 flex items-center gap-2">Sube tu documento oficial <InfoHint text="Formato imagen o PDF, legible y vigente." /></label>
               <div onClick={() => idInputRef.current?.click()} className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer ${idDocument ? 'border-green-400 bg-green-50' : 'border-gray-300 hover:border-blue-400 hover:bg-blue-50'}`}>
                 <p className="font-semibold break-words">{idDocument ? idDocument.name : 'Haz clic para seleccionar archivo'}</p>
                 <input ref={idInputRef} type="file" className="hidden" accept={KYC_ID_ACCEPT} onChange={(event) => {
@@ -127,7 +127,7 @@ export function KYCUploadModal({ onClose, onSuccess }: KYCUploadModalProps) {
                   {cameraError && <p className="text-sm text-red-600 font-medium mb-3">{cameraError}</p>}
                   <div className="flex gap-2 mb-3">
                     <button type="button" onClick={startCamera} disabled={isStartingCamera || isSubmitting} className="flex-1 px-4 py-2 text-[13px] md:text-sm font-bold text-white bg-blue-600 rounded-lg disabled:opacity-50">{isStartingCamera ? 'Iniciando...' : 'Activar cámara'}</button>
-                    <button type="button" onClick={captureFromCamera} disabled={!isCameraActive || isSubmitting} className="flex-1 px-4 py-2 text-[13px] md:text-sm font-bold text-white bg-[#72B626] rounded-lg disabled:opacity-50">Tomar foto</button>
+                    <button type="button" onClick={captureFromCamera} disabled={!isCameraActive || isSubmitting} className="flex-1 px-4 py-2 text-[13px] md:text-sm font-bold text-white bg-[var(--brand-green)] rounded-lg disabled:opacity-50">Tomar foto</button>
                   </div>
                   <canvas ref={canvasRef} className="hidden" />
 
@@ -159,7 +159,7 @@ export function KYCUploadModal({ onClose, onSuccess }: KYCUploadModalProps) {
                   {capturedPreview && (kycFileKind(faceVideo.name, faceVideo.type) === 'video'
                     ? <video src={capturedPreview} controls playsInline className="w-full max-h-64 rounded-lg mb-3" />
                     : <img src={capturedPreview} alt="Captura KYC" className="w-full max-h-64 object-cover rounded-lg mb-3" />)}
-                  <button type="button" onClick={() => { setFaceVideo(null); setCapturedPreview(null); startCamera(); }} className="w-full px-4 py-2 text-sm font-bold text-[#4a7f1a] bg-[#f0f9e0] rounded-lg">Cambiar foto o video</button>
+                  <button type="button" onClick={() => { setFaceVideo(null); setCapturedPreview(null); startCamera(); }} className="w-full px-4 py-2 text-sm font-bold text-[var(--brand-green-700)] bg-[var(--brand-green-50)] rounded-lg">Cambiar foto o video</button>
                 </div>
               )}
             </div>
@@ -169,7 +169,7 @@ export function KYCUploadModal({ onClose, onSuccess }: KYCUploadModalProps) {
             {step < 2 ? (
               <button type="button" onClick={() => setStep(2)} disabled={!idDocument} className="px-5 py-2.5 text-sm font-bold text-white bg-blue-600 rounded-xl disabled:opacity-50">Siguiente</button>
             ) : (
-              <button type="button" onClick={handleSubmit} disabled={!idDocument || !faceVideo || isSubmitting} className="px-5 py-2.5 text-sm font-bold text-white bg-blue-600 rounded-xl disabled:opacity-50">{isSubmitting ? 'Enviando...' : 'Enviar a Revisión'}</button>
+              <button type="button" onClick={handleSubmit} disabled={!idDocument || !faceVideo || isSubmitting} className="px-5 py-2.5 text-sm font-bold text-white bg-blue-600 rounded-xl disabled:opacity-50">{isSubmitting ? 'Enviando...' : 'Enviar a revisión'}</button>
             )}
           </div>
         </div>

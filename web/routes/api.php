@@ -10,10 +10,15 @@ use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\InvestmentController;
+use App\Http\Controllers\MilestoneEvidenceController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PrivateUpdateAttachmentController;
 use App\Http\Controllers\RewardController;
+use App\Http\Controllers\SavedCampaignController;
+use App\Http\Controllers\CampaignFollowController;
+use App\Http\Controllers\CampaignTeamController;
 use App\Http\Middleware\RequireVerifiedEmail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
@@ -37,11 +42,38 @@ Route::get('campaigns/{campaign}/funding-plan', [CampaignReadController::class, 
 Route::get('campaigns/{campaign}/financial-ledger', [CampaignReadController::class, 'publicFinancialLedger']);
 Route::get('campaigns/{campaign}/milestones', [CampaignReadController::class, 'publicMilestones']);
 Route::get('campaigns/{campaign}/milestones/{milestone}', [CampaignReadController::class, 'publicMilestone']);
+Route::get('campaigns/{campaign}/milestones/{milestone}/evidence/{evidence}', [MilestoneEvidenceController::class, 'show'])->name('milestone.evidence');
 Route::get('campaigns/{campaign}/updates', [CampaignReadController::class, 'publicUpdates']);
 Route::post('ai-support/chat', [AiController::class, 'chat'])->middleware('throttle:20,1');
 Route::get('private-files/{path}', [FileController::class, 'show'])->where('path', '.*')->name('private.file')->middleware('signed');
 
-Route::middleware(['auth:sanctum', 'active'])->group(function () {
+Route::middleware(['auth:sanctum', 'active', \App\Http\Middleware\AdministrativeAccountScope::class])->group(function () {
+    Route::get('users/me/campaign-invitations', [CampaignTeamController::class, 'inbox']);
+    Route::get('users/me/shared-campaigns', [CampaignTeamController::class, 'shared']);
+    Route::patch('campaigns/{campaign}/team/members/{userId}/permissions', [CampaignTeamController::class, 'permissions'])->whereUuid('userId');
+    Route::prefix('campaigns/{campaign}/collaboration')->group(function () {
+        Route::get('updates', [CampaignReadController::class, 'updates']);
+        Route::post('updates', [CampaignController::class, 'update']);
+        Route::get('milestones', [CampaignReadController::class, 'milestones']);
+        Route::get('milestones/{milestone}', [CampaignReadController::class, 'milestone']);
+        Route::post('milestones', [CampaignController::class, 'addMilestone']);
+        Route::patch('milestones/{milestone}', [CampaignController::class, 'updateMilestone']);
+        Route::delete('milestones/{milestone}', [CampaignController::class, 'deleteMilestone']);
+        Route::post('milestones/{milestone}/evidence', [CampaignController::class, 'uploadMilestoneEvidence']);
+    });
+    Route::post('users/me/campaign-invitations/{invitation}/response', [CampaignTeamController::class, 'respond'])->whereUuid('invitation');
+    Route::get('campaigns/{campaign}/team-access', [CampaignTeamController::class, 'access']);
+    Route::get('campaigns/{campaign}/team', [CampaignTeamController::class, 'index']);
+    Route::post('campaigns/{campaign}/team/invitations', [CampaignTeamController::class, 'invite']);
+    Route::post('campaigns/{campaign}/team/invitations/{invitation}/cancel', [CampaignTeamController::class, 'cancel'])->whereUuid('invitation');
+    Route::delete('campaigns/{campaign}/team/members/{userId}', [CampaignTeamController::class, 'remove'])->whereUuid('userId');
+    Route::get('users/me/campaign-follows/{campaignId}', [CampaignFollowController::class, 'show'])->whereUuid('campaignId');
+    Route::put('users/me/campaign-follows/{campaignId}', [CampaignFollowController::class, 'save'])->whereUuid('campaignId');
+    Route::get('users/me/saved-campaigns', [SavedCampaignController::class, 'index']);
+    Route::get('users/me/saved-campaigns/{campaignId}', [SavedCampaignController::class, 'show'])->whereUuid('campaignId');
+    Route::put('users/me/saved-campaigns/{campaignId}', [SavedCampaignController::class, 'store'])->whereUuid('campaignId');
+    Route::delete('users/me/saved-campaigns/{campaignId}', [SavedCampaignController::class, 'destroy'])->whereUuid('campaignId');
+    Route::get('campaigns/{campaign}/updates/{update}/attachments/{file}', [PrivateUpdateAttachmentController::class, 'show'])->name('campaign.update.attachment');
     Route::get('auth/me', [AuthController::class, 'me']);
     Route::post('auth/email/verification', [EmailVerificationController::class, 'send'])->middleware('throttle:email-verification');
     Route::post('auth/email/verify/{id}/{hash}', [EmailVerificationController::class, 'confirm'])->name('email.confirm')->middleware('throttle:10,1');
@@ -75,6 +107,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('campaigns/{campaign}/submit-for-review', [CampaignController::class, 'transition'])->middleware(RequireVerifiedEmail::class);
         Route::post('campaigns/{campaign}/publish', [CampaignController::class, 'transition'])->middleware(RequireVerifiedEmail::class);
         Route::post('campaigns/{campaign}/finalize', [CampaignController::class, 'finalize']);
+        Route::post('campaigns/{campaign}/return-to-draft', [CampaignController::class, 'returnToDraft']);
         Route::post('campaigns/{campaign}/cover', [CampaignController::class, 'cover']);
         Route::get('campaigns/{campaign}/history', [CampaignController::class, 'history']);
         Route::get('campaigns/{campaign}/financial-progress', [CampaignController::class, 'progress']);
@@ -105,6 +138,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::prefix('investments')->middleware('roles:investor')->group(function () {
         Route::get('backed-campaigns/updates', [InvestmentController::class, 'backedUpdates']);
         Route::get('me', [InvestmentController::class, 'index']);
+        Route::post('me/reward-claims/{claim}/incidents', [RewardController::class, 'reportIncident']);
         Route::post('/', [InvestmentController::class, 'store'])->middleware(RequireVerifiedEmail::class);
         Route::get('{investment}/receipt', [InvestmentController::class, 'receipt']);
     });
@@ -114,6 +148,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('all', [RewardController::class, 'index']);
         Route::post('/', [RewardController::class, 'save']);
         Route::get('claims', [RewardController::class, 'claims']);
+        Route::patch('claims/{claim}/incidents/{incident}', [RewardController::class, 'resolveIncident']);
         Route::patch('claims/{claim}', [RewardController::class, 'updateClaim']);
         Route::patch('{reward}', [RewardController::class, 'save']);
         Route::delete('{reward}', [RewardController::class, 'destroy']);
@@ -139,8 +174,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('chat/conversations/{conversation}/messages', [ChatController::class, 'messages']);
     Route::post('chat/conversations/{conversation}/messages', [ChatController::class, 'send']);
     Route::post('chat/conversations/{conversation}/read', [ChatController::class, 'read']);
-    Route::post('ai-campaign/chat', [AiController::class, 'chat'])->middleware('throttle:20,1');
+    Route::post('ai-campaign/chat', [AiController::class, 'chat'])->middleware(['roles:entrepreneur', 'throttle:20,1']);
     Route::prefix('admin')->middleware('roles:admin,super_admin')->group(function () {
+        Route::get('me/profile', [\App\Http\Controllers\AdminSelfProfileController::class, 'show']);
+        Route::put('me/profile', [\App\Http\Controllers\AdminSelfProfileController::class, 'update']);
         Route::get('dashboard-stats', [AdminController::class, 'stats']);
         Route::get('users', [AdminController::class, 'users']);
         Route::delete('users/{user}', [AdminController::class, 'deleteUser']);

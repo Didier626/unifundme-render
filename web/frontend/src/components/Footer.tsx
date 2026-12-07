@@ -7,8 +7,8 @@ export function Footer() {
     {
       title: 'Explorar',
       links: [
-        { label: 'Campañas de Donación', to: '/explore?type=donation' },
-        { label: 'Campañas de Recompensa', to: '/explore?type=reward' },
+        { label: 'Campañas de donación', to: '/explore?campaignType=donation' },
+        { label: 'Campañas de recompensa', to: '/explore?campaignType=reward' },
         { label: 'DonaTok', to: '/donatok' },
         { label: 'Categorías', to: '/explore' },
       ],
@@ -16,17 +16,17 @@ export function Footer() {
     {
       title: 'Recolectar fondos',
       links: [
-        { label: 'Cómo iniciar una campaña', to: '/entrepreneur-profile' },
-        { label: 'Mis Campañas', to: '/entrepreneur-campaigns' },
-        { label: 'Perfil Emprendedor', to: '/entrepreneur-profile' },
-        { label: 'Políticas de Verificación', to: '/entrepreneur-profile' },
+        { label: 'Cómo iniciar una campaña', to: '/#como-funciona' },
+        { label: 'Mis campañas', to: '/entrepreneur-campaigns' },
+        { label: 'Perfil emprendedor', to: '/entrepreneur-profile' },
+        { label: 'Verificación y revisión', to: '/#verificacion-y-revision' },
       ],
     },
     {
       title: 'Plataforma',
       links: [
-        { label: 'Cómo funciona Unifundme', to: '/' },
-        { label: 'Panel del Inversor', to: '/dashboard' },
+        { label: 'Cómo funciona Unifundme', to: '/#como-funciona' },
+        { label: 'Panel del donador', to: '/dashboard' },
         { label: 'Iniciar sesión', to: '/login' },
         { label: 'Registrarse', to: '/register' },
       ],
@@ -50,7 +50,7 @@ export function Footer() {
           {/* Nav columns */}
           {cols.map(col => (
             <div key={col.title}>
-              <h4 className="text-[11px] font-black text-white/30 uppercase tracking-widest mb-4">{col.title}</h4>
+              <h4 className="text-[11px] font-black text-white/30 tracking-widest mb-4">{col.title}</h4>
               <ul className="flex flex-col gap-3 list-none p-0 m-0">
                 {col.links.map(l => (
                   <li key={l.label}>

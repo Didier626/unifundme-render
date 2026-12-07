@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Campaign;
 use App\Models\Investment;
 use App\Models\RewardClaim;
+use App\Models\RewardClaimIncident;
 use App\Models\RewardTier;
+use App\Services\CampaignTeamPermissions;
 use App\Services\Notifier;
 use App\Support\Api;
 use Illuminate\Http\Request;
@@ -17,7 +19,7 @@ class RewardController extends Controller
     {
         $query = $campaign->rewards();
         if (str_ends_with($r->path(), '/all')) {
-            CampaignController::authorizeOwner($r, $campaign, true);
+            CampaignTeamPermissions::authorize($r, $campaign, 'manageRewards', allowAdmin: true);
         } else {
             abort_unless($campaign->isPubliclyReadable(), 404);
             $query->where('is_active', true);
@@ -65,41 +67,139 @@ class RewardController extends Controller
 
     public function claims(Request $r, Campaign $campaign)
     {
-        CampaignController::authorizeOwner($r, $campaign, true);
+        CampaignTeamPermissions::authorize($r, $campaign, 'manageRewards', allowAdmin: true);
 
-        return Api::ok(RewardClaim::with(['investment.investor.investor', 'investment.reward'])->whereHas('investment', fn ($q) => $q->where('campaign_id', $campaign->id))->get()->map(function ($claim) {
+        return Api::ok(RewardClaim::with(['investment.investor.investor', 'investment.reward', 'incidents'])->whereHas('investment', fn ($q) => $q->where('campaign_id', $campaign->id))->get()->map(function ($claim) {
             $i = $claim->investment;
             $p = $i->investor?->investor;
 
-            return ['claim_id' => $claim->id, 'claim_status' => $claim->status, 'investment_status' => $i->status, 'allowed_statuses' => $claim->allowedStatuses(), 'tracking_number' => $claim->tracking_number, 'tracking_url' => $claim->tracking_url, 'investment_id' => $i->id, 'amount' => $i->amount, 'invested_at' => $i->created_at, 'reward_title' => $i->reward?->title, 'reward_id' => $i->reward_tier_id, 'expires_at' => $i->reward?->expires_at, 'investor_email' => $i->investor?->email, 'first_name' => $p?->first_name, 'last_name' => $p?->last_name];
+            return [
+                'claim_id' => $claim->id,
+                'claim_status' => $claim->status,
+                'investment_status' => $i->status,
+                'refunded_amount' => $i->refunded_amount,
+                'allowed_statuses' => $claim->allowedStatuses(),
+                'tracking_number' => $claim->tracking_number,
+                'tracking_url' => $claim->tracking_url,
+                'incidents' => $claim->incidents->map(fn ($incident) => [
+                    'id' => $incident->id,
+                    'status' => $incident->status,
+                    'description' => $incident->description,
+                    'reported_at' => $incident->created_at,
+                    'resolution' => $incident->resolution,
+                    'resolved_at' => $incident->resolved_at,
+                ])->all(),
+                'investment_id' => $i->id,
+                'amount' => $i->amount,
+                'invested_at' => $i->created_at,
+                'reward_title' => $i->reward?->title,
+                'reward_id' => $i->reward_tier_id,
+                'expires_at' => $i->reward?->expires_at,
+                'investor_email' => $i->investor?->email,
+                'first_name' => $p?->first_name,
+                'last_name' => $p?->last_name,
+            ];
         }), 200, false);
     }
 
     public function updateClaim(Request $r, Campaign $campaign, RewardClaim $claim, Notifier $notifier)
     {
-        CampaignController::authorizeOwner($r, $campaign);
+        CampaignTeamPermissions::authorize($r, $campaign, 'manageRewards', true);
         abort_unless($claim->investment->campaign_id === $campaign->id, 404);
         $data = $r->validate(['status' => 'required|in:pending,processing,shipped,delivered,cancelled', 'trackingNumber' => 'nullable|string|max:255', 'trackingUrl' => 'nullable|url:http,https|max:2048']);
 
         return DB::transaction(function () use ($r, $campaign, $claim, $data, $notifier) {
             // Match the refund lock order and reread state after acquiring the locks.
             $campaign = Campaign::whereKey($campaign->id)->lockForUpdate()->firstOrFail();
-            CampaignController::authorizeOwner($r, $campaign);
+            CampaignTeamPermissions::authorize($r, $campaign, 'manageRewards', true);
             $investment = Investment::whereKey($claim->investment_id)->lockForUpdate()->firstOrFail();
             $claim = RewardClaim::whereKey($claim->id)->lockForUpdate()->firstOrFail();
             abort_unless($investment->campaign_id === $campaign->id, 404);
             $claim->setRelation('investment', $investment);
             abort_unless($investment->status === 'completed' && $investment->refunded_amount <= 0, 422, 'No se puede actualizar la recompensa de un aporte reembolsado o no completado.');
             abort_if($claim->status === 'cancelled', 422, 'Esta recompensa está cancelada y no puede reactivarse ni modificarse.');
+            abort_if($claim->status === 'issue_reported', 422, 'Resuelve primero la incidencia reportada por el donador.');
             abort_if($claim->status === 'delivered', 422, 'Esta recompensa ya fue entregada y no puede modificarse.');
             $changed = $data['status'] !== $claim->status;
             abort_unless(in_array($data['status'], $claim->allowedStatuses(), true) || (! $changed && $claim->allowedStatuses()), 422, 'Cambio de estado no permitido. Sigue el orden: pendiente, en preparación, enviada y entregada.');
+            $hasTrackingData = array_key_exists('trackingNumber', $data) || array_key_exists('trackingUrl', $data);
+            abort_if($hasTrackingData && ! ($data['status'] === 'shipped' && ($changed || $claim->status === 'shipped')), 422, 'Los datos de envío solo se pueden registrar mientras la recompensa está en camino.');
             $claim->update([...Api::snake($data), ...($changed && $data['status'] === 'shipped' ? ['shipped_at' => now()] : []), ...($changed && $data['status'] === 'delivered' ? ['delivered_at' => now()] : [])]);
+            if ($claim->wasChanged(['status', 'tracking_number', 'tracking_url'])) {
+                CampaignTeamPermissions::record($r, $campaign, 'reward_delivery_updated', 'reward_claim', $claim->id, ['status' => $claim->status]);
+            }
             if ($changed && in_array($data['status'], ['shipped', 'delivered'])) {
                 $notifier->send($investment->investor_id, 'reward_'.$data['status'], 'Recompensa actualizada', $campaign->title.': '.$data['status'], $campaign->id);
             }
 
-            return Api::ok([...$claim->fresh()->toArray(), 'allowed_statuses' => $claim->allowedStatuses()]);
+            $allowedStatuses = $claim->allowedStatuses();
+
+            return Api::ok([...$claim->fresh()->toArray(), 'allowed_statuses' => $allowedStatuses]);
+        }, 3);
+    }
+
+    public function reportIncident(Request $r, RewardClaim $claim)
+    {
+        $data = $r->validate(['description' => 'required|string|min:10|max:3000']);
+
+        return DB::transaction(function () use ($r, $claim, $data) {
+            $initialInvestment = Investment::whereKey($claim->investment_id)->firstOrFail();
+            Campaign::whereKey($initialInvestment->campaign_id)->lockForUpdate()->firstOrFail();
+            $investment = Investment::whereKey($claim->investment_id)->lockForUpdate()->firstOrFail();
+            $claim = RewardClaim::whereKey($claim->id)->lockForUpdate()->firstOrFail();
+
+            abort_unless($investment->investor_id === $r->user()->id, 404);
+            abort_unless($investment->status === 'completed' && $investment->refunded_amount <= 0, 422, 'No se pueden reportar incidencias de un aporte reembolsado o no completado.');
+            abort_if($claim->status === 'cancelled', 422, 'No se pueden reportar incidencias de una recompensa cancelada.');
+            abort_if($claim->status === 'issue_reported' || $claim->incidents()->where('status', 'open')->exists(), 422, 'Ya existe una incidencia abierta para esta recompensa.');
+
+            $incident = $claim->incidents()->create([
+                'reported_by' => $r->user()->id,
+                'previous_claim_status' => $claim->status,
+                'description' => trim($data['description']),
+            ]);
+            $claim->update(['status' => 'issue_reported']);
+
+            return Api::ok($incident, 201);
+        }, 3);
+    }
+
+    public function resolveIncident(Request $r, Campaign $campaign, RewardClaim $claim, RewardClaimIncident $incident)
+    {
+        CampaignTeamPermissions::authorize($r, $campaign, 'manageRewards', true);
+        $data = $r->validate(['resolution' => 'required|string|min:5|max:3000']);
+
+        return DB::transaction(function () use ($r, $campaign, $claim, $incident, $data) {
+            $campaign = Campaign::whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+            CampaignTeamPermissions::authorize($r, $campaign, 'manageRewards', true);
+            $investment = Investment::whereKey($claim->investment_id)->lockForUpdate()->firstOrFail();
+            $claim = RewardClaim::whereKey($claim->id)->lockForUpdate()->firstOrFail();
+            $incident = RewardClaimIncident::whereKey($incident->id)->lockForUpdate()->firstOrFail();
+
+            abort_unless($investment->campaign_id === $campaign->id && $incident->reward_claim_id === $claim->id, 404);
+            abort_unless($incident->status === 'open', 422, 'Esta incidencia ya fue atendida.');
+            abort_unless(in_array($claim->status, ['issue_reported', 'cancelled'], true), 422, 'La recompensa ya no tiene una incidencia abierta.');
+
+            $incident->update([
+                'status' => 'resolved',
+                'resolution' => trim($data['resolution']),
+                'resolved_by' => $r->user()->id,
+                'resolved_at' => now(),
+            ]);
+            CampaignTeamPermissions::record($r, $campaign, 'reward_incident_resolved', 'reward_incident', $incident->id);
+
+            // If a refund cancelled the reward while the report was open, keep it
+            // cancelled. Otherwise restore the delivery step that was interrupted.
+            if ($claim->status === 'issue_reported') {
+                $claim->update(['status' => $incident->previous_claim_status]);
+            }
+            $claim->setRelation('investment', $investment);
+
+            return Api::ok([
+                'incident' => $incident->fresh(),
+                'claim_status' => $claim->fresh()->status,
+                'allowed_statuses' => $claim->fresh()->allowedStatuses(),
+            ], 200, false);
         }, 3);
     }
 }

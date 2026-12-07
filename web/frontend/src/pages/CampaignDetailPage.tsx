@@ -46,6 +46,8 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { ShareModal } from '../components/ShareModal';
+import { SaveCampaignButton } from '../components/SaveCampaignButton';
+import { CampaignFollowControl } from '../components/CampaignFollowControl';
 
 
 
@@ -55,7 +57,7 @@ import { ShareModal } from '../components/ShareModal';
 
 function DetailSkeleton() {
   return (
-    <div className="min-h-screen bg-[#f4f7f4] font-['Plus Jakarta Sans',sans-serif]">
+    <div className="min-h-screen bg-[var(--neutral-100)] font-['Plus Jakarta Sans',sans-serif]">
       <Navbar />
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 sm:py-8 animate-pulse">
         {/* Back button skeleton */}
@@ -163,7 +165,7 @@ export function CampaignDetailPage() {
 
 
 
-  const milestones = useMemo(() => {
+  const fundingMarkers = useMemo(() => {
     if (campaign && campaign.rewardTiers && campaign.rewardTiers.length > 0) {
       return campaign.rewardTiers.map(tier => ({
         percentage: tier.minPercentage || 0,
@@ -171,10 +173,10 @@ export function CampaignDetailPage() {
       })).filter(m => m.percentage > 0 && m.percentage <= 100);
     }
     return [
-      { percentage: 25, label: 'Hito Inicial' },
-      { percentage: 50, label: 'Mitad del Camino' },
-      { percentage: 75, label: 'Meta Cercana' },
-      { percentage: 100, label: 'Objetivo Principal' }
+      { percentage: 25, label: '25 % de la meta de recaudación' },
+      { percentage: 50, label: '50 % de la meta de recaudación' },
+      { percentage: 75, label: '75 % de la meta de recaudación' },
+      { percentage: 100, label: 'Meta de recaudación alcanzada' }
     ];
   }, [campaign]);
 
@@ -200,15 +202,15 @@ export function CampaignDetailPage() {
   /* ── Error ── */
   if (error || !campaign) {
     return (
-      <div className="min-h-screen bg-[#f4f7f4] font-['Plus Jakarta Sans',sans-serif]">
+      <div className="min-h-screen bg-[var(--neutral-100)] font-['Plus Jakarta Sans',sans-serif]">
         <Navbar />
         <div className="max-w-[600px] mx-auto px-6 py-32 text-center">
           <div className="bg-white rounded-[28px] p-10 shadow-sm border border-red-100">
             <AlertCircle size={48} className="text-red-400 mx-auto mb-6" strokeWidth={1.5} />
-            <h2 className="text-2xl font-black text-[#1c2b1e] mb-3 tracking-tight">
+            <h2 className="text-2xl font-black text-[var(--neutral-900)] mb-3 tracking-tight">
               {error === 'Campaña no encontrada o no está publicada'
-                ? 'Campaña No Encontrada'
-                : 'Error al Cargar'}
+                ? 'Campaña no encontrada'
+                : 'Error al cargar'}
             </h2>
             <p className="text-slate-500 font-medium text-[15px] mb-8 leading-relaxed">
               {error || 'No se pudo obtener la información de esta campaña.'}
@@ -216,13 +218,13 @@ export function CampaignDetailPage() {
             <div className="flex items-center justify-center gap-4">
               <button
                 onClick={handleGoBack}
-                className="px-6 py-3 rounded-xl bg-slate-100 text-slate-600 font-black text-[13px] uppercase tracking-widest hover:bg-slate-200 transition-all active:scale-95 cursor-pointer border-none"
+                className="px-6 py-3 rounded-xl bg-slate-100 text-slate-600 font-black text-[13px] tracking-widest hover:bg-slate-200 transition-all active:scale-95 cursor-pointer border-none"
               >
-                ← Volver al Portal
+                ← Volver al portal
               </button>
               <button
                 onClick={retry}
-                className="px-6 py-3 rounded-xl bg-[#72B626] text-white font-black text-[13px] uppercase tracking-widest hover:bg-[#256b29] transition-all active:scale-95 cursor-pointer border-none flex items-center gap-2"
+                className="px-6 py-3 rounded-xl bg-[var(--brand-green)] text-white font-black text-[13px] tracking-widest hover:bg-[var(--brand-green-600)] transition-all active:scale-95 cursor-pointer border-none flex items-center gap-2"
               >
                 <RefreshCw size={14} strokeWidth={3} />
                 Reintentar
@@ -306,7 +308,7 @@ export function CampaignDetailPage() {
   const coverUrl = getImageUrl(campaign.coverImageUrl);
 
   return (
-    <div className="min-h-screen bg-[#f4f7f4] font-['Plus Jakarta Sans',sans-serif]">
+    <div className="min-h-screen bg-[var(--neutral-100)] font-['Plus Jakarta Sans',sans-serif]">
       <Navbar />
 
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
@@ -314,27 +316,29 @@ export function CampaignDetailPage() {
         <div className="flex justify-between items-center mb-6 sm:mb-8">
           <button
             onClick={handleGoBack}
-            className="flex items-center gap-1.5 sm:gap-2 text-slate-500 hover:text-[#72B626] font-bold text-[11px] sm:text-[13px] uppercase tracking-widest transition-colors cursor-pointer bg-transparent border-none group"
+            className="flex items-center gap-1.5 sm:gap-2 text-slate-500 hover:text-[var(--brand-green)] font-bold text-[11px] sm:text-[13px] tracking-widest transition-colors cursor-pointer bg-transparent border-none group"
           >
             <ArrowLeft size={16} strokeWidth={2.5} className="group-hover:-translate-x-1 transition-transform sm:w-[18px] sm:h-[18px]" />
-            <span className="hidden sm:inline">Regresar al Portal</span>
+            <span className="hidden sm:inline">Regresar al portal</span>
             <span className="inline sm:hidden">Regresar</span>
           </button>
 
+          <SaveCampaignButton campaignId={campaign.id} />
           <button
             type="button"
             onClick={() => setShowShareModal(true)}
-            className="flex items-center gap-1.5 sm:gap-2 bg-white border border-slate-200 hover:border-green-500 hover:text-[#72B626] text-slate-500 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl font-bold text-[10px] sm:text-[13px] uppercase tracking-wider transition-all active:scale-95 cursor-pointer shadow-sm shadow-slate-100"
+            className="flex items-center gap-1.5 sm:gap-2 bg-white border border-slate-200 hover:border-green-500 hover:text-[var(--brand-green)] text-slate-500 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl font-bold text-[10px] sm:text-[13px] tracking-wider transition-all active:scale-95 cursor-pointer shadow-sm shadow-slate-100"
           >
             <Share2 size={14} strokeWidth={2.5} className="sm:w-[15px] sm:h-[15px]" />
-            <span className="hidden sm:inline">Compartir Campaña</span>
+            <span className="hidden sm:inline">Compartir campaña</span>
             <span className="inline sm:hidden">Compartir</span>
           </button>
         </div>
 
+        <div className="mb-6"><CampaignFollowControl campaignId={campaign.id} /></div>
         {isHistorical && (
           <div role="status" className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 text-slate-600">
-            <p className="font-bold text-[#1c2b1e]">{closedDonationLabel}</p>
+            <p className="font-bold text-[var(--neutral-900)]">{closedDonationLabel}</p>
             <p className="mt-1 text-sm">Esta campaña permanece disponible para consulta histórica y ya no acepta nuevos aportes.</p>
           </div>
         )}
@@ -348,7 +352,7 @@ export function CampaignDetailPage() {
               className="w-full h-full object-cover"
             />
           ) : (
-            <div className="w-full h-full bg-gradient-to-br from-[#1c2b1e] via-[#72B626] to-[#1c2b1e] flex items-center justify-center">
+            <div className="w-full h-full bg-gradient-to-br from-[var(--neutral-900)] via-[var(--brand-green)] to-[var(--neutral-900)] flex items-center justify-center">
               <Rocket size={80} strokeWidth={0.8} className="text-white/10" />
             </div>
           )}
@@ -358,7 +362,7 @@ export function CampaignDetailPage() {
 
           {/* Badges */}
           <div className="absolute top-4 left-4 sm:top-6 sm:left-6 flex gap-2 sm:gap-3 flex-wrap">
-            <span className="bg-white/90 backdrop-blur-sm px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[9px] sm:text-[11px] font-black text-[#1c2b1e] uppercase tracking-widest shadow-sm">
+            <span className="bg-white/90 backdrop-blur-sm px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[9px] sm:text-[11px] font-black text-[var(--neutral-900)] tracking-widest shadow-sm">
               {campaign.categoryName}
             </span>
           </div>
@@ -367,17 +371,17 @@ export function CampaignDetailPage() {
           {campaign.videoUrl && campaign.videoUrl.trim() !== '' && (
             <button
               onClick={() => setShowPitch(p => !p)}
-              className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl font-black text-[9px] sm:text-[12px] uppercase tracking-widest transition-all active:scale-95 hover:brightness-110"
+              className="absolute top-4 right-4 sm:top-6 sm:right-6 flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl font-black text-[9px] sm:text-[12px] tracking-widest transition-all active:scale-95 hover:brightness-110"
               style={{
                 background: showPitch
-                  ? 'rgba(255,255,255,0.95)'
-                  : 'linear-gradient(135deg, #72B626, #72B626)',
-                color: showPitch ? '#72B626' : '#fff',
-                boxShadow: '0 4px 16px rgba(0,0,0,0.25)',
+                  ? 'color-mix(in srgb,var(--neutral-white) 95%,transparent)'
+                  : 'linear-gradient(135deg, var(--brand-green), var(--brand-green))',
+                color: showPitch ? 'var(--brand-green)' : 'var(--neutral-white)',
+                boxShadow: '0 4px 16px color-mix(in srgb,var(--neutral-black) 25%,transparent)',
                 backdropFilter: 'blur(8px)',
               }}
             >
-              {showPitch ? 'Ocultar Pitch' : 'Ver Pitch'}
+              {showPitch ? 'Ocultar pitch' : 'Ver pitch'}
             </button>
           )}
 
@@ -388,8 +392,8 @@ export function CampaignDetailPage() {
               style={{
                 width: `${visualProgress}%`,
                 background: exactProgress >= 100
-                  ? 'linear-gradient(90deg, #f9a825, #ff6f00)'
-                  : 'linear-gradient(90deg, #a8d97c, #72B626)',
+                  ? 'linear-gradient(90deg, var(--brand-wine-400), var(--brand-wine-500))'
+                  : 'linear-gradient(90deg, var(--brand-lime-300), var(--brand-green))',
               }}
             />
           </div>
@@ -400,7 +404,7 @@ export function CampaignDetailPage() {
           <div
             className="mb-10 rounded-[28px] overflow-hidden shadow-2xl"
             style={{
-              background: '#0a140c',
+              background: 'var(--neutral-900)',
               maxWidth: '360px',
               margin: '0 auto 2.5rem',
               aspectRatio: '9/16',
@@ -420,7 +424,7 @@ export function CampaignDetailPage() {
           {/* ── Main Content ── */}
           <div className="flex-1 min-w-0">
             {/* Title block */}
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-[#1c2b1e] tracking-tight leading-tight mb-3">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-[var(--neutral-900)] tracking-tight leading-tight mb-3">
               {campaign.title}
             </h1>
             <p className="text-sm font-semibold text-gray-600">{campaignTypeLabel(campaign.campaignType)}</p>
@@ -433,7 +437,7 @@ export function CampaignDetailPage() {
 
             {/* Entrepreneur mini banner */}
             <div className="flex items-center gap-2.5 sm:gap-3 mb-6 sm:mb-8">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-[#1c2b1e] to-[#72B626] flex items-center justify-center text-white text-[10px] sm:text-[12px] font-black overflow-hidden shrink-0">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-[var(--neutral-900)] to-[var(--brand-green)] flex items-center justify-center text-white text-[10px] sm:text-[12px] font-black overflow-hidden shrink-0">
                 {getImageUrl(campaign.entrepreneurAvatar) ? (
                   <img src={getImageUrl(campaign.entrepreneurAvatar)} alt="" className="w-full h-full object-cover" />
                 ) : (
@@ -443,7 +447,7 @@ export function CampaignDetailPage() {
               <div>
                 <p className="text-[12px] sm:text-[13px] font-bold text-slate-600">
                   por{' '}
-                  <span className="text-[#72B626]">
+                  <span className="text-[var(--brand-green)]">
                     {campaign.entrepreneurDisplayName
                       ? `@${campaign.entrepreneurDisplayName}`
                       : campaign.entrepreneurName}
@@ -459,14 +463,14 @@ export function CampaignDetailPage() {
 
                   setSearchParams({ tab: 'historia' });
                 }}
-                className={`flex items-center gap-2 py-3 px-4 rounded-xl text-[12px] sm:text-[13px] font-black uppercase tracking-wider transition-all border-none cursor-pointer shrink-0 ${
+                className={`flex items-center gap-2 py-3 px-4 rounded-xl text-[12px] sm:text-[13px] font-black  tracking-wider transition-all border-none cursor-pointer shrink-0 ${
                   activeTab === 'historia'
-                    ? 'bg-[#1c2b1e] text-white shadow-sm'
+                    ? 'bg-[var(--neutral-900)] text-white shadow-sm'
                     : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/60 bg-transparent'
                 }`}
               >
-                <Target size={16} className={activeTab === 'historia' ? 'text-[#72B626]' : 'text-slate-400'} />
-                <span>Historia y Proyecto</span>
+                <Target size={16} className={activeTab === 'historia' ? 'text-[var(--brand-green)]' : 'text-slate-400'} />
+                <span>Historia y proyecto</span>
               </button>
 
               <button
@@ -474,15 +478,15 @@ export function CampaignDetailPage() {
 
                   setSearchParams({ tab: 'transparencia' });
                 }}
-                className={`flex items-center gap-2 py-3 px-4 rounded-xl text-[12px] sm:text-[13px] font-black uppercase tracking-wider transition-all border-none cursor-pointer shrink-0 ${
+                className={`flex items-center gap-2 py-3 px-4 rounded-xl text-[12px] sm:text-[13px] font-black  tracking-wider transition-all border-none cursor-pointer shrink-0 ${
                   activeTab === 'transparencia'
-                    ? 'bg-[#1c2b1e] text-white shadow-sm'
+                    ? 'bg-[var(--neutral-900)] text-white shadow-sm'
                     : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/60 bg-transparent'
                 }`}
               >
-                <ShieldCheck size={16} className={activeTab === 'transparencia' ? 'text-[#72B626]' : 'text-slate-400'} />
-                <span>Transparencia y Fondos</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-[#72B626] text-white text-[9px] font-black">
+                <ShieldCheck size={16} className={activeTab === 'transparencia' ? 'text-[var(--brand-green)]' : 'text-slate-400'} />
+                <span>Transparencia y fondos</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-[var(--brand-green)] text-white text-[9px] font-black">
                   Auditoría
                 </span>
               </button>
@@ -492,14 +496,14 @@ export function CampaignDetailPage() {
 
                   setSearchParams({ tab: 'actualizaciones' });
                 }}
-                className={`flex items-center gap-2 py-3 px-4 rounded-xl text-[12px] sm:text-[13px] font-black uppercase tracking-wider transition-all border-none cursor-pointer shrink-0 ${
+                className={`flex items-center gap-2 py-3 px-4 rounded-xl text-[12px] sm:text-[13px] font-black  tracking-wider transition-all border-none cursor-pointer shrink-0 ${
                   activeTab === 'actualizaciones'
-                    ? 'bg-[#1c2b1e] text-white shadow-sm'
+                    ? 'bg-[var(--neutral-900)] text-white shadow-sm'
                     : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/60 bg-transparent'
                 }`}
               >
-                <Rocket size={16} className={activeTab === 'actualizaciones' ? 'text-[#72B626]' : 'text-slate-400'} />
-                <span>Hitos y Avances</span>
+                <Rocket size={16} className={activeTab === 'actualizaciones' ? 'text-[var(--brand-green)]' : 'text-slate-400'} />
+                <span>Hitos y avances</span>
                 {publicUpdates.length > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[9px] font-black">
                     {publicUpdates.length}
@@ -512,27 +516,27 @@ export function CampaignDetailPage() {
 
                   setSearchParams({ tab: 'comentarios' });
                 }}
-                className={`flex items-center gap-2 py-3 px-4 rounded-xl text-[12px] sm:text-[13px] font-black uppercase tracking-wider transition-all border-none cursor-pointer shrink-0 ${
+                className={`flex items-center gap-2 py-3 px-4 rounded-xl text-[12px] sm:text-[13px] font-black  tracking-wider transition-all border-none cursor-pointer shrink-0 ${
                   activeTab === 'comentarios'
-                    ? 'bg-[#1c2b1e] text-white shadow-sm'
+                    ? 'bg-[var(--neutral-900)] text-white shadow-sm'
                     : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/60 bg-transparent'
                 }`}
               >
-                <MessageCircle size={16} className={activeTab === 'comentarios' ? 'text-[#72B626]' : 'text-slate-400'} />
+                <MessageCircle size={16} className={activeTab === 'comentarios' ? 'text-[var(--brand-green)]' : 'text-slate-400'} />
                 <span>Comentarios</span>
               </button>
             </div>
 
-            {/* ── Tab 1: Historia y Proyecto ── */}
+            {/* ── Tab 1: Historia y proyecto ── */}
             {activeTab === 'historia' && (
               <>
                 {/* Description — Campaign Story */}
                 <div className="bg-white rounded-[24px] sm:rounded-[28px] shadow-sm border border-green-50 p-5 sm:p-8 md:p-10 mb-6 sm:mb-8">
-                  <h2 className="text-lg sm:text-xl font-black text-[#1c2b1e] tracking-tight mb-4 sm:mb-6 flex items-center gap-2 sm:gap-3">
+                  <h2 className="text-lg sm:text-xl font-black text-[var(--neutral-900)] tracking-tight mb-4 sm:mb-6 flex items-center gap-2 sm:gap-3">
                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-green-50 flex items-center justify-center">
-                      <Target size={18} strokeWidth={2.5} className="text-[#72B626] sm:w-[20px] sm:h-[20px]" />
+                      <Target size={18} strokeWidth={2.5} className="text-[var(--brand-green)] sm:w-[20px] sm:h-[20px]" />
                     </div>
-                    Historia del Proyecto
+                    Historia del proyecto
                   </h2>
                   <div className="text-[14px] sm:text-[15px] text-slate-600 leading-[1.8] sm:leading-[1.9] whitespace-pre-wrap break-words">
                     {campaign.description || 'Este emprendedor aún no ha agregado una descripción detallada de su campaña.'}
@@ -540,17 +544,17 @@ export function CampaignDetailPage() {
                 </div>
 
                 {/* Transparency Guarantee Highlight Banner */}
-                <div className="bg-gradient-to-r from-[#f0f9e0] to-white rounded-[24px] p-6 border border-[#72B626]/30 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+                <div className="bg-gradient-to-r from-[var(--brand-green-50)] to-white rounded-[24px] p-6 border border-[var(--brand-green)]/30 mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
                   <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-[#72B626] text-white flex items-center justify-center shrink-0 shadow-md shadow-green-500/20">
+                    <div className="w-12 h-12 rounded-2xl bg-[var(--brand-green)] text-white flex items-center justify-center shrink-0 shadow-md shadow-green-500/20">
                       <ShieldCheck size={26} strokeWidth={2.5} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2 mb-0.5">
-                        <h4 className="text-[15px] font-black text-[#1c2b1e]">
-                          Campaña con Transparencia y Trazabilidad Verificada
+                        <h4 className="text-[15px] font-black text-[var(--neutral-900)]">
+                          Campaña con transparencia y trazabilidad verificada
                         </h4>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase tracking-wider">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black tracking-wider">
                           Auditable
                         </span>
                       </div>
@@ -566,9 +570,9 @@ export function CampaignDetailPage() {
                       const el = document.getElementById('campaign-tabs-navigation');
                       if (el) el.scrollIntoView({ behavior: 'smooth' });
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-[#1c2b1e] hover:bg-black text-white text-[12px] font-black uppercase tracking-wider transition-all border-none cursor-pointer flex items-center gap-1.5 shrink-0 shadow-sm"
+                    className="px-5 py-2.5 rounded-xl bg-[var(--neutral-900)] hover:bg-black text-white text-[12px] font-black tracking-wider transition-all border-none cursor-pointer flex items-center gap-1.5 shrink-0 shadow-sm"
                   >
-                    <span>Ver Transparencia</span>
+                    <span>Ver transparencia</span>
                     <ArrowUpRight size={14} strokeWidth={2.5} />
                   </button>
                 </div>
@@ -597,16 +601,16 @@ export function CampaignDetailPage() {
 
                 {/* Entrepreneur Bio Section */}
                 <div className="bg-white rounded-[24px] sm:rounded-[28px] shadow-sm border border-green-50 p-5 sm:p-8 md:p-10 mb-8">
-                  <h2 className="text-lg sm:text-xl font-black text-[#1c2b1e] tracking-tight mb-4 sm:mb-6 flex items-center gap-2 sm:gap-3">
+                  <h2 className="text-lg sm:text-xl font-black text-[var(--neutral-900)] tracking-tight mb-4 sm:mb-6 flex items-center gap-2 sm:gap-3">
                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-green-50 flex items-center justify-center">
-                      <User size={18} strokeWidth={2.5} className="text-[#72B626] sm:w-[20px] sm:h-[20px]" />
+                      <User size={18} strokeWidth={2.5} className="text-[var(--brand-green)] sm:w-[20px] sm:h-[20px]" />
                     </div>
-                    Sobre el Emprendedor
+                    Sobre el emprendedor
                   </h2>
 
                   <div className="flex flex-col sm:flex-row items-start gap-4 sm:gap-5">
                     {/* Avatar */}
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-[#1c2b1e] to-[#72B626] flex items-center justify-center text-white text-xl sm:text-2xl font-black overflow-hidden shrink-0 shadow-lg shadow-green-500/10">
+                    <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-[var(--neutral-900)] to-[var(--brand-green)] flex items-center justify-center text-white text-xl sm:text-2xl font-black overflow-hidden shrink-0 shadow-lg shadow-green-500/10">
                       {getImageUrl(campaign.entrepreneurAvatar) ? (
                         <img src={getImageUrl(campaign.entrepreneurAvatar)} alt="" className="w-full h-full object-cover" />
                       ) : (
@@ -615,11 +619,11 @@ export function CampaignDetailPage() {
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <h3 className="text-[16px] sm:text-[17px] font-black text-[#1c2b1e] mb-0.5 sm:mb-1 tracking-tight">
+                      <h3 className="text-[16px] sm:text-[17px] font-black text-[var(--neutral-900)] mb-0.5 sm:mb-1 tracking-tight">
                         {campaign.entrepreneurName}
                       </h3>
                       {campaign.entrepreneurDisplayName && (
-                        <p className="text-[12px] sm:text-[13px] text-[#72B626] font-bold mb-3 sm:mb-4">
+                        <p className="text-[12px] sm:text-[13px] text-[var(--brand-green)] font-bold mb-3 sm:mb-4">
                           @{campaign.entrepreneurDisplayName}
                         </p>
                       )}
@@ -647,10 +651,10 @@ export function CampaignDetailPage() {
                               console.error('Error al iniciar conversación:', err);
                             }
                           }}
-                          className="mt-5 flex items-center gap-2 px-5 py-3 rounded-xl bg-green-50 hover:bg-green-100 text-[#72B626] font-black text-[13px] uppercase tracking-wider border-none transition-all active:scale-95 cursor-pointer shadow-sm"
+                          className="mt-5 flex items-center gap-2 px-5 py-3 rounded-xl bg-green-50 hover:bg-green-100 text-[var(--brand-green)] font-black text-[13px] tracking-wider border-none transition-all active:scale-95 cursor-pointer shadow-sm"
                         >
                           <MessageCircle size={16} strokeWidth={2.5} />
-                          Contactar Emprendedor
+                          Contactar emprendedor
                         </button>
                       )}
                     </div>
@@ -659,32 +663,26 @@ export function CampaignDetailPage() {
               </>
             )}
 
-            {/* ── Tab 2: Transparencia y Fondos ── */}
+            {/* ── Tab 2: Transparencia y fondos ── */}
             {activeTab === 'transparencia' && (
               <div className="mb-8">
                 <CampaignTransparencySection
                   campaignId={campaign.id}
                   goalAmount={campaign.goalAmount}
-                  currentAmount={campaign.currentAmount}
                   currency={campaign.currency}
                   startDate={campaign.startDate}
                   createdAt={campaign.createdAt}
                   entrepreneurName={campaign.entrepreneurName}
                   entrepreneurAvatar={campaign.entrepreneurAvatar}
-                  customBudgetPlan={campaign.metadata?.budget_plan || campaign.metadata?.use_of_funds}
-                  customMilestones={campaign.metadata?.milestones}
                 />
               </div>
             )}
 
-            {/* ── Tab 3: Hitos y Avances ── */}
+            {/* ── Tab 3: Hitos y avances ── */}
             {activeTab === 'actualizaciones' && (
               <div className="space-y-8 mb-8">
                 <ProjectMilestones
-                  goalAmount={campaign.goalAmount}
-                  currentAmount={campaign.currentAmount}
-                  currency={campaign.currency}
-                  customMilestones={campaign.metadata?.milestones}
+                  campaignId={campaign.id}
                 />
                 <CampaignUpdatesTimeline
                   updates={publicUpdates}
@@ -715,10 +713,10 @@ export function CampaignDetailPage() {
               <div ref={donationCardRef} className="bg-white rounded-[24px] sm:rounded-[28px] shadow-lg shadow-green-500/5 border border-green-50 p-5 sm:p-8">
                 {/* Raised Amount */}
                 <div className="mb-5 sm:mb-6">
-                  <p className="text-[11px] sm:text-[12px] font-black text-slate-400 uppercase tracking-widest mb-1.5 sm:mb-2">
+                  <p className="text-[11px] sm:text-[12px] font-black text-slate-400 tracking-widest mb-1.5 sm:mb-2">
                     Recaudado
                   </p>
-                  <p className="text-3xl sm:text-4xl font-black text-[#1c2b1e] tracking-tighter">
+                  <p className="text-3xl sm:text-4xl font-black text-[var(--neutral-900)] tracking-tighter">
                     Bs. {campaign.currentAmount.toLocaleString('es-BO')}
                     <span className="text-[14px] font-bold text-slate-400 ml-2">
                       BOB
@@ -730,11 +728,11 @@ export function CampaignDetailPage() {
                 <div className="mb-6">
                   <ProgressBar
                     value={visualProgress}
-                    milestones={milestones}
+                    milestones={fundingMarkers}
                     trackClassName="shadow-inner"
                   />
                   <div className="flex justify-between mt-2">
-                    <span className="text-[13px] font-black text-[#72B626]">
+                    <span className="text-[13px] font-black text-[var(--brand-green)]">
                       {exactProgress}%
                     </span>
                     <span className="text-[13px] font-bold text-slate-400">
@@ -745,21 +743,21 @@ export function CampaignDetailPage() {
 
                 {/* Stats grid */}
                 <div className="grid grid-cols-2 gap-4 mb-6">
-                  <div className="bg-[#f4f7f4] rounded-2xl p-4 text-center">
-                    <Users size={20} strokeWidth={2} className="text-[#72B626] mx-auto mb-2" />
-                    <p className="text-xl font-black text-[#1c2b1e]">{campaign.investorCount}</p>
-                    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                  <div className="bg-[var(--neutral-100)] rounded-2xl p-4 text-center">
+                    <Users size={20} strokeWidth={2} className="text-[var(--brand-green)] mx-auto mb-2" />
+                    <p className="text-xl font-black text-[var(--neutral-900)]">{campaign.investorCount}</p>
+                    <p className="text-[11px] font-bold text-slate-400 tracking-widest">
                       Donantes
                     </p>
                   </div>
-                  <div className="bg-[#f4f7f4] rounded-2xl p-4 text-center">
-                    <Calendar size={20} strokeWidth={2} className="text-[#72B626] mx-auto mb-2" />
-                    <p className="text-xl font-black text-[#1c2b1e]">
+                  <div className="bg-[var(--neutral-100)] rounded-2xl p-4 text-center">
+                    <Calendar size={20} strokeWidth={2} className="text-[var(--brand-green)] mx-auto mb-2" />
+                    <p className="text-xl font-black text-[var(--neutral-900)]">
                       {daysRemaining !== null
                         ? daysRemaining > 0 ? daysRemaining : 0
                         : '∞'}
                     </p>
-                    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                    <p className="text-[11px] font-bold text-slate-400 tracking-widest">
                       {daysRemaining !== null && daysRemaining <= 0 ? 'Finalizada' : 'Días restantes'}
                     </p>
                   </div>
@@ -773,15 +771,15 @@ export function CampaignDetailPage() {
                     const el = document.getElementById('campaign-tabs-navigation');
                     if (el) el.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="w-full flex items-center justify-between p-3.5 mb-6 rounded-2xl bg-[#f0f9e0]/80 hover:bg-[#f0f9e0] border border-[#72B626]/30 text-[#4a7f1a] transition-all cursor-pointer group shadow-sm text-left"
+                  className="w-full flex items-center justify-between p-3.5 mb-6 rounded-2xl bg-[var(--brand-green-50)]/80 hover:bg-[var(--brand-green-50)] border border-[var(--brand-green)]/30 text-[var(--brand-green-700)] transition-all cursor-pointer group shadow-sm text-left"
                 >
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-[#72B626] text-white flex items-center justify-center shadow-sm shrink-0">
+                    <div className="w-8 h-8 rounded-xl bg-[var(--brand-green)] text-white flex items-center justify-center shadow-sm shrink-0">
                       <ShieldCheck size={16} strokeWidth={2.5} />
                     </div>
                     <div>
-                      <p className="text-[11px] font-black uppercase tracking-wider text-[#1c2b1e]">
-                        Transparencia Verificada
+                      <p className="text-[11px] font-black tracking-wider text-[var(--neutral-900)]">
+                        Transparencia verificada
                       </p>
                       <p className="text-[10px] text-slate-500 font-medium">
                         Plan de fondos, auditoría y evidencias
@@ -791,7 +789,7 @@ export function CampaignDetailPage() {
                   <ArrowUpRight
                     size={15}
                     strokeWidth={2.5}
-                    className="group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform text-[#72B626]"
+                    className="group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform text-[var(--brand-green)]"
                   />
                 </button>
 
@@ -802,7 +800,7 @@ export function CampaignDetailPage() {
                       <DollarSign size={15} strokeWidth={2.5} className="text-slate-400" />
                       Donación mínima
                     </span>
-                    <span className="text-[14px] font-black text-[#1c2b1e]">
+                    <span className="text-[14px] font-black text-[var(--neutral-900)]">
                       Bs. {campaign.minInvestment?.toLocaleString('es-BO') || '0'}
                     </span>
                   </div>
@@ -813,7 +811,7 @@ export function CampaignDetailPage() {
                         <ArrowUpRight size={15} strokeWidth={2.5} className="text-slate-400" />
                         Donación máxima
                       </span>
-                      <span className="text-[14px] font-black text-[#1c2b1e]">
+                      <span className="text-[14px] font-black text-[var(--neutral-900)]">
                         Bs. {campaign.maxInvestment.toLocaleString('es-BO')}
                       </span>
                     </div>
@@ -825,7 +823,7 @@ export function CampaignDetailPage() {
                         <Clock size={15} strokeWidth={2.5} className="text-slate-400" />
                         Fecha inicio
                       </span>
-                      <span className="text-[14px] font-black text-[#1c2b1e]">
+                      <span className="text-[14px] font-black text-[var(--neutral-900)]">
                         {new Date(campaign.startDate).toLocaleDateString('es-BO', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </span>
                     </div>
@@ -837,7 +835,7 @@ export function CampaignDetailPage() {
                         <Calendar size={15} strokeWidth={2.5} className="text-slate-400" />
                         Fecha cierre
                       </span>
-                      <span className="text-[14px] font-black text-[#1c2b1e]">
+                      <span className="text-[14px] font-black text-[var(--neutral-900)]">
                         {new Date(campaign.endDate).toLocaleDateString('es-BO', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </span>
                     </div>
@@ -847,7 +845,7 @@ export function CampaignDetailPage() {
                 {/* ── Investment Amount Input (in sidebar) ── */}
                 {acceptsDonations && !investmentSuccess && (
                   <div className="mb-4">
-                    <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2 block">
+                    <label className="text-[11px] font-black text-slate-400 tracking-widest mb-2 block">
                       Monto a donar
                     </label>
                     <div className="relative">
@@ -864,14 +862,14 @@ export function CampaignDetailPage() {
                         }}
                         placeholder={`Mínimo Bs. ${campaign.minInvestment?.toLocaleString('es-BO') || '1'}`}
                         disabled={!acceptsDonations || investmentLoading}
-                        className="w-full pl-9 pr-4 py-3 rounded-xl bg-slate-50 border-2 border-slate-100 text-[16px] font-black text-[#1c2b1e] outline-none focus:border-[#72B626] focus:ring-4 focus:ring-green-500/10 transition-all placeholder:text-slate-300 placeholder:font-medium placeholder:text-[13px] disabled:opacity-50 disabled:bg-slate-100"
+                        className="w-full pl-9 pr-4 py-3 rounded-xl bg-slate-50 border-2 border-slate-100 text-[16px] font-black text-[var(--neutral-900)] outline-none focus:border-[var(--brand-green)] focus:ring-4 focus:ring-green-500/10 transition-all placeholder:text-slate-300 placeholder:font-medium placeholder:text-[13px] disabled:opacity-50 disabled:bg-slate-100"
                       />
                     </div>
                     {selectedTierId && (
-                      <p className="text-[11px] text-[#72B626] font-bold mt-2 flex items-center gap-1">
+                      <p className="text-[11px] text-[var(--brand-green)] font-bold mt-2 flex items-center gap-1">
                         <Gift size={11} strokeWidth={2.5} />
                         Recompensa: {campaign.rewardTiers?.find(t => t.id === selectedTierId)?.title}
-                        <button type="button" disabled={investmentLoading || investmentSuccess} onClick={() => { setSelectedTierId(null); setInvestmentError(null); }} className="ml-2 underline cursor-pointer disabled:opacity-50">
+                        <button type="button" disabled={investmentLoading || investmentSuccess} onClick={() => { setSelectedTierId(null); setInvestmentError(null); }} className="action-button ml-2 cursor-pointer disabled:opacity-50">
                           Aportar sin recompensa
                         </button>
                       </p>
@@ -881,7 +879,7 @@ export function CampaignDetailPage() {
 
                 {/* ── Validation / Error Messages ── */}
                 {investmentError && (
-                  <div className="bg-red-50 text-[#c62828] p-3 rounded-xl text-[12px] font-bold border border-red-100 mb-4 flex items-start gap-2">
+                  <div className="bg-red-50 text-[var(--brand-wine-500)] p-3 rounded-xl text-[12px] font-bold border border-red-100 mb-4 flex items-start gap-2">
                     <AlertCircle size={14} strokeWidth={2.5} className="shrink-0 mt-0.5" />
                     {investmentError}
                     {investmentError.includes('Verifica tu correo') && <a href="/account-settings" className="underline">Revisar la verificación de mi correo</a>}
@@ -890,9 +888,9 @@ export function CampaignDetailPage() {
 
                 {/* ── Success Message & Comprobante ── */}
                 {investmentSuccess && (
-                  <div className="bg-[#f0f9e0] border border-[#a8d97c]/60 p-4 sm:p-5 rounded-2xl mb-4 text-[#1c2b1e]">
-                    <div className="flex items-center gap-2 mb-1.5 font-black text-[#4a7f1a] text-[14px]">
-                      <CheckCircle2 size={18} strokeWidth={2.5} className="text-[#72B626]" />
+                  <div className="bg-[var(--brand-green-50)] border border-[var(--brand-lime-300)]/60 p-4 sm:p-5 rounded-2xl mb-4 text-[var(--neutral-900)]">
+                    <div className="flex items-center gap-2 mb-1.5 font-black text-[var(--brand-green-700)] text-[14px]">
+                      <CheckCircle2 size={18} strokeWidth={2.5} className="text-[var(--brand-green)]" />
                       <span>¡Aporte confirmado con éxito!</span>
                     </div>
                     <p className="text-xs text-slate-600 mb-3.5 leading-relaxed">
@@ -913,14 +911,14 @@ export function CampaignDetailPage() {
                           }
                         }}
                         disabled={downloadingReceipt}
-                        className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 text-[#1c2b1e] border border-gray-200 text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-95 disabled:opacity-50"
+                        className="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-slate-50 text-[var(--neutral-900)] border border-gray-200 text-xs font-bold tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-95 disabled:opacity-50"
                       >
                         {downloadingReceipt ? (
-                          <Loader2 size={14} className="animate-spin text-[#72B626]" />
+                          <Loader2 size={14} className="animate-spin text-[var(--brand-green)]" />
                         ) : (
-                          <FileText size={14} className="text-[#72B626]" strokeWidth={2.5} />
+                          <FileText size={14} className="text-[var(--brand-green)]" strokeWidth={2.5} />
                         )}
-                        <span>Descargar Comprobante PDF</span>
+                        <span>Descargar comprobante PDF</span>
                       </button>
                     )}
                   </div>
@@ -931,8 +929,8 @@ export function CampaignDetailPage() {
                   if (!acceptsDonations) {
                     return (
                       <button
-                        className="w-full py-4 rounded-2xl font-black text-[14px] uppercase tracking-widest border-none cursor-not-allowed"
-                        style={{ background: '#94a3b8', color: '#fff' }}
+                        className="w-full py-4 rounded-2xl font-black text-[14px] tracking-widest border-none cursor-not-allowed"
+                        style={{ background: 'var(--neutral-400)', color: 'var(--neutral-white)' }}
                         disabled
                       >
                         {closedDonationLabel}
@@ -944,14 +942,14 @@ export function CampaignDetailPage() {
                     return (
                       <button
                         onClick={() => navigate('/dashboard')}
-                        className="w-full py-4 rounded-2xl font-black text-[14px] uppercase tracking-widest border-none cursor-pointer transition-all active:scale-[0.97]"
+                        className="w-full py-4 rounded-2xl font-black text-[14px] tracking-widest border-none cursor-pointer transition-all active:scale-[0.97]"
                         style={{
-                          background: 'linear-gradient(135deg, #72B626, #1c2b1e)',
-                          color: '#fff',
-                          boxShadow: '0 8px 24px rgba(46,125,50,0.3)',
+                          background: 'linear-gradient(135deg, var(--brand-green), var(--neutral-900))',
+                          color: 'var(--neutral-white)',
+                          boxShadow: '0 8px 24px color-mix(in srgb,var(--brand-green-500) 30%,transparent)',
                         }}
                       >
-                        Ver Mi Dashboard
+                        Ver mi panel
                       </button>
                     );
                   }
@@ -961,15 +959,15 @@ export function CampaignDetailPage() {
                       <>
                         <button
                           onClick={() => navigate('/login', { state: { from: location.pathname } })}
-                          className="w-full py-4 rounded-2xl font-black text-[14px] uppercase tracking-widest border-none cursor-pointer transition-all active:scale-[0.97] flex items-center justify-center gap-2"
+                          className="w-full py-4 rounded-2xl font-black text-[14px] tracking-widest border-none cursor-pointer transition-all active:scale-[0.97] flex items-center justify-center gap-2"
                           style={{
-                            background: 'linear-gradient(135deg, #72B626, #1c2b1e)',
-                            color: '#fff',
-                            boxShadow: '0 8px 24px rgba(46,125,50,0.3)',
+                            background: 'linear-gradient(135deg, var(--brand-green), var(--neutral-900))',
+                            color: 'var(--neutral-white)',
+                            boxShadow: '0 8px 24px color-mix(in srgb,var(--brand-green-500) 30%,transparent)',
                           }}
                         >
                           <LogIn size={16} strokeWidth={2.5} />
-                          Iniciar Sesión para Donar
+                          Iniciar sesión para donar
                         </button>
                         <p className="text-[11px] text-slate-400 font-medium text-center mt-3 leading-relaxed">
                           Necesitas una cuenta para realizar donaciones
@@ -983,14 +981,14 @@ export function CampaignDetailPage() {
                       <button
                         onClick={handleDonateClick}
                         disabled={!canInvest}
-                        className="w-full py-4 rounded-2xl font-black text-[14px] uppercase tracking-widest border-none cursor-pointer transition-all active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                        className="w-full py-4 rounded-2xl font-black text-[14px] tracking-widest border-none cursor-pointer transition-all active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                         style={{
                           background: canInvest
-                            ? 'linear-gradient(135deg, #72B626, #1c2b1e)'
-                            : '#94a3b8',
-                          color: '#fff',
+                            ? 'linear-gradient(135deg, var(--brand-green), var(--neutral-900))'
+                            : 'var(--neutral-400)',
+                          color: 'var(--neutral-white)',
                           boxShadow: canInvest
-                            ? '0 8px 24px rgba(46,125,50,0.3)'
+                            ? '0 8px 24px color-mix(in srgb,var(--brand-green-500) 30%,transparent)'
                             : 'none',
                         }}
                       >
@@ -1030,12 +1028,12 @@ export function CampaignDetailPage() {
                     className="w-3 h-3 rounded-full animate-pulse"
                     style={{
                       backgroundColor:
-                        campaign.status === 'published' ? '#72B626'
-                          : campaign.status === 'funded' ? '#f9a825'
-                          : '#64748b',
+                        campaign.status === 'published' ? 'var(--brand-green)'
+                          : campaign.status === 'funded' ? 'var(--brand-wine-400)'
+                          : 'var(--neutral-400)',
                     }}
                   />
-                  <span className="text-[12px] font-black text-slate-500 uppercase tracking-widest">
+                  <span className="text-[12px] font-black text-slate-500 tracking-widest">
                     {campaignStatusLabel(campaign.status)}
                   </span>
                 </div>
@@ -1052,9 +1050,9 @@ export function CampaignDetailPage() {
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 pb-16">
           <div className="flex items-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center">
-              <Sparkles size={20} strokeWidth={2.5} className="text-[#72B626]" />
+              <Sparkles size={20} strokeWidth={2.5} className="text-[var(--brand-green)]" />
             </div>
-            <h2 className="text-xl font-black text-[#1c2b1e] tracking-tight">
+            <h2 className="text-xl font-black text-[var(--neutral-900)] tracking-tight">
               También te puede interesar
             </h2>
           </div>
@@ -1078,7 +1076,7 @@ export function CampaignDetailPage() {
                   className="bg-white rounded-[22px] shadow-sm border border-green-50 overflow-hidden group hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col"
                 >
                   {/* Cover */}
-                  <div className="relative h-40 bg-gradient-to-br from-[#1c2b1e] to-[#72B626] overflow-hidden">
+                  <div className="relative h-40 bg-gradient-to-br from-[var(--neutral-900)] to-[var(--brand-green)] overflow-hidden">
                     {rcCover ? (
                       <img src={rcCover} alt={rc.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                     ) : (
@@ -1088,13 +1086,13 @@ export function CampaignDetailPage() {
                     )}
 
                     {/* Category badge */}
-                    <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg text-[9px] font-black text-[#1c2b1e] uppercase tracking-widest shadow-sm">
+                    <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg text-[9px] font-black text-[var(--neutral-900)] tracking-widest shadow-sm">
                       {rc.categoryName}
                     </div>
 
                     {/* Ending soon */}
                     {rcDays !== null && rcDays > 0 && rcDays <= 7 && (
-                      <div className="absolute bottom-2.5 left-3 bg-red-500/90 backdrop-blur-sm px-2 py-0.5 rounded-md text-[9px] font-black text-white uppercase tracking-wider shadow-lg shadow-red-500/30 flex items-center gap-1 animate-pulse">
+                      <div className="absolute bottom-2.5 left-3 bg-red-500/90 backdrop-blur-sm px-2 py-0.5 rounded-md text-[9px] font-black text-white tracking-wider shadow-lg shadow-red-500/30 flex items-center gap-1 animate-pulse">
                         <Flame size={10} strokeWidth={3} />
                         {rcDays === 1 ? '¡Último día!' : `${rcDays} días`}
                       </div>
@@ -1108,7 +1106,7 @@ export function CampaignDetailPage() {
 
                   {/* Info */}
                   <div className="p-5 flex-1 flex flex-col gap-2">
-                    <h4 className="text-[14px] font-black text-[#1c2b1e] leading-tight line-clamp-2 group-hover:text-[#72B626] transition-colors">
+                    <h4 className="text-[14px] font-black text-[var(--neutral-900)] leading-tight line-clamp-2 group-hover:text-[var(--brand-green)] transition-colors">
                       {rc.title}
                     </h4>
                     <p className="text-[12px] text-slate-400 font-bold">
@@ -1117,8 +1115,8 @@ export function CampaignDetailPage() {
 
                     <div className="mt-auto pt-3 flex items-center justify-between border-t border-slate-50">
                       <div className="flex items-center gap-1.5">
-                        <Target size={12} strokeWidth={2.5} className="text-[#72B626]" />
-                        <span className="text-[12px] font-black text-[#72B626]">{rcProgress}%</span>
+                        <Target size={12} strokeWidth={2.5} className="text-[var(--brand-green)]" />
+                        <span className="text-[12px] font-black text-[var(--brand-green)]">{rcProgress}%</span>
                       </div>
                       <span className="text-[11px] font-bold text-slate-400">
                         Bs. {rc.currentAmount.toLocaleString('es-BO')} / Bs. {rc.goalAmount.toLocaleString('es-BO')}
@@ -1138,9 +1136,9 @@ export function CampaignDetailPage() {
         <div className="lg:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-40">
           <button
             onClick={scrollToDonationCard}
-            className="bg-[#72B626] hover:bg-[#5a911e] text-white px-6 py-3.5 rounded-full font-black text-[14px] uppercase tracking-widest shadow-xl shadow-[#72B626]/30 transition-all active:scale-95 flex items-center justify-center gap-2 border-none cursor-pointer"
+            className="bg-[var(--brand-green)] hover:bg-[var(--brand-green-500)] text-white px-6 py-3.5 rounded-full font-black text-[14px] tracking-widest shadow-xl shadow-[var(--brand-green)]/30 transition-all active:scale-95 flex items-center justify-center gap-2 border-none cursor-pointer"
           >
-            Donar Ahora
+            Donar ahora
           </button>
         </div>
       )}

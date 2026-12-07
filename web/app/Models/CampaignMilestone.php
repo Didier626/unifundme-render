@@ -4,6 +4,19 @@ namespace App\Models;
 
 class CampaignMilestone extends Record
 {
+    public function attributesToArray(): array
+    {
+        $data = parent::attributesToArray();
+        foreach ($data['evidence_urls'] ?? [] as $key => $item) {
+            if (is_array($item)) {
+                unset($item['upload_fingerprint'], $item['storage_name']);
+            }
+            $data['evidence_urls'][$key] = $item;
+        }
+
+        return $data;
+    }
+
     protected $table = 'campaign_milestones';
 
     protected function casts(): array

@@ -119,10 +119,10 @@ export function ChatPage() {
   return (
     <div className="flex flex-col h-screen bg-white font-['Plus Jakarta Sans',sans-serif] overflow-hidden">
       <Navbar />
-      {syncError && <div role="alert" className="p-3 text-sm text-red-700 bg-red-50">{syncError} <button type="button" onClick={() => { void loadConversations(); setConnectionVersion(version => version + 1); }} className="underline">Reintentar</button></div>}
+      {syncError && <div role="alert" className="p-3 text-sm text-red-700 bg-red-50">{syncError} <button type="button" onClick={() => { void loadConversations(); setConnectionVersion(version => version + 1); }} className="action-button ">Reintentar</button></div>}
 
       {/* Contenido principal - Fluido de pantalla completa */}
-      <div className="flex-1 flex overflow-hidden w-full bg-[#f8f9fa]">
+      <div className="flex-1 flex overflow-hidden w-full bg-[var(--neutral-50)]">
         {/* Sidebar — visible siempre en md+, toggle en móvil */}
         <div
           className={`${

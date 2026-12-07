@@ -1,7 +1,7 @@
 import test, { beforeEach, afterEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import ts from 'typescript';
 import { JSDOM } from 'jsdom';
 import { act, createElement } from 'react';
@@ -18,11 +18,15 @@ const layoutModule = new URL('./__admin_email_layout.mjs', import.meta.url).href
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.endsWith('/AdminLayout')) return { url: layoutModule, shortCircuit: true };
-    return nextResolve(specifier.endsWith('/admin.api') ? specifier + '.ts' : specifier, context);
+    if(specifier.startsWith('.') && context.parentURL?.includes('/frontend/src/')) for(const extension of ['.ts','.tsx']) {
+      const url=new URL(specifier+extension,context.parentURL);
+      if(existsSync(url))return {url:url.href,shortCircuit:true};
+    }
+    return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
     if (url === layoutModule) return { format: 'module', shortCircuit: true, source: "export function AdminLayout({children}) { return children; }" };
-    if (!url.endsWith('/SuperAdminDashboardPage.tsx')) return nextLoad(url, context);
+    if (!url.endsWith('.tsx') || !url.includes('/frontend/src/')) return nextLoad(url, context);
     return { format: 'module', shortCircuit: true, source: ts.transpileModule(readFileSync(new URL(url), 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2023 },
     }).outputText };

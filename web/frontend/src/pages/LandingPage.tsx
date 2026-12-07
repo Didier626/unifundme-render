@@ -1,7 +1,8 @@
 import { useAsyncResource } from '../hooks/useAsyncResource.ts';
+import { RequestErrorNotice } from '../components/RequestErrorNotice';
 import { useClock } from '../hooks/useClock.ts';
-import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useCallback } from 'react';
 import { campaignDonorsLabel } from '../utils/campaignDonors';
 import { campaignTypeLabel } from '../utils/campaignType.ts';
@@ -37,9 +38,9 @@ import {
 } from 'lucide-react';
 
 // ─── Brand ───────────────────────────────────────────────────────────────────
-const UNI = '#8B1938';
-const GREEN = '#72B626';
-const GREEN_DARK = '#4a7f1a';
+const UNI = 'var(--brand-wine)';
+const GREEN = 'var(--brand-green)';
+const GREEN_DARK = 'var(--brand-green-700)';
 
 // ─── Hero ─────────────────────────────────────────────────────────────────────
 const HERO_FALLBACKS = [
@@ -111,7 +112,7 @@ function HeroSection({ totalCampaigns, campaigns, loading }: { totalCampaigns: n
                 />
               </div>
               <button type="submit"
-                className="px-6 py-3.5 rounded-xl text-white font-bold text-[13px] uppercase tracking-wider transition-all active:scale-95 border-none cursor-pointer hover:opacity-90"
+                className="px-6 py-3.5 rounded-xl text-white font-bold text-[13px] tracking-wider transition-all active:scale-95 border-none cursor-pointer hover:opacity-90"
                 style={{ background: GREEN }}>
                 Buscar
               </button>
@@ -129,7 +130,7 @@ function HeroSection({ totalCampaigns, campaigns, loading }: { totalCampaigns: n
               ))}
               {/* Subtle radial gradient overlay */}
               <div className="absolute inset-0 pointer-events-none"
-                style={{ background: 'radial-gradient(ellipse at 100% 100%, rgba(255,255,255,0.7) 0%, transparent 60%)' }} />
+                style={{ background: 'radial-gradient(ellipse at 100% 100%, color-mix(in srgb,var(--neutral-white) 70%,transparent) 0%, transparent 60%)' }} />
             </div>
 
             {/* CTAs */}
@@ -151,8 +152,8 @@ function HeroSection({ totalCampaigns, campaigns, loading }: { totalCampaigns: n
             <div className="flex flex-wrap justify-center lg:justify-start gap-5">
               {[
                 { icon: CheckCircle2, text: loading ? 'Cargando campañas...' : totalCampaigns === null ? 'Campañas: sin datos' : `${totalCampaigns.toLocaleString('es-BO')} ${totalCampaigns === 1 ? 'campaña disponible' : 'campañas disponibles'}`, color: GREEN },
-                { icon: Shield, text: 'Consulta avances de campaña', color: '#1565c0' },
-                { icon: Users, text: 'Conecta con emprendedores', color: '#7b1fa2' },
+                { icon: Shield, text: 'Consulta avances de campaña', color: 'var(--brand-green-500)' },
+                { icon: Users, text: 'Conecta con emprendedores', color: 'var(--brand-wine-600)' },
               ].map(({ icon: Icon, text, color }) => (
                 <div key={text} className="flex items-center gap-1.5 text-gray-500 text-[13px] font-semibold">
                   <Icon size={14} strokeWidth={2.5} style={{ color }} /> {text}
@@ -173,7 +174,7 @@ function HeroSection({ totalCampaigns, campaigns, loading }: { totalCampaigns: n
             ))}
             {/* Subtle radial gradient overlay */}
             <div className="absolute inset-0 pointer-events-none"
-              style={{ background: 'radial-gradient(ellipse at 100% 100%, rgba(255,255,255,0.7) 0%, transparent 60%)' }} />
+              style={{ background: 'radial-gradient(ellipse at 100% 100%, color-mix(in srgb,var(--neutral-white) 70%,transparent) 0%, transparent 60%)' }} />
           </div>
         </div>
       </div>
@@ -181,7 +182,7 @@ function HeroSection({ totalCampaigns, campaigns, loading }: { totalCampaigns: n
       {/* Wave divider */}
       <div className="w-full overflow-hidden" style={{ marginTop: '-2px' }}>
         <svg viewBox="0 0 1440 60" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full block">
-          <path d="M0 60H1440V20C1200 55 900 0 720 25C540 50 240 0 0 20V60Z" fill="#f7f9f7" />
+          <path d="M0 60H1440V20C1200 55 900 0 720 25C540 50 240 0 0 20V60Z" fill="var(--neutral-50)" />
         </svg>
       </div>
     </section>
@@ -196,7 +197,7 @@ function CampaignCard({ campaign }: { campaign: PublicCampaign }) {
     ? Math.min(Math.round((campaign.currentAmount / campaign.goalAmount) * 100), 100)
     : 0;
   const coverUrl = getImageUrl(campaign.coverImageUrl);
-  const typeInfo = { label: campaignTypeLabel(campaign.campaignType), icon: campaign.campaignType === 'reward' ? Gem : campaign.campaignType === 'donation' ? Heart : Lock, color: campaign.campaignType === 'donation' ? '#e91e63' : campaign.campaignType === 'reward' ? '#f9a825' : '#64748b' };
+  const typeInfo = { label: campaignTypeLabel(campaign.campaignType), icon: campaign.campaignType === 'reward' ? Gem : campaign.campaignType === 'donation' ? Heart : Lock, color: campaign.campaignType === 'donation' ? 'var(--brand-wine-500)' : campaign.campaignType === 'reward' ? 'var(--brand-wine-400)' : 'var(--neutral-400)' };
   const TypeIcon = typeInfo.icon;
   let daysLeft: number | null = null;
   if (campaign.endDate) {
@@ -215,7 +216,7 @@ function CampaignCard({ campaign }: { campaign: PublicCampaign }) {
           : <div className="w-full h-full flex items-center justify-center"><Rocket size={40} strokeWidth={1} className="text-gray-300" /></div>
         }
         {/* Badges */}
-        <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm px-2 py-1 rounded-lg text-[10px] font-black text-gray-800 uppercase tracking-widest">
+        <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm px-2 py-1 rounded-lg text-[10px] font-black text-gray-800 tracking-widest">
           {campaign.categoryName}
         </span>
         <span className="absolute top-3 right-3 px-2 py-1 rounded-lg text-[10px] font-black text-white flex items-center gap-1"
@@ -231,7 +232,7 @@ function CampaignCard({ campaign }: { campaign: PublicCampaign }) {
 
       {/* Content */}
       <div className="p-5 flex-1 flex flex-col gap-3">
-        <h3 className="text-[14px] font-black text-gray-900 leading-tight line-clamp-2 group-hover:text-[#4a7f1a] transition-colors">
+        <h3 className="text-[14px] font-black text-gray-900 leading-tight line-clamp-2 group-hover:text-[var(--brand-green-700)] transition-colors">
           {campaign.title}
         </h3>
         {campaign.shortDescription && (
@@ -245,7 +246,7 @@ function CampaignCard({ campaign }: { campaign: PublicCampaign }) {
           </div>
           <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
             <div className="h-full rounded-full transition-all"
-              style={{ width: `${progress}%`, background: progress >= 100 ? '#f9a825' : GREEN }} />
+              style={{ width: `${progress}%`, background: progress >= 100 ? 'var(--brand-wine-400)' : GREEN }} />
           </div>
         </div>
         {/* Footer */}
@@ -261,11 +262,11 @@ function CampaignCard({ campaign }: { campaign: PublicCampaign }) {
 
 function FeaturedCampaignsSection({ campaigns, loading, error, onRetry }: { campaigns: PublicCampaign[]; loading: boolean; error: boolean; onRetry: () => void }) {
   return (
-    <section className="bg-[#f7f9f7] py-12 sm:py-20">
+    <section className="bg-[var(--neutral-50)] py-12 sm:py-20">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
         <div className="flex items-end justify-between mb-8 sm:mb-10">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full mb-3" style={{ background: '#f0f9e0', color: GREEN }}>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest px-3 py-1.5 rounded-full mb-3" style={{ background: 'var(--brand-green-50)', color: GREEN }}>
               Destacadas
             </span>
             <h2 className="text-[30px] md:text-[38px] font-black text-gray-900 tracking-tight leading-tight">
@@ -291,7 +292,7 @@ function FeaturedCampaignsSection({ campaigns, loading, error, onRetry }: { camp
             ))}
           </div>
         ) : error ? (
-          <div role="alert" className="text-center py-12 text-gray-600"><p>No se pudieron cargar las campañas.</p><button type="button" onClick={onRetry} className="mt-3 underline font-bold">Reintentar</button></div>
+          <div role="alert" className="text-center py-12 text-gray-600"><p>No se pudieron cargar las campañas.</p><button type="button" onClick={onRetry} className="action-button mt-3 font-bold">Reintentar</button></div>
         ) : campaigns.length === 0 ? (
           <p className="text-center py-16 text-gray-400 font-semibold">No hay campañas disponibles aún.</p>
         ) : (
@@ -338,14 +339,14 @@ function AnimatedStepNumber({ index, active, progress }: { index: number; active
   return (
     <div className="relative w-14 h-14 flex-shrink-0 flex items-center justify-center">
       <svg className="absolute inset-0 -rotate-90" width="56" height="56">
-        <circle cx="28" cy="28" r={r} stroke="#e5e7eb" strokeWidth="3" fill="none" />
+        <circle cx="28" cy="28" r={r} stroke="var(--neutral-200)" strokeWidth="3" fill="none" />
         {active && (
           <circle cx="28" cy="28" r={r} stroke={GREEN} strokeWidth="3" fill="none"
             strokeDasharray={circ} strokeDashoffset={offset}
             style={{ transition: 'stroke-dashoffset 0.1s linear' }} />
         )}
       </svg>
-      <span className="relative z-10 text-[16px] font-black" style={{ color: active ? GREEN : '#9ca3af' }}>
+      <span className="relative z-10 text-[16px] font-black" style={{ color: active ? GREEN : 'var(--neutral-400)' }}>
         {index + 1}
       </span>
     </div>
@@ -373,7 +374,7 @@ function HowItWorksSection() {
   }, [paused, activeStep]);
 
   return (
-    <section className="bg-[#f7f9f7] py-12 lg:py-24" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <section id="como-funciona" className="bg-[var(--neutral-50)] py-12 lg:py-24 scroll-mt-24" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-center">
 
@@ -386,14 +387,14 @@ function HowItWorksSection() {
             ))}
             {/* Step badge */}
             <div className="absolute bottom-5 left-5 bg-white/90 backdrop-blur-sm rounded-2xl px-4 py-2.5 shadow-lg">
-              <p className="text-[11px] font-black text-gray-500 uppercase tracking-widest">Paso {activeStep + 1} de 3</p>
+              <p className="text-[11px] font-black text-gray-500 tracking-widest">Paso {activeStep + 1} de 3</p>
               <p className="text-[13px] font-black text-gray-900 mt-0.5 max-w-[200px] line-clamp-1">{HOW_STEPS[activeStep].title}</p>
             </div>
           </div>
 
           {/* Steps list */}
           <div className="order-1 lg:order-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full mb-5" style={{ background: '#f0f9e0', color: GREEN }}>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest px-3 py-1.5 rounded-full mb-5" style={{ background: 'var(--brand-green-50)', color: GREEN }}>
               Simple y rápido
             </span>
             <h2 className="text-[30px] md:text-[38px] font-black text-gray-900 tracking-tight leading-tight mb-10">
@@ -430,7 +431,7 @@ function YellowHelpSection() {
   return (
     <section className="py-20 bg-gray-50 border-y border-gray-100">
       <div className="max-w-[800px] mx-auto px-6 text-center">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest px-3 py-1.5 rounded-full mb-5 bg-white border border-gray-200"
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-widest px-3 py-1.5 rounded-full mb-5 bg-white border border-gray-200"
           style={{ color: UNI }}>
           Te ayudamos
         </span>
@@ -457,7 +458,7 @@ function YellowHelpSection() {
   );
 }
 
-const DONATOKS_COLORS = ['#1c2b1e', '#0d2137', '#1a1a2e', '#1c1c1e', '#0a1628'];
+const DONATOKS_COLORS = ['var(--neutral-900)', 'var(--neutral-900)', 'var(--neutral-900)', 'var(--neutral-900)', 'var(--neutral-900)'];
 
 function DonatokPreviewSection({ campaigns, loading, error }: { campaigns: PublicCampaign[]; loading: boolean; error: boolean }) {
   const [activeIndex, setActiveIndex] = useState(0);
@@ -478,7 +479,7 @@ function DonatokPreviewSection({ campaigns, loading, error }: { campaigns: Publi
 
         {/* Cabecera centrada en móvil */}
         <div className="text-center lg:text-left mb-10 lg:mb-0">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full mb-4" style={{ background: '#f0f9e0', color: GREEN }}>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest px-3 py-1.5 rounded-full mb-4" style={{ background: 'var(--brand-green-50)', color: GREEN }}>
             <Play size={11} strokeWidth={3} fill={GREEN} /> Nueva funcionalidad
           </span>
           <h2 className="text-[26px] sm:text-[32px] lg:text-[42px] font-black text-gray-900 tracking-tight leading-[1.05] mb-3 lg:hidden">
@@ -501,14 +502,14 @@ function DonatokPreviewSection({ campaigns, loading, error }: { campaigns: Publi
                 style={{
                   width: 'clamp(200px, 58vw, 268px)',
                   height: 'clamp(400px, 116vw, 538px)',
-                  border: '9px solid #1c2b1e',
-                  boxShadow: '0 32px 72px rgba(0,0,0,0.5)',
+                  border: '9px solid var(--neutral-900)',
+                  boxShadow: '0 32px 72px color-mix(in srgb,var(--neutral-black) 50%,transparent)',
                 }}
                 onMouseEnter={() => setIsPaused(true)}
                 onMouseLeave={() => setIsPaused(false)}
               >
                 {/* Notch dinámico */}
-                <div className="absolute top-0 left-1/2 -translate-x-1/2 bg-[#1c2b1e] z-30 rounded-b-[14px]"
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 bg-[var(--neutral-900)] z-30 rounded-b-[14px]"
                   style={{ width: '37%', height: 22 }} />
 
                 {/* Slides */}
@@ -529,10 +530,10 @@ function DonatokPreviewSection({ campaigns, loading, error }: { campaigns: Publi
                         <div className="absolute inset-0" style={{ backgroundColor: bgColor, opacity: coverUrl ? 0.55 : 1 }} />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
 
-                        {/* Badge VIDEO */}
+                        {/* Badge Video */}
                         <div className="absolute top-9 left-3 z-20 flex items-center gap-1.5 bg-black/50 backdrop-blur-sm px-2 py-1 rounded-full">
                           <div className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
-                          <span className="text-white text-[8px] font-black tracking-widest">VIDEO</span>
+                          <span className="text-white text-[8px] font-black tracking-widest">Video</span>
                         </div>
 
                         <div className="absolute right-2.5 bottom-[110px] z-20 flex flex-col items-center gap-1 text-white" title="Personas con aportes vigentes en esta campaña">
@@ -542,14 +543,14 @@ function DonatokPreviewSection({ campaigns, loading, error }: { campaigns: Publi
 
                         {/* Info inferior */}
                         <div className="absolute bottom-0 left-0 right-0 z-20 px-3.5 pb-5 pt-10"
-                          style={{ background: 'linear-gradient(to top,rgba(0,0,0,0.9) 0%,transparent 100%)' }}>
-                          <p className="text-white/55 text-[8px] font-black uppercase tracking-widest mb-0.5">{c.categoryName || 'Campaña'}</p>
+                          style={{ background: 'linear-gradient(to top,color-mix(in srgb,var(--neutral-black) 90%,transparent) 0%,transparent 100%)' }}>
+                          <p className="text-white/55 text-[8px] font-black tracking-widest mb-0.5">{c.categoryName || 'Campaña'}</p>
                           <h4 className="text-white text-[12px] font-black leading-tight line-clamp-2 mb-2">{c.title}</h4>
                           <div className="h-1 bg-white/20 rounded-full overflow-hidden mb-1.5">
-                            <div className="h-full rounded-full" style={{ width: `${progress}%`, background: '#a7f3d0' }} />
+                            <div className="h-full rounded-full" style={{ width: `${progress}%`, background: 'var(--brand-green-200)' }} />
                           </div>
                           <div className="flex items-center justify-between">
-                            <span className="text-[#d4f0a0] text-[9px] font-black">{progress}% financiado</span>
+                            <span className="text-[var(--brand-green-200)] text-[9px] font-black">{progress}% financiado</span>
                             <span className="text-white/50 text-[8px] font-bold">Bs. {c.currentAmount.toLocaleString('es-BO')}</span>
                           </div>
                         </div>
@@ -558,7 +559,7 @@ function DonatokPreviewSection({ campaigns, loading, error }: { campaigns: Publi
                   })}
 
                   {items.length === 0 && (
-                    <div className="absolute inset-0 flex items-center justify-center" style={{ background: `linear-gradient(135deg,#1c2b1e,${GREEN_DARK})` }}>
+                    <div className="absolute inset-0 flex items-center justify-center" style={{ background: `linear-gradient(135deg,var(--neutral-900),${GREEN_DARK})` }}>
                       <div className="text-center text-white/30">
                         <Play size={36} strokeWidth={1} className="mx-auto mb-2 opacity-40" />
                         <p className="text-[11px] font-bold">{loading ? 'Cargando campañas...' : error ? 'Campañas: sin datos' : 'No hay campañas disponibles aún.'}</p>
@@ -588,7 +589,7 @@ function DonatokPreviewSection({ campaigns, loading, error }: { campaigns: Publi
                   {items.map((_, i) => (
                     <button key={i} onClick={() => setActiveIndex(i)}
                       className="rounded-full border-none cursor-pointer transition-all duration-300"
-                      style={{ width: i === activeIndex ? 18 : 6, height: 6, background: i === activeIndex ? `linear-gradient(90deg,${GREEN},#72B626)` : '#cbd5e1' }} />
+                      style={{ width: i === activeIndex ? 18 : 6, height: 6, background: i === activeIndex ? `linear-gradient(90deg,${GREEN},var(--brand-green))` : 'var(--neutral-300)' }} />
                   ))}
                 </div>
               )}
@@ -610,12 +611,12 @@ function DonatokPreviewSection({ campaigns, loading, error }: { campaigns: Publi
             <ul className="grid grid-cols-2 lg:flex lg:flex-col gap-3 lg:gap-4 mb-8 max-w-[480px] mx-auto lg:mx-0">
               {[
                 { icon: Play, text: 'Videos cortos', subtext: 'de cada campaña', color: GREEN },
-                { icon: ChevronUp, text: 'Scroll vertical', subtext: 'para descubrir más', color: '#72B626' },
-                { icon: Heart, text: 'Apoya proyectos', subtext: 'que te inspiran', color: '#e91e63' },
-                { icon: Share2, text: 'Comparte', subtext: 'con tu red', color: '#1565c0' },
+                { icon: ChevronUp, text: 'Scroll vertical', subtext: 'para descubrir más', color: 'var(--brand-green)' },
+                { icon: Heart, text: 'Apoya proyectos', subtext: 'que te inspiran', color: 'var(--brand-wine-500)' },
+                { icon: Share2, text: 'Comparte', subtext: 'con tu red', color: 'var(--brand-green-500)' },
               ].map(({ icon: Icon, text, subtext, color }) => (
                 <li key={text} className="flex items-center gap-2.5 lg:gap-3">
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${color}15` }}>
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `color-mix(in srgb, ${color} 8%, transparent)` }}>
                     <Icon size={15} strokeWidth={2.5} style={{ color }} />
                   </div>
                   <div className="text-left">
@@ -628,7 +629,7 @@ function DonatokPreviewSection({ campaigns, loading, error }: { campaigns: Publi
 
             <Link to="/donatok"
               className="inline-flex items-center gap-2.5 text-white px-7 py-3.5 sm:px-8 sm:py-4 rounded-2xl font-black text-[14px] sm:text-[15px] no-underline hover:-translate-y-0.5 transition-all active:scale-95"
-              style={{ background: `linear-gradient(135deg,#1c2b1e,${GREEN})`, boxShadow: `0 8px 28px rgba(114,182,38,0.35)` }}>
+              style={{ background: `linear-gradient(135deg,var(--neutral-900),${GREEN})`, boxShadow: `0 8px 28px color-mix(in srgb,var(--brand-green) 35%,transparent)` }}>
               Abrir DonaTok <ArrowRight size={15} strokeWidth={2.5} />
             </Link>
           </div>
@@ -658,15 +659,16 @@ const CAT_IMAGES: Record<string, string> = {
 };
 const DEFAULT_CAT_IMG = 'https://images.unsplash.com/photo-1554224155-1696413565d3?w=600&h=420&fit=crop';
 
-function CategoriesSection({ categories }: { categories: Category[] }) {
-  const cats = categories.slice(0, 9);
-  if (cats.length === 0) return null;
+function CategoriesSection({ categories, loading, error, onRetry }: {
+  categories: Category[]; loading: boolean; error: unknown; onRetry: () => void;
+}) {
+  const cats = categories.filter(category => category.isActive).slice(0, 9);
   return (
-    <section className="bg-[#f7f9f7] py-12 sm:py-20">
+    <section aria-label="Categorías de campañas" className="bg-[var(--neutral-50)] py-12 sm:py-20">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
         <div className="flex items-end justify-between mb-8 sm:mb-10">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full mb-3" style={{ background: '#f0f9e0', color: GREEN }}>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest px-3 py-1.5 rounded-full mb-3" style={{ background: 'var(--brand-green-50)', color: GREEN }}>
               <LayoutGrid size={11} strokeWidth={3} /> Temas destacados
             </span>
             <h2 className="text-[22px] sm:text-[28px] md:text-[38px] font-black text-gray-900 tracking-tight">Descubre por categoría</h2>
@@ -675,9 +677,12 @@ function CategoriesSection({ categories }: { categories: Category[] }) {
             Ver todas <ArrowRight size={14} strokeWidth={2.5} />
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {loading ? <p role="status" className="text-sm text-slate-500">Cargando categorías...</p>
+          : error ? <RequestErrorNotice error={error} fallback="No se pudieron cargar las categorías." onRetry={onRetry} />
+          : cats.length === 0 ? <p className="text-sm text-slate-500">No hay categorías disponibles por el momento.</p>
+          : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {cats.map(cat => (
-            <Link key={cat.id} to={`/explore?category=${cat.id}`}
+            <Link key={cat.id} to={`/explore?categoryId=${encodeURIComponent(cat.id)}`}
               className="group relative rounded-3xl overflow-hidden h-[220px] cursor-pointer no-underline block shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
               <img src={CAT_IMAGES[cat.slug] ?? DEFAULT_CAT_IMG} alt={cat.displayName}
                 className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
@@ -688,12 +693,12 @@ function CategoriesSection({ categories }: { categories: Category[] }) {
                   Ver campañas <ArrowRight size={12} strokeWidth={2.5} />
                 </span>
               </div>
-              <span className="absolute top-4 right-4 bg-white/20 backdrop-blur-sm text-white text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full">
+              <span className="absolute top-4 right-4 bg-white/20 backdrop-blur-sm text-white text-[10px] font-black tracking-widest px-2.5 py-1 rounded-full">
                 Explorar
               </span>
             </Link>
           ))}
-        </div>
+        </div>}
       </div>
     </section>
   );
@@ -702,13 +707,13 @@ function CategoriesSection({ categories }: { categories: Category[] }) {
 // ─── Trust section ────────────────────────────────────────────────────────────
 function TrustSection() {
   return (
-    <section className="py-12 sm:py-20" style={{ background: '#1c2b1e' }}>
+    <section id="verificacion-y-revision" className="py-12 sm:py-20 scroll-mt-24" style={{ background: 'var(--neutral-900)' }}>
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14 items-center">
           {/* Text */}
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full mb-5"
-              style={{ background: 'rgba(114,182,38,0.2)', color: '#a7f3d0' }}>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-black tracking-widest px-3 py-1.5 rounded-full mb-5"
+              style={{ background: 'color-mix(in srgb,var(--brand-green) 20%,transparent)', color: 'var(--brand-green-200)' }}>
               <Shield size={11} strokeWidth={3} /> Plataforma de confianza
             </span>
             <h2 className="text-[22px] sm:text-[30px] md:text-[42px] font-black text-white tracking-tight leading-tight mb-5">
@@ -720,14 +725,14 @@ function TrustSection() {
             </p>
             <ul className="flex flex-col gap-4 mb-10">
               {[
-                { icon: Shield, text: 'Verificación KYC obligatoria para emprendedores', color: '#a7f3d0' },
-                { icon: Lock, text: 'Consulta el historial de aportes', color: '#93c5fd' },
-                { icon: CheckCircle2, text: 'Equipo de revisión humana de campañas', color: '#fde68a' },
-                { icon: Globe, text: 'Plataforma accesible desde toda Bolivia', color: '#f9a8d4' },
+                { icon: Shield, text: 'Verificación KYC obligatoria para emprendedores', color: 'var(--brand-green-200)' },
+                { icon: Lock, text: 'Consulta el historial de aportes', color: 'var(--brand-green-200)' },
+                { icon: CheckCircle2, text: 'Equipo de revisión humana de campañas', color: 'var(--brand-wine-300)' },
+                { icon: Globe, text: 'Plataforma accesible desde toda Bolivia', color: 'var(--brand-wine-200)' },
               ].map(({ icon: Icon, text, color }) => (
                 <li key={text} className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-                    style={{ background: 'rgba(255,255,255,0.1)' }}>
+                    style={{ background: 'color-mix(in srgb,var(--neutral-white) 10%,transparent)' }}>
                     <Icon size={16} strokeWidth={2.5} style={{ color }} />
                   </div>
                   <span className="text-white/80 text-[14px] font-semibold">{text}</span>
@@ -749,7 +754,7 @@ function TrustSection() {
             </div>
             {/* Floating card */}
             <div className="absolute -bottom-5 -left-5 bg-white rounded-2xl p-4 shadow-2xl flex items-center gap-3 border border-gray-100">
-              <div className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ background: '#f0f9e0' }}>
+              <div className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ background: 'var(--brand-green-50)' }}>
                 <TrendingUp size={20} style={{ color: GREEN }} strokeWidth={2.5} />
               </div>
               <div>
@@ -794,16 +799,38 @@ function CTABanner() {
 
 // ─── Main LandingPage ─────────────────────────────────────────────────────────
 export function LandingPage() {
-  const [categories, setCategories] = useState<Category[]>([]);
+  const location = useLocation();
+  const categoriesResource = useAsyncResource(getCategories);
   const load = useCallback(() => fetchPublicCampaigns({limit:8,sortBy:'current_amount',sortOrder:'DESC'}), []);
   const resource = useAsyncResource(load);
   const featuredCampaigns = resource.loading ? [] : resource.data?.data ?? [];
   const campaignsLoading = resource.loading;
+  useLayoutEffect(() => {
+    if (!location.hash) return;
+    // Anchor navigation owns scrolling while this history entry is active.
+    // Native restoration can otherwise overwrite it with the footer's position.
+    window.history.scrollRestoration = 'manual';
+    let frame: number;
+    const scrollToAnchor = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+      });
+    };
+    // A fast Back can return to the same React location before the intermediate
+    // navigation commits. Listen to history traversal even when no render follows.
+    window.addEventListener('popstate', scrollToAnchor);
+    scrollToAnchor();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('popstate', scrollToAnchor);
+      window.history.scrollRestoration = 'auto';
+    };
+  }, [location, campaignsLoading, categoriesResource.data, categoriesResource.loading, categoriesResource.error]);
   const campaignsError = !!resource.error;
   const total = resource.loading ? undefined : resource.data?.meta.totalItems;
   const totalCampaigns = total !== undefined && Number.isSafeInteger(total) && total >= 0 ? total : null;
   const loadCampaigns = resource.retry;
-  useEffect(() => { getCategories().then(setCategories).catch(() => { }); }, []);
 
   return (
     <div>
@@ -813,7 +840,8 @@ export function LandingPage() {
       <HowItWorksSection />
       <YellowHelpSection />
       <DonatokPreviewSection campaigns={featuredCampaigns} loading={campaignsLoading} error={campaignsError} />
-      <CategoriesSection categories={categories} />
+      <CategoriesSection categories={categoriesResource.data ?? []} loading={categoriesResource.loading}
+        error={categoriesResource.error} onRetry={categoriesResource.retry} />
       <TrustSection />
       <CTABanner />
       <Footer />

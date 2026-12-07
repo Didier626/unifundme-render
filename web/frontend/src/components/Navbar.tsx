@@ -1,27 +1,38 @@
-import { useCallback } from 'react';
-import { getApiErrorStatus } from '../utils/apiError.ts';
-import { useEffect, useState } from 'react';
+import { useLogoutConfirmation } from '../hooks/useLogoutConfirmation.ts';
+import { LogoutConfirmation } from './LogoutConfirmation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, LogOut, User, MessageCircle, Settings, Bell } from 'lucide-react';
+import { Menu, X, LogOut, User, MessageCircle, Settings, Bookmark, Mail, Users, ChevronDown, Layers } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { getMyConversations } from '../api/chat.api';
 import { logout } from '../api/auth.api';
+import { getApiErrorStatus } from '../utils/apiError';
+import { administrativeRole } from '../utils/administrativeAccount.ts';
 
 interface NavbarProps {
   socket?: {on: (event: string, listener: () => void) => void; off: (event: string, listener: () => void) => void};
 }
 
+const activityLinks = [
+  { to: '/saved-campaigns', label: 'Campañas guardadas', icon: Bookmark },
+  { to: '/shared-campaigns', label: 'Campañas compartidas conmigo', icon: Users },
+  { to: '/campaign-invitations', label: 'Invitaciones a equipos', icon: Mail },
+];
 
 export function Navbar({ socket }: NavbarProps) {
   const navigate = useNavigate();
+  const logoutConfirmation = useLogoutConfirmation();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isActivityOpen, setIsActivityOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-
+  const activityRef = useRef<HTMLDivElement>(null);
+  const compactRef = useRef<HTMLDivElement>(null);
+  const activityButton = useRef<HTMLButtonElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const userRole = localStorage.getItem('userRole');
   const userEmail = localStorage.getItem('userEmail');
-  const adminAccessLevel = localStorage.getItem('adminAccessLevel');
-  const isAdmin = userRole === 'admin' || userRole === 'super_admin' || Boolean(adminAccessLevel);
+  const isAdmin = Boolean(administrativeRole());
 
   const handleLogout = useCallback(async () => {
     try { await logout(); } catch { /* La sesión local se limpia aunque el servidor no responda. */ }
@@ -29,7 +40,7 @@ export function Navbar({ socket }: NavbarProps) {
   }, [navigate]);
 
   useEffect(() => {
-    if (!userEmail) return;
+    if (!userEmail || isAdmin) return;
 
     const fetchUnread = async () => {
       try {
@@ -46,7 +57,7 @@ export function Navbar({ socket }: NavbarProps) {
     fetchUnread();
     const interval = setInterval(fetchUnread, 10000);
     return () => clearInterval(interval);
-  }, [userEmail, handleLogout]);
+  }, [userEmail, isAdmin, handleLogout]);
 
   useEffect(() => {
     if (!socket) return;
@@ -61,356 +72,103 @@ export function Navbar({ socket }: NavbarProps) {
     };
   }, [socket]);
 
+  useEffect(() => {
+    if (!isActivityOpen && !isMenuOpen) return;
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !activityRef.current?.contains(event.target)) setIsActivityOpen(false);
+      if (event.target instanceof Node && !compactRef.current?.contains(event.target) && !menuButton.current?.contains(event.target)) setIsMenuOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (isActivityOpen) activityButton.current?.focus();
+      else menuButton.current?.focus();
+      setIsActivityOpen(false); setIsMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, [isActivityOpen, isMenuOpen]);
 
+  useEffect(() => {
+    const breakpoint = matchMedia('(min-width: 1440px)');
+    const close = () => { setIsMenuOpen(false); setIsActivityOpen(false); };
+    breakpoint.addEventListener('change', close);
+    return () => breakpoint.removeEventListener('change', close);
+  }, []);
 
   const isActive = (path: string) => location.pathname === path;
+  const closeMenus = () => { setIsMenuOpen(false); setIsActivityOpen(false); };
+  const profilePath = isAdmin ? '/admin/profile' : userRole === 'entrepreneur' ? '/entrepreneur-profile' : '/profile';
+  const primaryLinks = isAdmin ? [{ to: '/admin', label: 'Administración' }, { to: '/admin/profile', label: 'Mi perfil' }] : [
+    { to: '/explore', label: 'Explorar' },
+    { to: '/donatok', label: 'DonaTok' },
+    ...(userRole === 'entrepreneur' ? [{ to: '/entrepreneur-campaigns', label: 'Mis campañas' }, { to: '/entrepreneur-profile', label: 'Mi perfil' }]
+        : userRole ? [{ to: '/dashboard', label: 'Mi panel' }, { to: '/profile', label: 'Mi perfil' }] : []),
+    ...(userRole ? [{ to: '/chat', label: 'Mensajes' }] : []),
+  ];
+  const linkClass = (path: string) => `flex min-h-10 items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${isActive(path)
+    ? 'bg-green-50 text-green-800' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`;
+  const messageBadge = unreadCount > 0 && <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-green)] px-1 text-[10px] font-bold text-white">{unreadCount > 9 ? '9+' : unreadCount}</span>;
 
-  const navLinkClass = (path: string) =>
-    `text-[14px] font-medium px-3 py-1.5 rounded-md transition-colors duration-150 ${
-      isActive(path)
-        ? 'text-[#72B626] font-semibold'
-        : 'text-gray-600 hover:text-gray-900'
-    }`;
-
-  const profilePath = isAdmin ? '/admin' : (userRole === 'entrepreneur' ? '/entrepreneur-profile' : '/profile');
-
-  return (
-    <>
-      <nav
-        className="sticky top-0 z-50 bg-white border-b border-gray-200 px-4 sm:px-6 py-3 flex items-center justify-between"
-        style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-      >
-        {/* Left: Logo */}
-        <div className="flex items-center gap-8">
-          <Link
-            to="/"
-            className="flex items-center no-underline group"
-            style={{ textDecoration: 'none' }}
-          >
-            <img
-              src="/logocrowd.jpg"
-              alt="Unifundme"
-              className="h-10 sm:h-14 w-auto object-contain"
-            />
-          </Link>
-
-          {/* Nav links (Desktop) */}
-          <div className="hidden md:flex items-center gap-1">
-            <Link to="/explore" className={navLinkClass('/explore')} style={{ textDecoration: 'none' }}>
-              Explorar
-            </Link>
-            <Link
-              to="/donatok"
-              className={`text-[14px] font-medium px-3 py-1.5 rounded-md transition-colors duration-150 ${
-                isActive('/donatok') ? 'text-[#72B626] font-semibold' : 'text-gray-600 hover:text-gray-900'
-              }`}
-              style={{ textDecoration: 'none' }}
-            >
-              DonaTok
-            </Link>
-            {isAdmin ? (
-              <>
-                <Link to="/admin" className={navLinkClass('/admin')} style={{ textDecoration: 'none' }}>
-                  Panel Admin
-                </Link>
-                <Link to="/profile" className={navLinkClass('/profile')} style={{ textDecoration: 'none' }}>
-                  Mi Perfil
-                </Link>
-                <Link to="/chat" className={`${navLinkClass('/chat')} relative`} style={{ textDecoration: 'none' }}>
-                  <span className="flex items-center gap-1.5">
-                    <MessageCircle size={15} strokeWidth={2} />
-                    Mensajes
-                  </span>
-                  {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] bg-[#72B626] text-white text-[9px] font-bold rounded-full flex items-center justify-center px-1">
-                      {unreadCount > 9 ? '9+' : unreadCount}
-                    </span>
-                  )}
-                </Link>
-              </>
-            ) : userRole === 'entrepreneur' ? (
-              <>
-                <Link to="/entrepreneur-campaigns" className={navLinkClass('/entrepreneur-campaigns')} style={{ textDecoration: 'none' }}>
-                  Mis Campañas
-                </Link>
-                <Link to="/entrepreneur-profile" className={navLinkClass('/entrepreneur-profile')} style={{ textDecoration: 'none' }}>
-                  Mi Perfil
-                </Link>
-                <Link to="/chat" className={`${navLinkClass('/chat')} relative`} style={{ textDecoration: 'none' }}>
-                  <span className="flex items-center gap-1.5">
-                    <MessageCircle size={15} strokeWidth={2} />
-                    Mensajes
-                  </span>
-                  {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] bg-[#72B626] text-white text-[9px] font-bold rounded-full flex items-center justify-center px-1">
-                      {unreadCount > 9 ? '9+' : unreadCount}
-                    </span>
-                  )}
-                </Link>
-              </>
-            ) : userRole ? (
-              <>
-                <Link to="/dashboard" className={navLinkClass('/dashboard')} style={{ textDecoration: 'none' }}>
-                  Mi Panel
-                </Link>
-                <Link to="/profile" className={navLinkClass('/profile')} style={{ textDecoration: 'none' }}>
-                  Mi Perfil
-                </Link>
-                <Link to="/chat" className={`${navLinkClass('/chat')} relative`} style={{ textDecoration: 'none' }}>
-                  <span className="flex items-center gap-1.5">
-                    <MessageCircle size={15} strokeWidth={2} />
-                    Mensajes
-                  </span>
-                  {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] bg-[#72B626] text-white text-[9px] font-bold rounded-full flex items-center justify-center px-1">
-                      {unreadCount > 9 ? '9+' : unreadCount}
-                    </span>
-                  )}
-                </Link>
-              </>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Right side (Desktop + Mobile) */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* User Email (Desktop) */}
-          {userEmail && (
-            <Link to={profilePath} className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-50 border border-gray-200 hover:border-[#72B626] transition-colors" style={{ textDecoration: 'none' }}>
-              <div className="w-6 h-6 rounded-full bg-[#72B626]/10 flex items-center justify-center">
-                <User size={13} className="text-[#72B626]" strokeWidth={2} />
-              </div>
-              <span className="text-[13px] font-medium text-gray-700 truncate max-w-[140px]">
-                {userEmail}
-              </span>
-            </Link>
-          )}
-
-          {userEmail && <NotificationBell />}
-
-          {/* Settings link (Desktop) */}
-          {userEmail && (
-            <Link
-              to="/account-settings"
-              className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-50 text-[13px] font-medium transition-colors ${isActive('/account-settings') ? 'border-[#72B626] text-[#72B626]' : ''}`}
-              style={{ textDecoration: 'none', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-              title="Configuración de cuenta"
-            >
-              <Settings size={15} strokeWidth={2} />
-              Configuración
-            </Link>
-          )}
-
-          {/* Logout (Desktop) */}
-          {userEmail ? (
-            <button
-              className="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-50 text-[13px] font-medium cursor-pointer transition-colors"
-              onClick={handleLogout}
-              style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            >
-              <LogOut size={15} strokeWidth={2} />
-              Salir
-            </button>
-          ) : (
-            <Link
-              to="/login"
-              className="hidden md:flex items-center justify-center px-4 py-1.5 rounded-lg bg-[#72B626] text-white hover:bg-[#5e9620] text-[13px] font-medium transition-colors"
-              style={{ textDecoration: 'none', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-            >
-              Iniciar Sesión
-            </Link>
-          )}
-
-          {/* Hamburger Menu Button (Mobile) */}
-          <button
-            className="md:hidden flex items-center justify-center p-2 rounded-lg border border-gray-200 bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-50 cursor-pointer transition-colors"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            aria-label="Toggle menu"
-          >
-            {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
+  return <><LogoutConfirmation {...logoutConfirmation} /><header className="sticky top-0 z-50 border-b border-gray-200 bg-white" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+    <nav aria-label="Navegación principal" className="mx-auto flex h-[72px] w-full max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
+      <Link to="/" aria-label="UniFundMe, inicio" onClick={closeMenus} className="shrink-0">
+        <img src="/logocrowd.jpg" alt="UniFundMe" className="h-12 w-40 object-contain" />
+      </Link>
+      <div className="hidden min-w-0 items-center gap-1 whitespace-nowrap min-[1440px]:flex">
+        {primaryLinks.map(link => <Link key={link.to} to={link.to} onClick={closeMenus} aria-current={isActive(link.to) ? 'page' : undefined} className={linkClass(link.to)}>
+          {link.to === '/chat' && <MessageCircle size={17} className="shrink-0" />}{link.label}{link.to === '/chat' && messageBadge}
+        </Link>)}
+        {userEmail && !isAdmin && <div ref={activityRef} className="relative">
+          <button ref={activityButton} type="button" aria-expanded={isActivityOpen} aria-controls="desktop-activity" onClick={() => setIsActivityOpen(!isActivityOpen)}
+            className={`${linkClass(activityLinks.some(link => isActive(link.to)) ? location.pathname : '')} whitespace-nowrap`}>
+            <Layers size={17} />Mi actividad<ChevronDown size={15} className={`transition-transform ${isActivityOpen ? 'rotate-180' : ''}`} />
           </button>
+          {isActivityOpen && <div id="desktop-activity" className="absolute right-0 top-full mt-2 w-80 space-y-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+            {activityLinks.map(link => <Link key={link.to} to={link.to} onClick={closeMenus} aria-current={isActive(link.to) ? 'page' : undefined} className={linkClass(link.to)}>
+              <link.icon size={18} className="shrink-0 text-green-700" /><span className="whitespace-normal">{link.label}</span>
+            </Link>)}
+          </div>}
+        </div>}
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {userEmail && <>
+          <Link to={profilePath} title={userEmail} className="hidden max-w-[180px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 min-[1600px]:flex">
+            <User size={16} className="shrink-0 text-green-700" /><span className="truncate text-xs text-slate-600">{userEmail}</span>
+          </Link>
+          <NotificationBell />
+          <Link to={isAdmin ? '/admin/account-settings' : '/account-settings'} className={`hidden whitespace-nowrap min-[1440px]:flex ${linkClass('/account-settings')}`}><Settings size={17} />Configuración</Link>
+          <button type="button" onClick={event => logoutConfirmation.request(event.currentTarget)} className="hidden min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 min-[1440px]:flex"><LogOut size={17} />Salir</button>
+        </>}
+        {!userEmail && <Link to="/login" className="hidden rounded-xl bg-[var(--brand-green)] px-4 py-2 text-sm font-semibold text-white min-[1440px]:inline-flex">Iniciar sesión</Link>}
+        <button ref={menuButton} type="button" aria-label={isMenuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={isMenuOpen} aria-controls="compact-navigation"
+          onClick={() => setIsMenuOpen(!isMenuOpen)} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 min-[1440px]:hidden">
+          {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+      </div>
+    </nav>
+    {isMenuOpen && <div ref={compactRef} id="compact-navigation" className="absolute inset-x-0 top-full max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain border-b border-slate-200 bg-white px-4 py-4 shadow-lg min-[1440px]:hidden">
+      <nav aria-label="Menú de navegación" className="mx-auto max-w-3xl space-y-4">
+        <div className="grid gap-1 sm:grid-cols-2">
+          {primaryLinks.map(link => <Link key={link.to} to={link.to} onClick={closeMenus} aria-current={isActive(link.to) ? 'page' : undefined} className={linkClass(link.to)}>
+            {link.to === '/chat' && <MessageCircle size={17} className="shrink-0" />}{link.label}{link.to === '/chat' && messageBadge}
+          </Link>)}
         </div>
+        {userEmail && <>
+          {!isAdmin && <section aria-label="Mi actividad" className="space-y-2 border-t border-slate-100 pt-4">
+            <h2 className="px-3 text-xs font-semibold text-slate-400">Mi actividad</h2>
+            <div className="grid gap-1 sm:grid-cols-2">{activityLinks.map(link => <Link key={link.to} to={link.to} onClick={closeMenus} aria-current={isActive(link.to) ? 'page' : undefined} className={linkClass(link.to)}>
+              <link.icon size={18} className="shrink-0 text-green-700" />{link.label}
+            </Link>)}</div>
+          </section>}
+          <div className="space-y-2 border-t border-slate-100 pt-4">
+            <p className="break-all px-3 text-xs text-slate-500">{userEmail}</p>
+            <Link to={isAdmin ? '/admin/account-settings' : '/account-settings'} onClick={closeMenus} className={linkClass('/account-settings')}><Settings size={17} />Configuración</Link>
+            <button type="button" onClick={() => { logoutConfirmation.request(menuButton.current); closeMenus(); }} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"><LogOut size={17} />Cerrar sesión</button>
+          </div>
+        </>}
+        {!userEmail && <Link to="/login" onClick={closeMenus} className="block rounded-xl bg-[var(--brand-green)] px-4 py-3 text-center text-sm font-semibold text-white">Iniciar sesión</Link>}
       </nav>
-
-      {/* Mobile Links Dropdown */}
-      {isMenuOpen && (
-        <div
-          className="md:hidden bg-white border-b border-gray-200 px-4 py-4 flex flex-col gap-2.5 z-40 sticky top-[69px]"
-          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
-        >
-          <Link
-            to="/explore"
-            className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors ${isActive('/explore') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-            onClick={() => setIsMenuOpen(false)}
-            style={{ textDecoration: 'none' }}
-          >
-            Explorar
-          </Link>
-          <Link
-            to="/donatok"
-            className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors ${isActive('/donatok') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-            onClick={() => setIsMenuOpen(false)}
-            style={{ textDecoration: 'none' }}
-          >
-            DonaTok
-          </Link>
-
-          {isAdmin ? (
-            <>
-              <Link
-                to="/admin"
-                className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors ${isActive('/admin') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                Panel Admin
-              </Link>
-              <Link
-                to="/profile"
-                className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors ${isActive('/profile') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                Mi Perfil
-              </Link>
-              <Link
-                to="/chat"
-                className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors flex items-center justify-between ${isActive('/chat') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                <span className="flex items-center gap-2">
-                  <MessageCircle size={17} strokeWidth={2} />
-                  Mensajes
-                </span>
-                {unreadCount > 0 && (
-                  <span className="min-w-[18px] h-[18px] bg-[#72B626] text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
-                    {unreadCount}
-                  </span>
-                )}
-              </Link>
-            </>
-          ) : userRole === 'entrepreneur' ? (
-            <>
-              <Link
-                to="/entrepreneur-campaigns"
-                className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors ${isActive('/entrepreneur-campaigns') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                Mis Campañas
-              </Link>
-              <Link
-                to="/entrepreneur-profile"
-                className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors ${isActive('/entrepreneur-profile') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                Mi Perfil
-              </Link>
-              <Link
-                to="/chat"
-                className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors flex items-center justify-between ${isActive('/chat') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                <span className="flex items-center gap-2">
-                  <MessageCircle size={17} strokeWidth={2} />
-                  Mensajes
-                </span>
-                {unreadCount > 0 && (
-                  <span className="min-w-[18px] h-[18px] bg-[#72B626] text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
-                    {unreadCount}
-                  </span>
-                )}
-              </Link>
-            </>
-          ) : userRole ? (
-            <>
-              <Link
-                to="/dashboard"
-                className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors ${isActive('/dashboard') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                Mi Panel
-              </Link>
-              <Link
-                to="/profile"
-                className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors ${isActive('/profile') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                Mi Perfil
-              </Link>
-              <Link
-                to="/chat"
-                className={`text-[15px] font-medium p-2.5 rounded-lg transition-colors flex items-center justify-between ${isActive('/chat') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                <span className="flex items-center gap-2">
-                  <MessageCircle size={17} strokeWidth={2} />
-                  Mensajes
-                </span>
-                {unreadCount > 0 && (
-                  <span className="min-w-[18px] h-[18px] bg-[#72B626] text-white text-[10px] font-bold rounded-full flex items-center justify-center px-1">
-                    {unreadCount}
-                  </span>
-                )}
-              </Link>
-            </>
-          ) : null}
-
-          {userEmail ? (
-            <div className="border-t border-gray-100 pt-3 mt-1 flex flex-col gap-2">
-              <div className="flex items-center gap-2 px-2.5 py-2">
-                <User size={16} className="text-gray-400" />
-                <span className="text-[13px] text-gray-500 truncate">{userEmail}</span>
-              </div>
-              <Link
-                to="/notifications"
-                className={`flex items-center gap-2 p-2.5 rounded-lg transition-colors text-[15px] font-medium ${isActive('/notifications') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                <Bell size={16} strokeWidth={2} />
-                Notificaciones
-              </Link>
-              <Link
-                to="/account-settings"
-                className={`flex items-center gap-2 p-2.5 rounded-lg transition-colors text-[15px] font-medium ${isActive('/account-settings') ? 'bg-[#f5fce8] text-[#72B626] font-semibold' : 'text-gray-600 hover:bg-gray-50'}`}
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                <Settings size={16} strokeWidth={2} />
-                Configuración
-              </Link>
-              <button
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border border-gray-200 bg-white text-gray-600 hover:text-gray-900 text-[14px] font-medium cursor-pointer"
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  handleLogout();
-                }}
-              >
-                <LogOut size={16} />
-                Cerrar sesión
-              </button>
-            </div>
-          ) : (
-            <div className="border-t border-gray-100 pt-3 mt-1 flex flex-col gap-2">
-              <Link
-                to="/login"
-                className="w-full flex items-center justify-center py-2.5 rounded-lg bg-[#72B626] text-white hover:bg-[#5e9620] text-[14px] font-medium cursor-pointer transition-colors"
-                onClick={() => setIsMenuOpen(false)}
-                style={{ textDecoration: 'none' }}
-              >
-                Iniciar Sesión
-              </Link>
-            </div>
-          )}
-        </div>
-      )}
-    </>
-  );
+    </div>}
+  </header></>;
 }

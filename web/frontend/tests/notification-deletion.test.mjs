@@ -53,7 +53,7 @@ axios.defaults.adapter = async config => {
     const { page = 1, limit = 20, category, unread, q } = config.params || {};
     const matching = records.filter(row => (!category || row.category === category)
       && (unread === undefined || row.isRead === !unread) && (!q || row.title.includes(q)));
-    data = { notifications: matching.slice((page - 1) * limit, page * limit), total: matching.length,
+    data = { notifications: matching.slice((page - 1) * limit, page * limit), total: matching.length, totalCount: records.length,
       totalPages: Math.max(1, Math.ceil(matching.length / limit)), page, perPage: limit,
       unreadCount: records.filter(row => !row.isRead).length };
   }
@@ -120,7 +120,7 @@ test('cleanup from a later page returns to a valid page even when all filtered r
   assert.ok(records.every(row => !row.isRead));
 });
 
-test('deletion preserves category, search and read filters and uses the filtered empty total', async () => {
+test('deletion preserves category, search and read filters while keeping the global total', async () => {
   records = [notice('Selected investment', true, 'investment'), notice('Other investment', true, 'investment'), notice('Other unread', false)];
   await mount(); await selectCategory('investment'); await click(button('Historial leídas'));
   await act(async () => {
@@ -130,7 +130,7 @@ test('deletion preserves category, search and read filters and uses the filtered
   });
   await click(remove());
   assert.match(page().textContent, /No se encontraron notificaciones/);
-  assert.equal(button('Todas').textContent.trim(), 'Todas (0)');
+  assert.equal(button('Todas').textContent.trim(), 'Todas (2)');
   assert.match(button('No leídas').textContent, /1/);
   assert.equal(page().querySelector('select').value, 'investment');
   assert.deepEqual(requests.at(-1).params, { page: 1, limit: 12, unread: false, category: 'investment', q: 'Selected' });
@@ -159,7 +159,7 @@ test('failed deletion and cleanup preserve the confirmed list and counters', asy
   assert.match(button('No leídas').textContent, /2/);
   assert.equal(page().querySelectorAll('button[title="Eliminar notificación"]').length, 3);
   assert.equal(remove().disabled, false);
-  assert.equal(logs.length, 2);
+  assert.equal(logs.length, 0);
   assert.equal(requests.filter(row => row.method === 'get').length, 1, 'Failed mutations must not emit a success refresh.');
 });
 

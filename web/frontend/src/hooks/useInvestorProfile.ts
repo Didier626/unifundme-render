@@ -16,10 +16,12 @@ interface UseInvestorProfileReturn {
   loading: boolean;
   saving: boolean;
   error: string | null;
+  loadError: unknown;
+  retryProfile: () => void;
   successMessage: string | null;
   isNewProfile: boolean;
   fetchProfile: () => Promise<void>;
-  submitProfile: (dto: CreateInvestorProfileDto) => Promise<void>;
+  submitProfile: (dto: CreateInvestorProfileDto) => Promise<boolean>;
   uploadAvatarPhoto: (file: File) => Promise<void>;
   uploadCoverPhoto: (file: File) => Promise<void>;
   deleteProfile: () => Promise<void>;
@@ -58,16 +60,18 @@ export function useInvestorProfile(): UseInvestorProfileReturn {
           setSuccessMessage('¡Perfil actualizado exitosamente!');
         }
         setProfile(saved);
+        return true;
 
       } catch (err: unknown) {
         if (getApiErrorStatus(err) === 409) {
           setError('El nombre público ya está en uso por otro donador. Prueba con uno diferente.');
-          return;
+          return false;
         }
         const msg =
           getApiErrorMessage(err, '') ||
           'Error al guardar el perfil. Intenta de nuevo.';
         setError(Array.isArray(msg) ? msg.join(', ') : msg);
+        return false;
       } finally {
         setSaving(false);
         // Auto-limpiar mensaje de éxito
@@ -136,6 +140,8 @@ export function useInvestorProfile(): UseInvestorProfileReturn {
     loading,
     saving,
     error: error ?? (resource.error ? 'Error al cargar el perfil. Verifica que el servidor esté activo.' : null),
+    loadError: resource.error,
+    retryProfile: resource.retry,
     successMessage,
     isNewProfile,
     fetchProfile,

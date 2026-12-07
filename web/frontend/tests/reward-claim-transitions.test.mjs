@@ -64,7 +64,7 @@ afterEach(async () => {
 after(() => { axios.defaults.adapter = originalAdapter; dom.window.close(); });
 async function render(props = {}) {
   await act(async () => root.render(createElement(CampaignRewardsTab, { campaignId: 'campaign', currency: 'BOB', ...props })));
-  const toggle = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Donadores con Recompensas'));
+  const toggle = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Donadores con recompensas'));
   assert.ok(toggle, container.textContent);
   await act(async () => toggle.dispatchEvent(new MouseEvent('click', { bubbles: true })));
 }
@@ -128,7 +128,7 @@ test('read-only and admin views cannot mutate reward claims', async () => {
 test('the owner can manage deliveries while reward tier definitions remain read-only', async () => {
   await render({ readOnly: true, canManageClaims: true });
   assert.equal(select().disabled, false);
-  assert.ok(![...container.querySelectorAll('button')].some(button => button.textContent.includes('Nuevo Nivel')));
+  assert.ok(![...container.querySelectorAll('button')].some(button => button.textContent.includes('Nuevo nivel')));
   await change('processing');
   assert.deepEqual(patches, [{ status: 'processing' }]);
 });

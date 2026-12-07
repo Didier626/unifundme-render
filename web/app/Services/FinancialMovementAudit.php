@@ -19,16 +19,39 @@ class FinancialMovementAudit
         try {
             return DB::transaction(function () use ($campaign, $actor, $data, $receipt, &$storedPath) {
                 Campaign::whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+                $existing = isset($data['clientId'])
+                    ? CampaignFinancialMovement::withTrashed()->whereKey($data['clientId'])->lockForUpdate()->first()
+                    : null;
+                if ($existing) {
+                    abort_unless($existing->campaign_id === $campaign->id && $existing->source === 'manual' && ! $existing->trashed(), 409, 'El identificador del movimiento ya está en uso.');
+                    $values = [
+                        'type' => $data['type'], 'concept' => $data['concept'], 'category' => $data['category'],
+                        'reference_number' => $data['referenceNumber'] ?? null, 'notes' => $data['notes'] ?? null,
+                    ];
+                    foreach ($values as $field => $value) {
+                        abort_unless((string) $existing->$field === (string) $value, 409, 'El movimiento ya fue guardado con otros datos. Actualiza la lista para consultar el registro existente.');
+                    }
+                    abort_unless(bccomp((string) $existing->amount, (string) $data['amount'], 2) === 0
+                        && $existing->movement_date->toDateString() === \Illuminate\Support\Carbon::parse($data['movementDate'])->toDateString()
+                        && (! $receipt || $this->sameReceipt($existing, $receipt)), 409, 'El movimiento ya fue guardado con otros datos. Actualiza la lista para consultar el registro existente.');
+
+                    return $existing;
+                }
                 $storedPath = $receipt?->store('receipts', 'public');
                 abort_if($receipt && ! $storedPath, 500, 'No se pudo guardar el comprobante.');
-                $movement = $campaign->financialMovements()->create([
+                $movement = $campaign->financialMovements()->make([
                     'created_by' => $actor, 'source' => 'manual', 'investment_id' => null,
                     'type' => $data['type'], 'concept' => $data['concept'], 'category' => $data['category'],
                     'amount' => $data['amount'], 'currency' => $campaign->currency, 'movement_date' => $data['movementDate'],
                     'reference_number' => $data['referenceNumber'] ?? null, 'notes' => $data['notes'] ?? null,
                     'receipt_url' => $storedPath ? '/storage/'.$storedPath : null,
                     'status' => 'pending', 'has_been_reviewed' => false, 'version' => 1,
-                ])->fresh();
+                ]);
+                if (isset($data['clientId'])) {
+                    $movement->id = $data['clientId'];
+                }
+                $movement->save();
+                $movement = $movement->fresh();
                 $this->record($movement, $actor, 'created', null);
 
                 return $movement;
@@ -83,16 +106,24 @@ class FinancialMovementAudit
         });
     }
 
-    public function replaceReceipt(Campaign $campaign, string $id, string $actor, UploadedFile $receipt): CampaignFinancialMovement
+    public function replaceReceipt(Campaign $campaign, string $id, string $actor, UploadedFile $receipt, ?string $clientId = null): CampaignFinancialMovement
     {
         $storedPath = null;
         try {
-            return DB::transaction(function () use ($campaign, $id, $actor, $receipt, &$storedPath) {
+            return DB::transaction(function () use ($campaign, $id, $actor, $receipt, $clientId, &$storedPath) {
                 $movement = $this->lock($campaign->id, $id);
                 $this->assertManual($movement);
+                $target = $clientId ? 'receipts/'.$campaign->id.'/'.$id.'/'.$clientId.'/receipt.'.$receipt->extension() : null;
+                if ($target && $movement->receipt_url === '/storage/'.$target) {
+                    abort_unless($this->sameReceipt($movement, $receipt), 409, 'El comprobante ya fue guardado con otro contenido. Selecciona el archivo nuevamente.');
+                    return $movement;
+                }
+                abort_if($target && Storage::disk('public')->files(dirname($target)) !== [], 409, 'Esta carga pertenece a un comprobante anterior. Actualiza el movimiento antes de volver a reemplazarlo.');
                 $before = $movement->getAttributes();
                 $this->baseline($movement, $before);
-                $storedPath = $receipt->store('receipts', 'public');
+                $storedPath = $target
+                    ? $receipt->storeAs(dirname($target), basename($target), 'public')
+                    : $receipt->store('receipts', 'public');
                 abort_unless($storedPath, 500, 'No se pudo guardar el comprobante.');
                 $movement->receipt_url = '/storage/'.$storedPath;
                 $this->invalidateReview($movement, $before);
@@ -160,6 +191,19 @@ class FinancialMovementAudit
         Campaign::whereKey($campaignId)->lockForUpdate()->firstOrFail();
 
         return CampaignFinancialMovement::where('campaign_id', $campaignId)->whereKey($id)->lockForUpdate()->firstOrFail();
+    }
+
+    private function sameReceipt(CampaignFinancialMovement $movement, UploadedFile $receipt): bool
+    {
+        $path = $movement->receipt_url;
+        if (! $path || ! str_starts_with($path, '/storage/receipts/')) {
+            return false;
+        }
+        $disk = Storage::disk('public');
+        $path = substr($path, strlen('/storage/'));
+
+        return $disk->exists($path)
+            && hash('sha256', $disk->get($path)) === hash_file('sha256', $receipt->getRealPath());
     }
 
     private function assertManual(CampaignFinancialMovement $movement): void

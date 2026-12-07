@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { Send, ArrowLeft, Rocket, Loader2 } from 'lucide-react';
 import type { Conversation, Message } from '../../api/chat.api';
 import { getMessages } from '../../api/chat.api';
@@ -70,13 +70,20 @@ export function ChatWindow({
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [olderMessagesError, setOlderMessagesError] = useState<{ beforeId: string } | null>(null);
+  const historyContext = useRef<object | null>(null);
+  const olderRequest = useRef<object | null>(null);
+  const pendingScrollRestoration = useRef<{
+    context: object;
+    requestKey: string;
+    top: number;
+    height: number;
+  } | null>(null);
   const [hasMore, setHasMore] = useState(true);
   const [historyError, setHistoryError] = useState(false);
   const [retryVersion, setRetryVersion] = useState(0);
   const messagesRef = useRef(messages);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
-  const currentConversationId = useRef(conversation.id);
-  useEffect(() => { currentConversationId.current = conversation.id; }, [conversation.id]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const isTypingIndicatorVisible = typingUsers.size > 0;
@@ -90,15 +97,29 @@ export function ChatWindow({
     setPreviousRequest(requestKey);
     setMessages(previous => previous.filter(message => message.conversationId === conversation.id));
     setLoading(true); setHistoryError(false); setHasMore(true);
+    setLoadingMore(false); setOlderMessagesError(null);
   }
   const [processedBatch, setProcessedBatch] = useState<Message[]>([]);
   if(processedBatch !== incomingMessages) {
     setProcessedBatch(incomingMessages);
     if(incomingMessages.length) setMessages(previous => mergeChatMessages(previous, incomingMessages.filter(message => message.conversationId === conversation.id)));
   }
+  // Measure after React commits the prepended messages, before the browser paints.
+  useLayoutEffect(() => {
+    const pending = pendingScrollRestoration.current;
+    pendingScrollRestoration.current = null;
+    const container = containerRef.current;
+    if (pending && container && pending.context === historyContext.current && pending.requestKey === requestKey) {
+      container.scrollTop = pending.top + container.scrollHeight - pending.height;
+    }
+  }, [messages, requestKey]);
+
   // ── Carga inicial de mensajes ──────────────────────────────
   useEffect(() => {
     let cancelled = false;
+    const context = {};
+    historyContext.current = context;
+    olderRequest.current = null;
     const existing = messagesRef.current.filter(message => message.conversationId === conversation.id);
     const knownIds = new Set(existing.map(message => message.id));
 
@@ -125,7 +146,13 @@ export function ChatWindow({
       })
       .catch(() => { if (!cancelled) { setLoading(false); setHistoryError(true); } });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (historyContext.current === context) {
+        historyContext.current = null;
+        olderRequest.current = null;
+      }
+    };
   }, [conversation.id, connectionVersion, retryVersion, onMarkAsRead]);
 
   // ── Nuevo mensaje por WebSocket ────────────────────────────
@@ -150,31 +177,35 @@ export function ChatWindow({
   }, [isTypingIndicatorVisible]);
 
   // ── Cargar más mensajes (scroll hacia arriba) ──────────────
-  const loadMore = useCallback(async () => {
-    if (loadingMore || !hasMore || messages.length === 0) return;
-    const firstId = messages[0]?.id;
-    if (!firstId) return;
+  const loadMore = useCallback(async (retry = false) => {
+    if (loading || historyError || olderRequest.current || !hasMore || messages.length === 0 || (olderMessagesError && !retry)) return;
+    const firstId = olderMessagesError?.beforeId ?? messages[0]?.id;
+    const context = historyContext.current;
+    if (!firstId || !context) return;
+    const request = {};
+    olderRequest.current = request;
 
     setLoadingMore(true);
+    setOlderMessagesError(null);
     const prev = containerRef.current?.scrollTop ?? 0;
     const prevHeight = containerRef.current?.scrollHeight ?? 0;
 
     try {
       const older = await getMessages(conversation.id, 30, firstId);
-      if (currentConversationId.current !== conversation.id) return;
+      if (historyContext.current !== context || olderRequest.current !== request) return;
       if (older.length < 30) setHasMore(false);
+      pendingScrollRestoration.current = { context, requestKey, top: prev, height: prevHeight };
       setMessages((cur) => mergeChatMessages(older, cur));
-      // Mantener la posición de scroll después de agregar mensajes arriba
-      requestAnimationFrame(() => {
-        if (containerRef.current) {
-          const newHeight = containerRef.current.scrollHeight;
-          containerRef.current.scrollTop = prev + (newHeight - prevHeight);
-        }
-      });
+    } catch {
+      if (historyContext.current === context && olderRequest.current === request)
+        setOlderMessagesError({ beforeId: firstId });
     } finally {
-      setLoadingMore(false);
+      if (historyContext.current === context && olderRequest.current === request) {
+        olderRequest.current = null;
+        setLoadingMore(false);
+      }
     }
-  }, [loadingMore, hasMore, messages, conversation.id]);
+  }, [loading, historyError, hasMore, messages, conversation.id, olderMessagesError, requestKey]);
 
   const handleScroll = useCallback(() => {
     const el = containerRef.current;
@@ -216,8 +247,8 @@ export function ChatWindow({
   const groups = groupByDate(messages);
 
   return (
-    <div className="flex flex-col h-full bg-[#f4f7f4]">
-      {historyError && <p role="alert" className="px-5 py-2 text-sm text-red-700 bg-red-50">No se pudieron recuperar los mensajes. <button type="button" className="underline" onClick={() => setRetryVersion(version => version + 1)}>Reintentar</button></p>}
+    <div className="flex flex-col h-full bg-[var(--neutral-100)]">
+      {historyError && <p role="alert" className="px-5 py-2 text-sm text-red-700 bg-red-50">No se pudieron recuperar los mensajes. <button type="button" className="action-button " onClick={() => setRetryVersion(version => version + 1)}>Reintentar</button></p>}
       {sendError && <p role="alert" className="px-5 py-2 text-sm text-red-700 bg-red-50">{sendError}</p>}
       {/* ── Header ───────────────────────────────────────── */}
       <header className="flex items-center gap-3 px-5 py-4 bg-white border-b border-slate-100 shadow-sm shrink-0">
@@ -263,15 +294,21 @@ export function ChatWindow({
       {/* ── Área de mensajes ─────────────────────────────── */}
       <div
         ref={containerRef}
+        role="log"
+        aria-label="Historial de la conversación"
         onScroll={handleScroll}
         className="flex-1 overflow-y-auto px-4 py-6 space-y-1"
-        style={{ scrollbarWidth: 'thin', scrollbarColor: '#d1fae5 transparent' }}
+        style={{ scrollbarWidth: 'thin', scrollbarColor: 'var(--brand-green-100) transparent' }}
       >
         {/* Botón cargar más */}
-        {hasMore && !loading && messages.length >= 10 && (
+        {olderMessagesError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <p>No se pudieron cargar los mensajes anteriores. Conservamos los mensajes que ya estabas leyendo.</p>
+          <button type="button" onClick={() => void loadMore(true)} className="action-button font-semibold">Reintentar mensajes anteriores</button>
+        </div>}
+        {hasMore && !loading && !olderMessagesError && messages.length >= 10 && (
           <div className="flex justify-center mb-4">
             <button
-              onClick={loadMore}
+              onClick={() => void loadMore()}
               disabled={loadingMore}
               className="text-[12px] font-bold text-slate-400 hover:text-emerald-600 bg-white border border-slate-200 rounded-full px-4 py-1.5 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-2"
             >
@@ -340,7 +377,7 @@ export function ChatWindow({
                       <div
                         className={`px-3 py-1.5 text-[13.5px] leading-relaxed whitespace-pre-wrap break-words shadow-sm
                           ${isMe
-                            ? 'bg-[#f5fce8] text-[#4a7f1a] rounded-lg rounded-tr-none border border-green-100/50'
+                            ? 'bg-[var(--brand-lime-50)] text-[var(--brand-green-700)] rounded-lg rounded-tr-none border border-green-100/50'
                             : 'bg-white text-gray-800 rounded-lg rounded-tl-none border border-gray-100'
                           }`}
                       >
@@ -399,7 +436,7 @@ export function ChatWindow({
             onClick={handleSend}
             aria-label="Enviar mensaje"
             disabled={!text.trim() || sending}
-            className="shrink-0 w-8 h-8 rounded bg-[#72B626] hover:bg-[#4a7f1a] disabled:opacity-40 disabled:cursor-not-allowed text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer border-none shadow-sm"
+            className="shrink-0 w-8 h-8 rounded bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] disabled:opacity-40 disabled:cursor-not-allowed text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer border-none shadow-sm"
           >
             <Send size={14} />
           </button>

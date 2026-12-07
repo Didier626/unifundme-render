@@ -22,10 +22,10 @@ export function RequestErrorNotice({ error, fallback, onRetry, stale = false, re
     <div role="alert" className="my-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 space-y-2">
       <p>{message}</p>
       {stale && <p>Se muestran datos anteriores que no se pudieron actualizar. Pueden estar desactualizados.</p>}
-      {needsVerification && <Link to="/account-settings" className="block font-semibold underline">Verificar mi correo</Link>}
-      {wrongVerificationAccount && <Link to="/login" state={{ from: location.pathname + location.search }} className="block font-semibold underline">Iniciar sesión con otra cuenta</Link>}
-      {status === 401 ? <Link to="/login" state={{ from: location.pathname + location.search }} className="font-semibold underline">Iniciar sesión</Link>
-        : onRetry && <button type="button" disabled={retrying} onClick={onRetry} className="font-semibold underline disabled:opacity-50">Reintentar</button>}
+      {needsVerification && <Link to="/account-settings" className="action-button">Verificar mi correo</Link>}
+      {wrongVerificationAccount && <Link to="/login" state={{ from: location.pathname + location.search }} className="action-button">Iniciar sesión con otra cuenta</Link>}
+      {status === 401 ? <Link to="/login" state={{ from: location.pathname + location.search }} className="action-button">Iniciar sesión</Link>
+        : onRetry && <button type="button" disabled={retrying} onClick={onRetry} className="action-button font-semibold disabled:opacity-50">Reintentar</button>}
     </div>
   );
 }

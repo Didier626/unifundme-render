@@ -1,5 +1,5 @@
 import { useAsyncResource } from '../hooks/useAsyncResource.ts';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { getApiErrorMessage } from '../utils/apiError.ts';
 import { useState } from 'react';
 import {
@@ -9,6 +9,7 @@ import {
   deleteRewardTier,
   getRewardClaims,
   updateRewardClaim,
+  resolveRewardClaimIncident,
 } from '../api/campaign.api';
 import { getAdminRewardClaims } from '../api/admin.api';
 import type {
@@ -46,7 +47,10 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
   const [submitting, setSubmitting] = useState(false);
   const [showClaims, setShowClaims] = useState(false);
   const [updatingClaimId, setUpdatingClaimId] = useState<string | null>(null);
+  const claimPending = useRef(false);
   const [claimError, setClaimError] = useState<string | null>(null);
+  const [trackingDrafts, setTrackingDrafts] = useState<Record<string, { trackingNumber: string; trackingUrl: string }>>({});
+  const [resolutionDrafts, setResolutionDrafts] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const [tiers, claims] = await Promise.all([getRewardTiers(campaignId), isAdmin ? getAdminRewardClaims(campaignId) : getRewardClaims(campaignId)]);
@@ -64,6 +68,73 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
       tiers: previous?.tiers ?? [],
       claims: typeof value === 'function' ? value(previous?.claims ?? []) : value,
     }));
+  const updateTrackingDraft = (claim: RewardClaim, field: 'trackingNumber' | 'trackingUrl', value: string) => {
+    setTrackingDrafts(current => {
+      const previous = current[claim.claim_id] ?? {
+        trackingNumber: claim.tracking_number ?? '',
+        trackingUrl: claim.tracking_url ?? '',
+      };
+      return { ...current, [claim.claim_id]: { ...previous, [field]: value } };
+    });
+  };
+  const saveTracking = async (claim: RewardClaim) => {
+    if (claimPending.current || !canManageClaims || isAdmin) return;
+    claimPending.current = true;
+    const draft = trackingDrafts[claim.claim_id] ?? {
+      trackingNumber: claim.tracking_number ?? '',
+      trackingUrl: claim.tracking_url ?? '',
+    };
+    setUpdatingClaimId(claim.claim_id);
+    setClaimError(null);
+    try {
+      const updated = await updateRewardClaim(campaignId, claim.claim_id, {
+        status: 'shipped',
+        trackingNumber: draft.trackingNumber.trim() || null,
+        trackingUrl: draft.trackingUrl.trim() || null,
+      });
+      setClaims(current => current.map(c => c.claim_id === claim.claim_id ? {
+        ...c,
+        claim_status: updated.status,
+        tracking_number: updated.trackingNumber,
+        tracking_url: updated.trackingUrl,
+        allowed_statuses: updated.allowedStatuses,
+      } : c));
+    } catch (err: unknown) {
+      const message = getApiErrorMessage(err, '');
+      setClaimError(message || 'No se pudieron guardar los datos de envío. Intenta nuevamente.');
+    } finally {
+      claimPending.current = false;
+      setUpdatingClaimId(null);
+    }
+  };
+  const resolveIncident = async (claim: RewardClaim, incidentId: string) => {
+    const resolution = resolutionDrafts[incidentId]?.trim() ?? '';
+    if (resolution.length < 5 || claimPending.current || !canManageClaims || isAdmin) return;
+    claimPending.current = true;
+    setUpdatingClaimId(claim.claim_id);
+    setClaimError(null);
+    try {
+      const result = await resolveRewardClaimIncident(campaignId, claim.claim_id, incidentId, resolution);
+      setClaims(current => current.map(c => c.claim_id === claim.claim_id ? {
+        ...c,
+        claim_status: result.claim_status,
+        allowed_statuses: result.allowed_statuses,
+        incidents: (c.incidents ?? []).map(incident => incident.id === incidentId ? {
+          ...incident,
+          status: result.incident.status,
+          resolution: result.incident.resolution,
+          resolved_at: result.incident.resolved_at,
+        } : incident),
+      } : c));
+      setResolutionDrafts(current => ({ ...current, [incidentId]: '' }));
+    } catch (err: unknown) {
+      const message = getApiErrorMessage(err, '');
+      setClaimError(message || 'No se pudo registrar la atención de la incidencia. Intenta nuevamente.');
+    } finally {
+      claimPending.current = false;
+      setUpdatingClaimId(null);
+    }
+  };
   const handleAddNew = () => {
     setIsEditing('new');
     setFormData({
@@ -137,7 +208,7 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-4">
-        <Loader2 className="w-10 h-10 text-[#72B626] animate-spin" />
+        <Loader2 className="w-10 h-10 text-[var(--brand-green)] animate-spin" />
         <p className="text-slate-400 font-medium text-sm">Cargando niveles de recompensa...</p>
       </div>
     );
@@ -154,8 +225,8 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
     );
   }
 
-  const inputClass = "w-full border-gray-200 border-[1.5px] rounded-xl px-4 py-3 text-[14px] outline-none transition-all bg-gray-50/50 focus:bg-white focus:border-[#72B626] focus:ring-4 focus:ring-[#72B626]/10 placeholder:text-gray-400 font-medium";
-  const labelClass = "text-[11px] font-black text-slate-500 mb-2 block uppercase tracking-wider ml-1";
+  const inputClass = "w-full border-gray-200 border-[1.5px] rounded-xl px-4 py-3 text-[14px] outline-none transition-all bg-gray-50/50 focus:bg-white focus:border-[var(--brand-green)] focus:ring-4 focus:ring-[var(--brand-green)]/10 placeholder:text-gray-400 font-medium";
+  const labelClass = "text-[11px] font-black text-slate-500 mb-2 block tracking-wider ml-1";
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 font-['Plus Jakarta Sans',sans-serif]">
@@ -165,7 +236,7 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
         <div className="flex-1 max-w-xl">
           <div className="flex items-center gap-3 text-amber-500 mb-2">
             <Gift size={20} strokeWidth={2.5} />
-            <h3 className="text-[12px] font-black uppercase tracking-[0.2em]">Gestión de Recompensas</h3>
+            <h3 className="text-[12px] font-black tracking-[0.2em]">Gestión de recompensas</h3>
           </div>
           <p className="text-slate-500 text-[14px] font-medium mb-6">
             Define niveles de beneficios automáticos basados en el porcentaje de contribución de los donadores.
@@ -174,19 +245,19 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
         {!isEditing && !readOnly && (
           <button
             onClick={handleAddNew}
-            className="bg-[#72B626] hover:bg-[#1c2b1e] text-white font-black px-6 py-3 rounded-xl transition-all active:scale-95 shadow-lg shadow-[#72B626]/20/20 border-none cursor-pointer text-[13px] flex items-center justify-center gap-2"
+            className="bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] text-white font-black px-6 py-3 rounded-xl transition-all active:scale-95 shadow-lg shadow-[var(--brand-green)]/20/20 border-none cursor-pointer text-[13px] flex items-center justify-center gap-2"
           >
             <Plus size={16} strokeWidth={3} />
-            Nuevo Nivel
+            Nuevo nivel
           </button>
         )}
       </div>
 
       {/* Formulario */}
       {isEditing && (
-        <div className="bg-white rounded-[32px] p-8 shadow-xl shadow-[#1c2b1e]/20/5 border border-gray-100 relative animate-in fade-in zoom-in-95 duration-300">
-          <h3 className="text-xl font-black text-[#1c2b1e] mb-6">
-            {isEditing === 'new' ? 'Crear Nivel de Recompensa' : 'Editar Nivel'}
+        <div className="bg-white rounded-[32px] p-8 shadow-xl shadow-[var(--neutral-900)]/20/5 border border-gray-100 relative animate-in fade-in zoom-in-95 duration-300">
+          <h3 className="text-xl font-black text-[var(--neutral-900)] mb-6">
+            {isEditing === 'new' ? 'Crear nivel de recompensa' : 'Editar nivel'}
           </h3>
           <form onSubmit={handleSubmit} className="flex flex-col gap-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -198,11 +269,11 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
                   className={inputClass}
                   value={formData.title || ''}
                   onChange={e => setFormData({...formData, title: e.target.value})}
-                  placeholder="Ej. Bronce, Plata, Acceso Anticipado..."
+                  placeholder="Ej. Bronce, plata, acceso anticipado..."
                 />
               </div>
               <div>
-                <label className={labelClass}>Porcentaje Mínimo (%) *</label>
+                <label className={labelClass}>Porcentaje mínimo (%) *</label>
                 <input 
                   type="number" 
                   required 
@@ -215,7 +286,7 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
                 />
               </div>
               <div>
-                <label className={labelClass}>Porcentaje Máximo (%) *</label>
+                <label className={labelClass}>Porcentaje máximo (%) *</label>
                 <input 
                   type="number" 
                   required 
@@ -228,7 +299,7 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
                 />
               </div>
               <div className="md:col-span-2">
-                <label className={labelClass}>Descripción y Beneficios *</label>
+                <label className={labelClass}>Descripción y beneficios *</label>
                 <textarea 
                   required 
                   rows={3}
@@ -246,10 +317,10 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
                     id="isActive"
                     checked={formData.isActive}
                     onChange={e => setFormData({...formData, isActive: e.target.checked})}
-                    className="w-5 h-5 accent-[#72B626]"
+                    className="w-5 h-5 accent-[var(--brand-green)]"
                   />
                   <div>
-                    <label htmlFor="isActive" className="text-[14px] font-black text-slate-800 cursor-pointer">Recompensa Activa</label>
+                    <label htmlFor="isActive" className="text-[14px] font-black text-slate-800 cursor-pointer">Recompensa activa</label>
                     <p className="text-[12px] text-slate-500">Si desmarcas esta opción, la recompensa dejará de estar visible para nuevos donantes.</p>
                   </div>
                 </div>
@@ -267,11 +338,11 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
               </button>
               <button 
                 type="submit"
-                className="px-6 py-3 rounded-xl bg-[#72B626] text-white font-black hover:bg-[#1c2b1e] transition-colors flex items-center gap-2"
+                className="px-6 py-3 rounded-xl bg-[var(--brand-green)] text-white font-black hover:bg-[var(--neutral-900)] transition-colors flex items-center gap-2"
                 disabled={submitting}
               >
                 {submitting ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} strokeWidth={2.5} />}
-                {isEditing === 'new' ? 'Crear Recompensa' : 'Guardar Cambios'}
+                {isEditing === 'new' ? 'Crear recompensa' : 'Guardar cambios'}
               </button>
             </div>
           </form>
@@ -285,18 +356,18 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
             <div key={tier.id} className={`bg-white rounded-[28px] border-2 p-6 transition-all ${tier.isActive ? 'border-gray-100 hover:border-gray-100 shadow-sm hover:shadow-xl' : 'border-slate-100 opacity-60'}`}>
               <div className="flex justify-between items-start mb-4">
                 <div className="flex items-center gap-3">
-                  <span className="text-2xl font-black text-[#1c2b1e]">
+                  <span className="text-2xl font-black text-[var(--neutral-900)]">
                     {tier.minPercentage}% - {tier.maxPercentage}%
                   </span>
                   {!tier.isActive && (
-                    <span className="bg-slate-100 text-slate-500 text-[10px] font-black px-2 py-1 rounded-lg uppercase tracking-widest">
+                    <span className="bg-slate-100 text-slate-500 text-[10px] font-black px-2 py-1 rounded-lg tracking-widest">
                       Inactiva
                     </span>
                   )}
                 </div>
                 {!readOnly && (
                   <div className="flex gap-2">
-                    <button onClick={() => handleEdit(tier)} className="w-8 h-8 rounded-full bg-slate-50 hover:bg-[#f0f9e0] text-slate-400 hover:text-[#72B626] flex items-center justify-center transition-colors">
+                    <button onClick={() => handleEdit(tier)} className="w-8 h-8 rounded-full bg-slate-50 hover:bg-[var(--brand-green-50)] text-slate-400 hover:text-[var(--brand-green)] flex items-center justify-center transition-colors">
                       <Edit2 size={14} strokeWidth={2.5} />
                     </button>
                     <button onClick={() => handleDelete(tier.id)} className="w-8 h-8 rounded-full bg-slate-50 hover:bg-red-100 text-slate-400 hover:text-red-600 flex items-center justify-center transition-colors">
@@ -305,14 +376,14 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
                   </div>
                 )}
               </div>
-              <h4 className="text-[16px] font-black text-[#1c2b1e] mb-2">{tier.title}</h4>
+              <h4 className="text-[16px] font-black text-[var(--neutral-900)] mb-2">{tier.title}</h4>
               <p className="text-[13px] text-slate-500 leading-relaxed mb-6 line-clamp-3">
                 {tier.description}
               </p>
               
               <div className="flex items-center gap-4 text-[11px] font-bold text-slate-400 bg-slate-50 px-4 py-3 rounded-xl">
                 <div className="flex items-center gap-1.5">
-                  <Users size={14} strokeWidth={2.5} className="text-[#72B626]" />
+                  <Users size={14} strokeWidth={2.5} className="text-[var(--brand-green)]" />
                   <span className="text-slate-700">{tier.currentClaims || 0}</span>
                   <span>donantes han alcanzado este nivel</span>
                 </div>
@@ -333,9 +404,9 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
            </p>
            <button
              onClick={handleAddNew}
-             className="bg-[#72B626] text-white font-black px-6 py-3 rounded-xl transition-all shadow-lg hover:bg-[#1c2b1e]"
+             className="bg-[var(--brand-green)] text-white font-black px-6 py-3 rounded-xl transition-all shadow-lg hover:bg-[var(--neutral-900)]"
            >
-             Crear Primer Nivel
+             Crear primer nivel
            </button>
          </div>
       )}
@@ -348,11 +419,11 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
             className="w-full flex items-center justify-between bg-white border border-slate-200 p-6 rounded-[24px] hover:border-gray-100 transition-colors"
           >
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-[#f0f9e0] rounded-xl flex items-center justify-center text-[#72B626]">
+              <div className="w-12 h-12 bg-[var(--brand-green-50)] rounded-xl flex items-center justify-center text-[var(--brand-green)]">
                 <Users size={20} strokeWidth={2.5} />
               </div>
               <div className="text-left">
-                <h4 className="text-[15px] font-black text-slate-800">Donadores con Recompensas ({claims.length})</h4>
+                <h4 className="text-[15px] font-black text-slate-800">Donadores con recompensas ({claims.length})</h4>
                 <p className="text-[12px] text-slate-500 font-medium">Ver listado de personas que reclamaron un nivel</p>
               </div>
             </div>
@@ -364,11 +435,11 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
               {claimError && <p role="alert" className="p-4 text-sm text-red-700 bg-red-50">{claimError}</p>}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px]">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-black uppercase tracking-widest text-[10px]">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-black tracking-widest text-[10px]">
                     <tr>
                       <th className="px-6 py-4">Donador</th>
                       <th className="px-6 py-4">Recompensa</th>
-                      <th className="px-6 py-4">Monto Aportado</th>
+                      <th className="px-6 py-4">Monto aportado</th>
                       <th className="px-6 py-4">Estado</th>
                     </tr>
                   </thead>
@@ -386,38 +457,124 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
                             {claim.reward_title}
                           </span>
                         </td>
-                        <td className="px-6 py-4 font-black text-[#4a7f1a]">
+                        <td className="px-6 py-4 font-black text-[var(--brand-green-700)]">
                           {formatCampaignCurrency(claim.amount, currency)}
                         </td>
                         <td className="px-6 py-4">
-                          {claim.claim_id ? (
-                            <select 
-                              className="text-[11px] font-bold px-3 py-1.5 rounded-lg border border-slate-200 outline-none"
-                              aria-label={`Estado de recompensa de ${claim.investor_email}`}
-                              value={claim.claim_status}
-                              disabled={!canManageClaims || isAdmin || !!updatingClaimId || !claim.allowed_statuses?.length}
-                              onChange={async (e) => {
-                                const status = e.target.value;
-                                setUpdatingClaimId(claim.claim_id);
-                                setClaimError(null);
-                                try {
-                                  const updated = await updateRewardClaim(campaignId, claim.claim_id, { status });
-                                  setClaims(current => current.map(c => c.claim_id === claim.claim_id ? { ...c, claim_status: updated.status, allowed_statuses: updated.allowedStatuses } : c));
-                                } catch(err: unknown) {
-                                  const message = getApiErrorMessage(err, '');
-                                  setClaimError(message || 'No se pudo actualizar el estado. Intenta nuevamente.');
-                                  try { setClaims(await getRewardClaims(campaignId)); } catch { /* Keep the last confirmed state if refreshing fails. */ }
-                                } finally {
-                                  setUpdatingClaimId(null);
-                                }
-                              }}
-                            >
-                              <option value={claim.claim_status}>{rewardTrackingLabel(claim.claim_status)}</option>
-                              {(claim.allowed_statuses ?? []).map(status => <option key={status} value={status}>{rewardTrackingLabel(status)}</option>)}
-                            </select>
-                          ) : (
-                            <span className="text-slate-400 text-[11px] italic">Sin registro logístico</span>
-                          )}
+                          <div className="min-w-56 space-y-3">
+                            {claim.claim_id ? (
+                              <select
+                                className="text-[11px] font-bold px-3 py-1.5 rounded-lg border border-slate-200 outline-none"
+                                aria-label={`Estado de recompensa de ${claim.investor_email}`}
+                                value={claim.claim_status}
+                                disabled={!canManageClaims || isAdmin || !!updatingClaimId || !claim.allowed_statuses?.length}
+                                onChange={async (e) => {
+                                  if (claimPending.current || !canManageClaims || isAdmin) return;
+                                  claimPending.current = true;
+                                  const status = e.target.value;
+                                  setUpdatingClaimId(claim.claim_id);
+                                  setClaimError(null);
+                                  try {
+                                    const updated = await updateRewardClaim(campaignId, claim.claim_id, { status });
+                                    setClaims(current => current.map(c => c.claim_id === claim.claim_id ? {
+                                      ...c,
+                                      claim_status: updated.status,
+                                      tracking_number: updated.trackingNumber,
+                                      tracking_url: updated.trackingUrl,
+                                      allowed_statuses: updated.allowedStatuses,
+                                    } : c));
+                                  } catch(err: unknown) {
+                                    const message = getApiErrorMessage(err, '');
+                                    setClaimError(message || 'No se pudo actualizar el estado. Intenta nuevamente.');
+                                    try { setClaims(await getRewardClaims(campaignId)); } catch { /* Keep the last confirmed state if refreshing fails. */ }
+                                  } finally {
+                                    claimPending.current = false;
+                                    setUpdatingClaimId(null);
+                                  }
+                                }}
+                              >
+                                <option value={claim.claim_status}>{rewardTrackingLabel(claim.claim_status)}</option>
+                                {(claim.allowed_statuses ?? []).map(status => <option key={status} value={status}>{rewardTrackingLabel(status)}</option>)}
+                              </select>
+                            ) : (
+                              <span className="text-slate-400 text-[11px] italic">Sin registro logístico</span>
+                            )}
+
+                            {claim.claim_id && claim.claim_status === 'shipped' && claim.investment_status === 'completed' && Number(claim.refunded_amount ?? 0) <= 0 && canManageClaims && !isAdmin && (
+                              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                <label className="block text-[10px] font-bold text-slate-600">
+                                  Número de seguimiento
+                                  <input
+                                    type="text"
+                                    maxLength={255}
+                                    value={(trackingDrafts[claim.claim_id] ?? { trackingNumber: claim.tracking_number ?? '', trackingUrl: claim.tracking_url ?? '' }).trackingNumber}
+                                    onChange={event => updateTrackingDraft(claim, 'trackingNumber', event.target.value)}
+                                    disabled={!!updatingClaimId}
+                                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium"
+                                  />
+                                </label>
+                                <label className="block text-[10px] font-bold text-slate-600">
+                                  Enlace de rastreo
+                                  <input
+                                    type="url"
+                                    maxLength={2048}
+                                    value={(trackingDrafts[claim.claim_id] ?? { trackingNumber: claim.tracking_number ?? '', trackingUrl: claim.tracking_url ?? '' }).trackingUrl}
+                                    onChange={event => updateTrackingDraft(claim, 'trackingUrl', event.target.value)}
+                                    disabled={!!updatingClaimId}
+                                    placeholder="https://..."
+                                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium"
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => void saveTracking(claim)}
+                                  disabled={!!updatingClaimId}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-green)] px-3 py-2 text-[10px] font-black text-white disabled:opacity-50"
+                                >
+                                  <Save size={12} /> Guardar seguimiento
+                                </button>
+                              </div>
+                            )}
+
+                            {(claim.incidents ?? []).map(incident => (
+                              <div key={incident.id} className="rounded-xl border border-red-100 bg-red-50 p-3 text-left">
+                                <p className="text-[10px] font-black tracking-wider text-red-700">
+                                  Incidencia {incident.id.slice(0, 8)} · {incident.status === 'open' ? 'Abierta' : 'Atendida'}
+                                </p>
+                                <p className="mt-1 whitespace-pre-wrap text-xs text-slate-700">{incident.description}</p>
+                                <p className="mt-1 text-[10px] text-slate-500">
+                                  Reportada {new Date(incident.reported_at).toLocaleDateString('es-BO')}
+                                </p>
+                                {incident.status === 'resolved' ? (
+                                  <p className="mt-2 whitespace-pre-wrap text-xs text-slate-700">
+                                    <span className="font-bold">Atención:</span> {incident.resolution}
+                                  </p>
+                                ) : canManageClaims && !isAdmin && (
+                                  <div className="mt-3 space-y-2">
+                                    <label className="block text-[10px] font-bold text-slate-600">
+                                      Respuesta al donador
+                                      <textarea
+                                        rows={2}
+                                        maxLength={3000}
+                                        value={resolutionDrafts[incident.id] ?? ''}
+                                        onChange={event => setResolutionDrafts(current => ({ ...current, [incident.id]: event.target.value }))}
+                                        disabled={!!updatingClaimId}
+                                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium"
+                                      />
+                                    </label>
+                                    <button
+                                      type="button"
+                                      onClick={() => void resolveIncident(claim, incident.id)}
+                                      disabled={!!updatingClaimId || (resolutionDrafts[incident.id]?.trim().length ?? 0) < 5}
+                                      className="rounded-lg bg-slate-800 px-3 py-2 text-[10px] font-black text-white disabled:opacity-50"
+                                    >
+                                      Marcar como atendida
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
                         </td>
                       </tr>
                     ))}

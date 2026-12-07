@@ -66,6 +66,41 @@ class CampaignClosingTimeTest extends TestCase
         }
     }
 
+    public function test_optional_campaign_fields_can_be_cleared_replaced_and_omitted_when_editing(): void
+    {
+        $owner = $this->owner();
+        $this->login($owner);
+        foreach (['draft', 'rejected'] as $status) {
+            foreach ([['endDate'], ['videoUrl'], ['endDate', 'videoUrl']] as $cleared) {
+                $campaign = $this->campaign($owner, $status);
+                $campaign->update(['video_url' => 'https://www.youtube.com/watch?v=original']);
+                $path = '/api/v1/entrepreneurs/me/campaigns/'.$campaign->id;
+                $original = $this->getJson($path)->assertOk()->json('data');
+                $payload = array_fill_keys($cleared, null);
+                $this->patchJson($path, $payload)->assertOk();
+                $saved = $this->getJson($path)->assertOk()->json('data');
+                foreach (['endDate' => 'end_date', 'videoUrl' => 'video_url'] as $field => $column) {
+                    if (in_array($field, $cleared, true)) {
+                        $this->assertNull($saved[$field]);
+                        $this->assertNull($campaign->fresh()->getRawOriginal($column));
+                    } else {
+                        $this->assertSame($original[$field], $saved[$field]);
+                    }
+                }
+                $this->patchJson($path, ['title' => 'Edit without optional fields'])->assertOk();
+                $afterOmission = $this->getJson($path)->assertOk()->json('data');
+                $this->assertSame($saved['endDate'], $afterOmission['endDate']);
+                $this->assertSame($saved['videoUrl'], $afterOmission['videoUrl']);
+                $replacement = ['endDate' => '2026-12-20T22:00:00Z', 'videoUrl' => 'https://www.youtube.com/watch?v=replacement'];
+                $this->patchJson($path, $replacement)->assertOk();
+                $this->patchJson($path, ['title' => 'Preserve replacement values'])->assertOk();
+                $restored = $this->getJson($path)->assertOk()->json('data');
+                $this->assertTrue(Carbon::parse($replacement['endDate'])->equalTo(Carbon::parse($restored['endDate'])));
+                $this->assertSame($replacement['videoUrl'], $restored['videoUrl']);
+            }
+        }
+    }
+
     public function test_publication_uses_the_actual_closing_instant_including_the_exact_boundary(): void
     {
         $owner = $this->owner();

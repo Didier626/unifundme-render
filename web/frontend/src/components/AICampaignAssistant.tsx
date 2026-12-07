@@ -1,226 +1,245 @@
-import { useState, useRef, useEffect } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
-  Sparkles, X, Send, ChevronDown, Loader2,
-  Lightbulb, BarChart2, Gift, Megaphone, Video, Target,
+  BarChart2, Gift, Lightbulb, Loader2, Megaphone, Send, Sparkles, Target, Video,
 } from 'lucide-react';
-import { aiCampaignChat, type ChatMessage, type CampaignContext } from '../api/ai-campaign.api';
+import {
+  aiCampaignChat,
+  AiCampaignRequestError,
+  type CampaignContext,
+  type ChatMessage,
+} from '../api/ai-campaign.api';
+import { campaignTypeLabel } from '../utils/campaignType';
 
 interface Props {
-  campaignContext?: CampaignContext;
+  campaignContext: CampaignContext;
 }
 
-const GREEN = '#72B626';
+interface AssistantError {
+  code: AiCampaignRequestError['code'];
+  message: string;
+}
+
+interface RetryRequest {
+  messages: ChatMessage[];
+  context: CampaignContext;
+}
 
 const QUICK_PROMPTS = [
-  { icon: <Lightbulb size={13} />, label: 'Crear campaña desde cero',   text: 'Quiero crear una nueva campaña desde cero. Guíame paso a paso: qué información necesito, qué tipo elegir y cómo estructurar mi propuesta de valor.' },
-  { icon: <BarChart2  size={13} />, label: 'Analizar mi campaña',        text: 'Analiza mi campaña actual y dime qué está funcionando bien, qué debo mejorar y cómo puedo aumentar mis conversiones.' },
-  { icon: <Target     size={13} />, label: 'Definir meta de financiamiento', text: 'Ayúdame a calcular y justificar una meta de financiamiento realista para mi campaña. ¿Qué factores debo considerar?' },
-  { icon: <Gift       size={13} />, label: 'Diseñar niveles de recompensa', text: 'Necesito diseñar niveles de recompensa atractivos y bien valorados para mi campaña. Dame sugerencias de tiers con precios y beneficios.' },
-  { icon: <Megaphone  size={13} />, label: 'Estrategia de marketing',    text: 'Dame una estrategia de marketing concreta para lanzar y difundir mi campaña en redes sociales bolivianas (Facebook, WhatsApp, Instagram, TikTok).' },
-  { icon: <Video      size={13} />, label: 'Script para DonaTok',        text: 'Escríbeme un script para un video DonaTok de 60 segundos que presente mi campaña de forma viral y convincente.' },
+  { icon: <Lightbulb size={14} />, label: 'Mejorar mi propuesta', text: 'Revisa el borrador de campaña que te comparto y sugiere mejoras concretas para que la propuesta sea clara y convincente.' },
+  { icon: <Target size={14} />, label: 'Justificar la meta', text: 'Ayúdame a explicar y validar la meta de financiamiento de este borrador. Indica qué datos debería comprobar antes de publicarla.' },
+  { icon: <Gift size={14} />, label: 'Ideas de recompensas', text: 'Propón recompensas opcionales, concretas y sostenibles para esta campaña. Aclara que debo verificar sus costos antes de ofrecerlas.' },
+  { icon: <Megaphone size={14} />, label: 'Preparar difusión', text: 'Sugiere un plan inicial para difundir esta campaña en redes y comunidades de Bolivia.' },
+  { icon: <Video size={14} />, label: 'Guion para DonaTok', text: 'Escribe un guion breve para un video DonaTok que presente esta campaña con claridad y sin prometer resultados garantizados.' },
+  { icon: <BarChart2 size={14} />, label: 'Revisar el contexto', text: 'Con la información actual del borrador, dime qué datos faltan para que posibles aportantes entiendan bien el proyecto.' },
 ];
 
-function renderMarkdown(text: string) {
-  return text
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/^### (.+)$/gm, '<h4 class="font-black text-[#1c2b1e] text-[13px] mt-3 mb-1">$1</h4>')
-    .replace(/^## (.+)$/gm,  '<h3 class="font-black text-[#1c2b1e] text-[14px] mt-4 mb-1">$1</h3>')
-    .replace(/^- (.+)$/gm,   '<li class="ml-4 list-disc">$1</li>')
-    .replace(/\n\n/g, '<br/><br/>')
-    .replace(/\n/g, '<br/>');
+function contextSnapshot(context: CampaignContext): CampaignContext {
+  return { ...context, categoryNames: context.categoryNames ? [...context.categoryNames] : undefined };
 }
 
 export function AICampaignAssistant({ campaignContext }: Props) {
-  const [open,      setOpen]     = useState(false);
-  const [messages,  setMessages] = useState<ChatMessage[]>([]);
-  const [input,     setInput]    = useState('');
-  const [loading,   setLoading]  = useState(false);
-  const [showQuick, setShowQuick] = useState(true);
-  const prevContextTitle = useRef<string | undefined>(undefined);
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<AssistantError | null>(null);
+  const [retryRequest, setRetryRequest] = useState<RetryRequest | null>(null);
+  const [showQuickPrompts, setShowQuickPrompts] = useState(true);
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const blocked = loading || retryAt !== null;
+  useEffect(() => {
+    if (retryAt === null) return;
+    const timer = window.setTimeout(() => setRetryAt(null), Math.max(0, retryAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [retryAt]);
+  const requestPending = useRef(false);
+  const conversation = useRef<ChatMessage[]>([]);
+  const messageListId = useId();
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  // Cuando cambia la campaña seleccionada, abrir y resetear el chat
   useEffect(() => {
-    if (campaignContext?.title && campaignContext.title !== prevContextTitle.current) {
-      prevContextTitle.current = campaignContext.title;
-      setMessages([]);
-      setShowQuick(true);
-      setOpen(true);
-    }
-  }, [campaignContext?.title]);
+    if (open) bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+  }, [messages, open, error, loading]);
 
-  useEffect(() => {
-    if (open) bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, open]);
-
-  const send = async (text: string) => {
-    if (!text.trim() || loading) return;
-    const userMsg: ChatMessage = { role: 'user', content: text.trim() };
-    const next = [...messages, userMsg];
-    setMessages(next);
-    setInput('');
-    setShowQuick(false);
+  const requestSuggestion = async (request: RetryRequest) => {
+    if (requestPending.current || retryAt !== null) return;
+    requestPending.current = true;
     setLoading(true);
+    setError(null);
+    setRetryRequest(null);
     try {
-      const reply = await aiCampaignChat(next, campaignContext);
-      setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
-    } catch {
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Hubo un error al conectar con el asistente. Verifica tu conexión e intenta de nuevo.' }]);
+      const reply = await aiCampaignChat(request.messages, request.context);
+      const assistantMessage: ChatMessage = { role: 'assistant', content: reply };
+      conversation.current = [...request.messages, assistantMessage];
+      setMessages(previous => [...previous, assistantMessage]);
+    } catch (failure) {
+      const assistantError = failure instanceof AiCampaignRequestError
+        ? { code: failure.code, message: failure.message }
+        : { code: 'ai_unavailable' as const, message: 'No se pudo conectar con el asistente. Revisa tu conexión e intenta nuevamente.' };
+      if (failure instanceof AiCampaignRequestError && failure.retryAt !== undefined) {
+        setRetryAt(failure.retryAt);
+      }
+      setError(assistantError);
+      setRetryRequest(request);
     } finally {
+      requestPending.current = false;
       setLoading(false);
     }
   };
 
-  const handleKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); }
+  const send = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || requestPending.current || retryAt !== null) return;
+    const userMessage: ChatMessage = { role: 'user', content: trimmed };
+    const request: RetryRequest = {
+      messages: [...conversation.current.slice(-29), userMessage],
+      context: contextSnapshot(campaignContext),
+    };
+    setMessages(previous => [...previous, userMessage]);
+    setInput('');
+    setShowQuickPrompts(false);
+    void requestSuggestion(request);
   };
 
-  const reset = () => { setMessages([]); setShowQuick(true); setInput(''); };
+  const retry = () => {
+    if (retryRequest) void requestSuggestion(retryRequest);
+  };
+
+  const reset = () => {
+    if (requestPending.current || retryAt !== null) return;
+    conversation.current = [];
+    setMessages([]);
+    setInput('');
+    setError(null);
+    setRetryRequest(null);
+    setShowQuickPrompts(true);
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      send(input);
+    }
+  };
+
+  const contextLabel = campaignContext.title?.trim() || 'Borrador de campaña';
+  const hasGoal = typeof campaignContext.goalAmount === 'number';
 
   return (
-    <>
-      {/* ── Floating trigger ── */}
-      <button
-        onClick={() => setOpen(v => !v)}
-        className="fixed bottom-6 left-6 z-40 w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-lg transition-all hover:scale-110 active:scale-95 border-none cursor-pointer"
-        style={{ background: GREEN }}
-        title="Asistente IA para campañas"
-      >
-        {open
-          ? <ChevronDown size={22} strokeWidth={2.5} />
-          : <Sparkles   size={22} strokeWidth={2.5} />}
-      </button>
+    <section className="mb-8 rounded-2xl border border-green-100 bg-[var(--neutral-50)] p-4 md:p-5" aria-label="Asistente para preparar la campaña">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="flex items-center gap-2 text-sm font-black text-[var(--neutral-900)]">
+            <Sparkles size={17} className="text-[var(--brand-green)]" />
+            Asistente para tu campaña
+          </h3>
+          <p className="mt-1 text-xs text-slate-600">Consulta sugerencias con el borrador actual como contexto. Tú decides si las incorporas.</p>
+        </div>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={messageListId}
+          onClick={() => setOpen(value => !value)}
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-green-200 bg-white px-4 py-2.5 text-sm font-bold text-[var(--brand-green-700)] transition-colors hover:bg-green-50"
+        >
+          <Sparkles size={15} />
+          {open ? 'Cerrar asistente' : 'Abrir asistente'}
+        </button>
+      </div>
 
-      {/* ── Panel ── */}
       {open && (
-        <div className="fixed bottom-24 left-6 z-40 w-[370px] max-w-[calc(100vw-48px)] flex flex-col rounded-2xl overflow-hidden shadow-lg border border-gray-100 animate-in slide-in-from-bottom-4 duration-300"
-          style={{ maxHeight: '78vh', background: '#fff' }}>
-
-          {/* Header */}
-          <div className="flex items-center justify-between px-5 py-4 shrink-0 bg-gray-900">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-white/10">
-                <Sparkles size={18} className="text-[#a8d97c]" strokeWidth={2.5} />
-              </div>
-              <div>
-                <p className="text-white font-black text-[14px] leading-none">CampaignAI</p>
-                <p className="text-white/50 text-[11px] font-medium mt-0.5">Asistente para emprendedores</p>
-              </div>
+        <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <header className="flex flex-wrap items-center justify-between gap-3 bg-gray-900 px-4 py-3 md:px-5">
+            <div>
+              <h4 className="flex items-center gap-2 text-sm font-black text-white"><Sparkles size={16} className="text-[var(--brand-lime-300)]" />CampaignAI</h4>
+              <p className="mt-0.5 text-[11px] text-white/65">Sugerencias para preparar una campaña</p>
             </div>
-            <div className="flex items-center gap-2">
-              {messages.length > 0 && (
-                <button onClick={reset}
-                  className="text-[11px] font-bold text-white/50 hover:text-white/80 transition-colors bg-transparent border-none cursor-pointer px-2 py-1 rounded-lg hover:bg-white/10">
-                  Nueva consulta
-                </button>
-              )}
-              <button onClick={() => setOpen(false)}
-                className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/10 hover:bg-white/20 transition-colors cursor-pointer border-none text-white">
-                <X size={14} strokeWidth={2.5} />
+            {messages.length > 0 && (
+              <button type="button" disabled={blocked} onClick={reset} className="rounded-lg px-2 py-1 text-xs font-bold text-white/70 hover:bg-white/10 hover:text-white disabled:opacity-50">
+                Nueva consulta
               </button>
-            </div>
+            )}
+          </header>
+
+          <div className="border-b border-slate-100 bg-slate-50 px-4 py-3 text-xs text-slate-700 md:px-5">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold">
+              <span className="text-[var(--brand-green-700)]">Contexto:</span>
+              <span>{contextLabel}</span>
+              {hasGoal && <span>· Meta Bs. {campaignContext.goalAmount!.toLocaleString('es-BO')}</span>}
+              {campaignContext.campaignType && <span>· {campaignTypeLabel(campaignContext.campaignType)}</span>}
+              {campaignContext.categoryNames?.length ? <span>· {campaignContext.categoryNames.join(', ')}</span> : null}
+            </p>
+            {campaignContext.shortDescription && <p className="mt-1 line-clamp-2 text-slate-500">{campaignContext.shortDescription}</p>}
+            {campaignContext.description && <p className="mt-1 line-clamp-2 text-slate-500">{campaignContext.description}</p>}
           </div>
 
-          {/* Campaign context badge */}
-          {campaignContext?.title && (
-            <div className="mx-4 mt-3 px-3 py-2 rounded-xl flex items-center gap-2 shrink-0 bg-gray-50 border border-gray-200">
-              <BarChart2 size={13} className="text-[#72B626] shrink-0" strokeWidth={2.5} />
-              <p className="text-[11px] font-bold text-gray-700 truncate">
-                Contexto: <span className="font-black">{campaignContext.title}</span>
-                {campaignContext.goalAmount && ` · Bs. ${campaignContext.goalAmount.toLocaleString('es-BO')}`}
-              </p>
-            </div>
-          )}
-
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3 min-h-0" style={{ scrollbarWidth: 'thin' }}>
-
-            {/* Welcome + quick prompts */}
-            {showQuick && messages.length === 0 && (
-              <div className="flex flex-col gap-3">
-                <div className="bg-[#f7f9f7] rounded-2xl p-4">
-                  <p className="text-[13px] font-bold text-[#1c2b1e] leading-relaxed mb-1">
-                    ¡Hola, emprendedor! 👋
-                  </p>
-                  <p className="text-[12px] text-slate-500 font-medium leading-relaxed">
-                    Soy tu asistente especializado en crowdfunding. Puedo ayudarte a crear campañas exitosas, analizar tu rendimiento y diseñar estrategias de marketing.
-                  </p>
+          <div id={messageListId} role="log" aria-live="polite" aria-label="Conversación con el asistente" className="flex max-h-[360px] min-h-32 flex-col gap-3 overflow-y-auto px-4 py-4 md:px-5">
+            {showQuickPrompts && messages.length === 0 && (
+              <div className="space-y-3">
+                <div className="rounded-xl bg-[var(--neutral-50)] p-3">
+                  <p className="text-sm font-bold text-[var(--neutral-900)]">¿En qué puedo ayudarte?</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">Puedo sugerir mejoras de redacción y preparación. Revisa cada sugerencia antes de usarla.</p>
                 </div>
-                <p className="text-[11px] font-black text-slate-400 uppercase tracking-widest px-1">Acciones rápidas</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {QUICK_PROMPTS.map((q, i) => (
-                    <button key={i} onClick={() => send(q.text)}
-                      className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-left transition-all hover:shadow-sm active:scale-[0.98] cursor-pointer border-none"
-                      style={{ background: '#f5fce8', color: '#4a7f1a' }}>
-                      <span className="shrink-0 text-[#72B626]">{q.icon}</span>
-                      <span className="text-[11px] font-black leading-tight">{q.label}</span>
+                <p className="text-[10px] font-black tracking-wider text-slate-400">Ideas para empezar</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {QUICK_PROMPTS.map(prompt => (
+                    <button key={prompt.label} type="button" disabled={blocked} onClick={() => send(prompt.text)} className="flex items-center gap-2 rounded-xl border border-green-100 bg-[var(--neutral-50)] px-3 py-2.5 text-left text-xs font-bold text-[var(--brand-green-700)] transition-colors hover:bg-green-50 disabled:opacity-50">
+                      <span className="shrink-0 text-[var(--brand-green)]">{prompt.icon}</span>
+                      {prompt.label}
                     </button>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Chat bubbles */}
-            {messages.map((msg, i) => (
-              <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                {msg.role === 'assistant' && (
-                  <div className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mr-2 mt-0.5 bg-gray-900">
-                    <Sparkles size={13} className="text-white" strokeWidth={2.5} />
-                  </div>
-                )}
-                <div
-                  className={`max-w-[85%] px-4 py-3 rounded-2xl text-[13px] leading-relaxed font-medium ${
-                    msg.role === 'user'
-                      ? 'text-white rounded-br-sm bg-gray-900'
-                      : 'text-[#1c2b1e] rounded-bl-sm border border-gray-100 bg-[#f7f9f7]'
-                  }`}
-                  dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content) }}
-                />
+            {messages.map((message, index) => (
+              <div key={`${index}-${message.role}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <p className={`max-w-[90%] whitespace-pre-wrap break-words rounded-xl px-3 py-2.5 text-sm leading-relaxed ${message.role === 'user' ? 'bg-gray-900 text-white' : 'border border-slate-100 bg-[var(--neutral-50)] text-[var(--neutral-900)]'}`}>
+                  {message.content}
+                </p>
               </div>
             ))}
 
-            {/* Loading */}
             {loading && (
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 bg-gray-900">
-                  <Sparkles size={13} className="text-white" strokeWidth={2.5} />
-                </div>
-                <div className="bg-[#f7f9f7] border border-gray-100 px-4 py-3 rounded-2xl rounded-bl-sm flex items-center gap-2">
-                  <Loader2 size={13} className="text-[#72B626] animate-spin" strokeWidth={2.5} />
-                  <span className="text-[12px] text-slate-400 font-medium">Analizando...</span>
-                </div>
-              </div>
+              <p role="status" className="flex items-center gap-2 text-xs font-medium text-slate-500">
+                <Loader2 size={14} className="animate-spin text-[var(--brand-green)]" />Consultando sugerencias…
+              </p>
             )}
+
             <div ref={bottomRef} />
           </div>
 
-          {/* Input */}
-          <div className="px-4 pb-4 pt-2 shrink-0 border-t border-gray-100">
-            <div className="flex items-end gap-2 bg-[#f7f9f7] rounded-2xl border border-gray-200 focus-within:border-[#72B626] focus-within:ring-2 focus-within:ring-[#72B626]/10 transition-all px-4 py-3">
+          {error && (
+            <div role="alert" className={`mx-4 mb-3 rounded-xl border p-3 text-sm md:mx-5 ${error.code === 'ai_not_configured' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-red-200 bg-red-50 text-red-800'}`}>
+              <p className="font-bold">{error.code === 'ai_not_configured' ? 'Servicio sin configurar' : 'No se pudo obtener la sugerencia'}</p>
+              <p className="mt-1">{error.message} {error.code === 'rate_limited' && (retryAt === null
+                ? 'Ya puedes reintentar.'
+                : 'Puedes reintentar a partir de las ' + new Date(retryAt).toLocaleTimeString('es-BO') + '.')}</p>
+              {retryRequest && <button type="button" disabled={blocked} onClick={retry} className="action-button mt-2 font-bold disabled:opacity-50">Reintentar consulta</button>}
+            </div>
+          )}
+
+          <div className="border-t border-slate-100 px-4 pb-3 pt-3 md:px-5">
+            <div className="flex items-end gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 focus-within:border-[var(--brand-green)] focus-within:ring-2 focus-within:ring-[var(--brand-green)]/10">
               <textarea
+                aria-label="Pregunta para el asistente"
                 value={input}
-                onChange={e => setInput(e.target.value)}
-                onKeyDown={handleKey}
+                onChange={event => setInput(event.target.value)}
+                onKeyDown={handleKeyDown}
                 placeholder="Pregunta sobre tu campaña…"
-                rows={1}
-                className="flex-1 bg-transparent text-[13px] font-medium text-[#1c2b1e] placeholder:text-slate-400 outline-none resize-none leading-relaxed"
-                style={{ maxHeight: '80px' }}
+                rows={2}
+                maxLength={8000}
+                disabled={loading}
+                className="max-h-28 min-h-10 flex-1 resize-y bg-transparent px-2 py-1 text-sm text-[var(--neutral-900)] outline-none placeholder:text-slate-400 disabled:opacity-60"
               />
-              <button
-                onClick={() => send(input)}
-                disabled={!input.trim() || loading}
-                className="w-8 h-8 rounded-xl flex items-center justify-center text-white transition-all active:scale-95 disabled:opacity-40 border-none cursor-pointer shrink-0"
-                style={{ background: GREEN }}
-              >
-                <Send size={14} strokeWidth={2.5} />
+              <button type="button" aria-label="Enviar consulta" disabled={!input.trim() || blocked} onClick={() => send(input)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-green)] text-white transition-opacity hover:opacity-90 disabled:opacity-40">
+                <Send size={15} />
               </button>
             </div>
-            <p className="text-[10px] text-slate-400 font-medium text-center mt-2">
-              Impulsado por DeepSeek AI · Unifundme
-            </p>
+            <p className="mt-2 text-center text-[10px] text-slate-500">Las sugerencias no modifican ni guardan tu campaña. Copia manualmente lo que decidas usar.</p>
           </div>
         </div>
       )}
-    </>
+    </section>
   );
 }

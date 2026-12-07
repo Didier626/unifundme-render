@@ -14,6 +14,11 @@ class RewardClaim extends Record
         return $this->belongsTo(Investment::class);
     }
 
+    public function incidents()
+    {
+        return $this->hasMany(RewardClaimIncident::class)->orderBy('created_at');
+    }
+
     public function allowedStatuses(): array
     {
         if ($this->investment->status !== 'completed' || $this->investment->refunded_amount > 0) {

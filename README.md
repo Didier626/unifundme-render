@@ -2,7 +2,7 @@
 
 Copia independiente para https://github.com/Didier626/unifundme-render, rama `main`.
 Código web/API basado en `Develop` del proyecto compartido, commit
-`d4184e59f2572df2df07c58b000bd749a0f43618` (26/11/2026).
+`ad5297d29c63b26ca762b78b4ecc2635ae2770c1` (revisado el 07/12/2026).
 
 Incluye Laravel, frontend React y configuración Docker/Render. La aplicación móvil
 se desarrolla en el repositorio original y consume la URL HTTPS de esta API.
@@ -17,9 +17,13 @@ El arranque crea tablas, roles y categorías; no crea usuarios demo, campañas n
 aportes. La cuenta administradora se crea con las variables privadas de Render.
 Los aportes siguen usando el mecanismo de saldo simulado que tiene el proyecto.
 
-Estado: configuración preparada; compilación del frontend y verificaciones de
-configuración superadas. Pendientes: imagen Docker en Render, PostgreSQL real,
-entrega de correo y recorrido funcional web/móvil contra la URL publicada.
+Estado: actualización preparada y verificada localmente: compilación React,
+598 pruebas frontend y 348 pruebas PHP con SQLite superadas. El Dockerfile,
+render.yaml y los scripts de despliegue conservan sus bytes originales.
+El usuario autorizó desplegar aceptando la pérdida de archivos temporales.
+Pendientes al preparar esta revisión: publicación, construcción Docker en Render,
+seis migraciones en PostgreSQL y pruebas web/móvil.
+Consulta [el informe de actualización](docs/actualizacion-api-20261207.md).
 
 Render gratuito tiene suspensión por inactividad, base de datos de duración limitada
 y almacenamiento local efímero. Esta configuración es para pruebas y no conserva

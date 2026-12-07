@@ -16,6 +16,8 @@ class Campaign extends Record
             : $this->fromDateTime($this->asDateTime($value)->copy()->setTimezone(config('app.timezone'))));
     }
 
+    public const GOAL_AMOUNT_RULES = 'numeric|min:1|max:9999999999999.99|decimal:0,2';
+
     public const PUBLIC_STATUSES = ['published', 'funded', 'partially_funded'];
 
     public const HISTORICAL_STATUSES = ['completed', 'failed'];
@@ -86,6 +88,11 @@ class Campaign extends Record
         return $this->belongsTo(User::class, 'creator_id');
     }
 
+    public function teamMembers()
+    {
+        return $this->hasMany(CampaignTeamMember::class);
+    }
+
     public function category()
     {
         return $this->belongsTo(Category::class);
@@ -135,6 +142,6 @@ class Campaign extends Record
     {
         $profile = $this->creator?->entrepreneur;
 
-        return [...$this->attributesToArray(), 'category_name' => $this->category?->display_name, 'category_slug' => $this->category?->slug, 'category_ids' => $this->categories->modelKeys(), 'categories' => $this->categories->toArray(), 'reward_tiers' => $this->rewards->toArray(), 'funding_plan' => $this->fundingPlan->toArray(), 'milestones' => $this->milestones->toArray(), 'entrepreneur_user_id' => $this->creator_id, 'entrepreneur_name' => trim(($profile?->first_name ?? '').' '.($profile?->last_name ?? '')), 'entrepreneur_display_name' => $profile?->display_name, 'entrepreneur_avatar' => $profile?->avatar_url, 'entrepreneur_bio' => $profile?->bio];
+        return [...$this->attributesToArray(), 'category_name' => $this->category?->display_name, 'category_slug' => $this->category?->slug, 'category_ids' => $this->categories->modelKeys(), 'categories' => $this->categories->toArray(), 'reward_tiers' => $this->rewards->toArray(), 'funding_plan' => \App\Services\FundingPlanBudget::present($this), 'milestones' => $this->milestones->toArray(), 'entrepreneur_user_id' => $this->creator_id, 'entrepreneur_name' => trim(($profile?->first_name ?? '').' '.($profile?->last_name ?? '')), 'entrepreneur_display_name' => $profile?->display_name, 'entrepreneur_avatar' => $profile?->avatar_url, 'entrepreneur_bio' => $profile?->bio];
     }
 }

@@ -5,7 +5,7 @@
 
 export function shareCampaignUrl(campaignId: string, campaignTitle: string) {
   const shareUrl = `${window.location.origin}/campaign/${campaignId}`;
-  const shareTitle = campaignTitle || 'Campaña de Crowdfunding';
+  const shareTitle = campaignTitle || 'Campaña de crowdfunding';
   const shareText = `¡Mira esta increíble campaña en Elingeyes!: ${shareTitle} 🚀`;
 
   if (navigator.share) {
@@ -50,17 +50,17 @@ function showShareToast(message: string, type: 'success' | 'error') {
     left: '50%',
     transform: 'translate(-50%, 20px)',
     opacity: '0',
-    backgroundColor: 'rgba(28, 43, 30, 0.95)',
+    backgroundColor: 'color-mix(in srgb,var(--neutral-900) 95%,transparent)',
     backdropFilter: 'blur(12px)',
-    border: type === 'success' ? '1px solid rgba(46, 125, 50, 0.4)' : '1px solid rgba(239, 68, 68, 0.4)',
-    color: '#ffffff',
+    border: type === 'success' ? '1px solid color-mix(in srgb,var(--brand-green-500) 40%,transparent)' : '1px solid color-mix(in srgb,var(--brand-wine-400) 40%,transparent)',
+    color: 'var(--neutral-white)',
     padding: '12px 24px',
     borderRadius: '16px',
-    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2)',
+    boxShadow: '0 20px 25px -5px color-mix(in srgb,var(--neutral-black) 30%,transparent), 0 10px 10px -5px color-mix(in srgb,var(--neutral-black) 20%,transparent)',
     fontFamily: '"Plus Jakarta Sans", sans-serif',
     fontSize: '13px',
     fontWeight: '800',
-    textTransform: 'uppercase',
+    textTransform: 'none',
     letterSpacing: '0.05em',
     zIndex: '9999',
     display: 'flex',
@@ -80,8 +80,8 @@ function showShareToast(message: string, type: 'success' | 'error') {
     width: '18px',
     height: '18px',
     borderRadius: '50%',
-    backgroundColor: type === 'success' ? 'rgba(74, 222, 128, 0.2)' : 'rgba(239, 68, 68, 0.2)',
-    color: type === 'success' ? '#4ade80' : '#f87171',
+    backgroundColor: type === 'success' ? 'color-mix(in srgb,var(--brand-green-400) 20%,transparent)' : 'color-mix(in srgb,var(--brand-wine-400) 20%,transparent)',
+    color: type === 'success' ? 'var(--brand-green-400)' : 'var(--brand-wine-300)',
     fontWeight: 'bold',
     fontSize: '11px',
   });

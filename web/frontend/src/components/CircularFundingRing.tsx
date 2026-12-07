@@ -27,8 +27,8 @@ export function CircularFundingRing({ currentAmount, goalAmount }: Props) {
       <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 140 140" aria-hidden>
         <defs>
           <linearGradient id="previewRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#72B626" />
-            <stop offset="100%" stopColor="#aed581" />
+            <stop offset="0%" stopColor="var(--brand-green)" />
+            <stop offset="100%" stopColor="var(--brand-lime)" />
           </linearGradient>
         </defs>
         <circle
@@ -36,7 +36,7 @@ export function CircularFundingRing({ currentAmount, goalAmount }: Props) {
           cy="70"
           r={R}
           fill="none"
-          stroke="#f1f5f9"
+          stroke="var(--neutral-100)"
           strokeWidth={STROKE}
         />
         <circle
@@ -54,7 +54,7 @@ export function CircularFundingRing({ currentAmount, goalAmount }: Props) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         <span className="text-2xl font-black text-slate-900 leading-none">{labelPct}%</span>
-        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Meta</span>
+        <span className="text-[10px] font-bold text-slate-400 tracking-widest mt-1">Meta</span>
       </div>
     </div>
   );

@@ -80,7 +80,7 @@ export interface PendingCampaignDetail {
   investor_count: number;
   currency: string;
   start_date: string;
-  end_date: string;
+  end_date: string | null;
   location?: string;
   category_name: string;
   entrepreneur_first_name: string;

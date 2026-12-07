@@ -22,7 +22,6 @@ registerHooks({
   resolve(specifier, context, nextResolve) {
     const shell = shells.find(name => specifier.endsWith('/'+name));
     if (shell) return { url: virtual(shell), shortCircuit: true };
-    if (specifier.endsWith('/useInvestorDashboard')) return { url: virtual('dashboard'), shortCircuit: true };
     if (specifier.startsWith('.') && context.parentURL?.includes('/frontend/src/')) {
       for (const ext of ['.ts', '.tsx']) {
         const url = new URL(specifier+ext, context.parentURL);
@@ -34,7 +33,6 @@ registerHooks({
   load(url, context, nextLoad) {
     const shell = shells.find(name => url === virtual(name));
     if (shell) return { format: 'module', shortCircuit: true, source: `export function ${shell}() { return null; }` };
-    if (url === virtual('dashboard')) return { format: 'module', shortCircuit: true, source: 'const data = {}; export function useInvestorDashboard() { return { data, loading: false, error: null, refetch() {} }; }' };
     if (!url.endsWith('.tsx') || !url.includes('/frontend/src/')) return nextLoad(url, context);
     return { format: 'module', shortCircuit: true, source: ts.transpileModule(readFileSync(new URL(url), 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2023 },
@@ -48,6 +46,8 @@ const originalAdapter = axios.defaults.adapter;
 axios.defaults.adapter = async config => {
   let data;
   if (config.url === '/categories') data = [{ id: 'category', name: 'Category', displayName: 'Category' }];
+  else if (config.url === '/investors/me/capital') data = {};
+  else if (/^\/entrepreneurs\/me\/campaigns\/[^/]+\/documents$/.test(config.url)) data = [];
   else if (config.url === '/investments/me') data = structuredClone(history);
   else if (config.url === '/admin/campaigns/pending') data = { data: [{ id: 'campaign', campaign_type: rawType, goal_amount: 100, title: 'Original type' }], meta: { totalItems: 1 } };
   else if (config.url.startsWith('/admin/campaigns/')) data = { id: 'campaign', campaign_type: rawType, title: 'Original type' };
@@ -90,7 +90,7 @@ for (const type of ['donation', 'reward', 'equity', 'legacy_custom']) {
     let confirms = 0;
     await mount(ContributionConfirmModal, { campaign: { title: 'Original campaign', campaignType: type, campaignTypeLabel: type }, amount: 10, selectedTier: null, loading: false, onCancel() {}, onConfirm() { confirms++; } });
     assert.match(container.textContent, new RegExp(campaignTypeLabel(type).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-    const confirm = [...container.querySelectorAll('button')].find(node => node.textContent.includes('Confirmar Aporte'));
+    const confirm = [...container.querySelectorAll('button')].find(node => node.textContent.includes('Confirmar aporte'));
     assert.equal(confirm.disabled, !isSupportedCampaignType(type));
     await click(confirm);
     assert.equal(confirms, isSupportedCampaignType(type) ? 1 : 0);
@@ -109,7 +109,7 @@ for (const type of ['donation', 'reward']) {
       input.dispatchEvent(new Event('change', { bubbles: true }));
     });
     await fill('input[placeholder="Ej. Cotización oficial del proveedor"]', 'Documento de respaldo');
-    await click(button('Añadir Documento'));
+    await click(button('Añadir documento'));
     await act(async () => container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
     await click(button('Sí, guardar'));
     assert.equal(submitted.campaignType, type);

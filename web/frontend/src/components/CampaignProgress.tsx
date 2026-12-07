@@ -18,8 +18,8 @@ export function CampaignProgress({ currentAmount, goalAmount }: Props) {
   return (
     <div className="flex flex-col gap-3 font-['Plus Jakarta Sans',sans-serif]">
       <ProgressBar value={barWidth} />
-      <div className="flex justify-between items-center text-[11px] font-black uppercase tracking-widest leading-none">
-        <span className="text-[#72B626]">{labelPercent}% Recaudado</span>
+      <div className="flex justify-between items-center text-[11px] font-black tracking-widest leading-none">
+        <span className="text-[var(--brand-green)]">{labelPercent}% Recaudado</span>
       </div>
     </div>
   );

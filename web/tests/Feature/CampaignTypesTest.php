@@ -169,4 +169,31 @@ class CampaignTypesTest extends TestCase
         $this->getJson('/api/v1/campaigns/public?campaignType[]=equity')->assertUnprocessable();
         $this->getJson('/api/v1/campaigns/public?campaignType=unknown')->assertOk()->assertJsonCount(0, 'data.data');
     }
+
+    public function test_video_catalog_filters_before_pagination_and_preserves_the_general_catalog(): void
+    {
+        $owner = $this->user('entrepreneur');
+        for ($index = 0; $index < 51; $index++) {
+            $this->campaign($owner, 'donation')->update(['title' => 'A without video']);
+        }
+        $videos = [];
+        for ($index = 0; $index < 52; $index++) {
+            $campaign = $this->campaign($owner, 'donation');
+            $campaign->update(['title' => sprintf('Z video %03d', $index), 'video_url' => 'https://example.test/pitch.mp4']);
+            $videos[] = $campaign->id;
+        }
+        $this->campaign($owner, 'donation', 'draft')->update(['video_url' => 'https://example.test/private.mp4']);
+        $this->campaign($owner, 'donation')->update(['video_url' => '   ']);
+        $this->campaign($owner, 'donation')->update(['video_url' => '']);
+        $query = '/api/v1/campaigns/public?limit=50&sortBy=title&sortOrder=ASC';
+        $this->getJson($query)->assertOk()->assertJsonPath('data.meta.totalItems', 105);
+        $this->getJson($query.'&hasVideo=0')->assertOk()->assertJsonPath('data.meta.totalItems', 105);
+        $first = $this->getJson($query.'&hasVideo=1')->assertOk()
+            ->assertJsonPath('data.meta.totalItems', 52)->assertJsonPath('data.meta.totalPages', 2)
+            ->assertJsonCount(50, 'data.data')->json('data.data');
+        $second = $this->getJson($query.'&hasVideo=1&page=2')->assertOk()
+            ->assertJsonCount(2, 'data.data')->json('data.data');
+        $this->assertSame($videos, array_column([...$first, ...$second], 'id'));
+        $this->getJson('/api/v1/campaigns/public?hasVideo=invalid')->assertUnprocessable();
+    }
 }

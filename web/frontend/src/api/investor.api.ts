@@ -109,6 +109,15 @@ export interface CreateInvestmentDto {
   rewardTierId?: string;
 }
 
+export interface RewardClaimIncidentSummary {
+  id: string;
+  status: 'open' | 'resolved';
+  description: string;
+  reportedAt: string;
+  resolution: string | null;
+  resolvedAt: string | null;
+}
+
 export async function createInvestment(dto: CreateInvestmentDto): Promise<{ticket: {id: string}; id?: string}> {
   const { data } = await api.post<ApiSuccessResponse<{ticket: {id: string}; id?: string}>>(
     '/investments',
@@ -122,6 +131,7 @@ export interface InvestmentHistoryItem {
   amount: number;
   currency?: string;
   investmentStatus: string;
+  refundedAmount?: number;
   createdAt: string;
   campaignId: string;
   campaignTitle: string;
@@ -141,6 +151,7 @@ export interface InvestmentHistoryItem {
   trackingUrl?: string | null;
   shippedAt?: string | null;
   deliveredAt?: string | null;
+  rewardIncidents?: RewardClaimIncidentSummary[];
 }
 
 export interface BackedCampaignUpdate {
@@ -163,6 +174,14 @@ export interface BackedCampaignUpdate {
 export async function getMyInvestments(): Promise<InvestmentHistoryItem[]> {
   const { data } = await api.get<ApiSuccessResponse<InvestmentHistoryItem[]>>(
     '/investments/me',
+  );
+  return data.data;
+}
+
+export async function createRewardClaimIncident(claimId: string, description: string): Promise<RewardClaimIncidentSummary> {
+  const { data } = await api.post<ApiSuccessResponse<RewardClaimIncidentSummary>>(
+    `/investments/me/reward-claims/${claimId}/incidents`,
+    { description },
   );
   return data.data;
 }

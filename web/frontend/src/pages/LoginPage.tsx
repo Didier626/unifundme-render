@@ -1,3 +1,4 @@
+import { administrativeDestination } from '../utils/administrativeAccount.ts';
 import { getApiErrorMessage } from '../utils/apiError.ts';
 import { useState } from 'react';
 import { useNavigate, useLocation, Link, useSearchParams } from 'react-router-dom';
@@ -21,18 +22,18 @@ const GOOGLE_OAUTH_URL = '/api/v1/auth/google?role=investor';
 function GoogleIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" fill="none">
-      <path d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C12.955 4 4 12.955 4 24s8.955 20 20 20s20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" fill="#FFC107"/>
-      <path d="M6.306 14.691l6.571 4.819C14.655 15.108 19.001 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C16.318 4 9.656 8.337 6.306 14.691z" fill="#FF3D00"/>
-      <path d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" fill="#4CAF50"/>
-      <path d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" fill="#1976D2"/>
+      <path d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C12.955 4 4 12.955 4 24s8.955 20 20 20s20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" fill="var(--brand-wine-500)"/>
+      <path d="M6.306 14.691l6.571 4.819C14.655 15.108 19.001 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C16.318 4 9.656 8.337 6.306 14.691z" fill="var(--brand-wine-500)"/>
+      <path d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" fill="var(--brand-green-400)"/>
+      <path d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" fill="var(--brand-green-400)"/>
     </svg>
   );
 }
 
 // Brand colors
-const GREEN = '#72B626';
-const GREEN_DARK = '#4a7f1a';
-// const UNI = '#8B1938'; // available if needed
+const GREEN = 'var(--brand-green)';
+const GREEN_DARK = 'var(--brand-green-700)';
+// const UNI = 'var(--brand-wine)'; // available if needed
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -72,13 +73,15 @@ export function LoginPage() {
         localStorage.removeItem('rememberedEmail');
       }
       
-      const adminAccessLevel = response.user?.adminAccessLevel;
+      const adminAccessLevel = response.user?.adminAccessLevel || (response.user?.roles?.includes('super_admin') ? 'super_admin' : response.user?.roles?.includes('admin') ? 'admin' : null);
+      localStorage.removeItem('adminAccessLevel');
       if (adminAccessLevel) {
         localStorage.setItem('adminAccessLevel', adminAccessLevel);
+        localStorage.setItem('userRole', adminAccessLevel);
         if (adminAccessLevel === 'super_admin') {
-          navigate('/superadmin');
+          navigate(redirectTo ? administrativeDestination(redirectTo.split('?')[0]) || redirectTo : '/superadmin');
         } else {
-          navigate('/admin');
+          navigate(redirectTo ? administrativeDestination(redirectTo.split('?')[0]) || redirectTo : '/admin');
         }
         return;
       }
@@ -152,7 +155,7 @@ export function LoginPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   required
                   autoComplete="email"
-                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 bg-white text-[15px] text-gray-800 outline-none transition-all placeholder:text-gray-400 focus:border-[#72B626] focus:ring-3 focus:ring-[#72B626]/10"
+                  className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 bg-white text-[15px] text-gray-800 outline-none transition-all placeholder:text-gray-400 focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10"
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                 />
               </div>
@@ -172,7 +175,7 @@ export function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   autoComplete="current-password"
-                  className="w-full pl-10 pr-11 py-3 rounded-xl border border-gray-300 bg-white text-[15px] text-gray-800 outline-none transition-all placeholder:text-gray-400 focus:border-[#72B626] focus:ring-3 focus:ring-[#72B626]/10"
+                  className="w-full pl-10 pr-11 py-3 rounded-xl border border-gray-300 bg-white text-[15px] text-gray-800 outline-none transition-all placeholder:text-gray-400 focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10"
                   style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
                 />
                 <button
@@ -194,7 +197,7 @@ export function LoginPage() {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4.5 h-4.5 appearance-none border-2 border-gray-300 rounded checked:border-[#72B626] checked:bg-[#72B626] transition-all cursor-pointer peer"
+                  className="w-4.5 h-4.5 appearance-none border-2 border-gray-300 rounded checked:border-[var(--brand-green)] checked:bg-[var(--brand-green)] transition-all cursor-pointer peer"
                 />
                 <CheckCircle2 size={12} strokeWidth={3} className="text-white absolute left-0.5 pointer-events-none opacity-0 peer-checked:opacity-100 transition-all" />
               </div>
@@ -230,7 +233,7 @@ export function LoginPage() {
             </button>
           </form>
 
-          <Link to="/forgot-password" className="mt-4 inline-block text-sm font-semibold text-[#4a7f1a] underline">Olvidé mi contraseña</Link>
+          <Link to="/forgot-password" className="mt-4 inline-block text-sm font-semibold text-[var(--brand-green-700)] underline">Olvidé mi contraseña</Link>
           {/* Separador OR */}
           <div className="flex items-center gap-3 mt-6">
             <div className="flex-1 h-px bg-gray-200" />
@@ -243,8 +246,8 @@ export function LoginPage() {
             href={GOOGLE_OAUTH_URL}
             className="flex items-center justify-center gap-3 w-full py-3 rounded-xl border border-gray-300 bg-white text-[14px] font-semibold text-gray-700 mt-3 cursor-pointer transition-all no-underline"
             style={{ textDecoration: 'none' }}
-            onMouseEnter={e => (e.currentTarget.style.borderColor = '#9CA3AF')}
-            onMouseLeave={e => (e.currentTarget.style.borderColor = '#D1D5DB')}
+            onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--neutral-400)')}
+            onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--neutral-300)')}
           >
             <GoogleIcon />
             <span>Continuar con Google</span>
@@ -268,13 +271,13 @@ export function LoginPage() {
       {/* ── Columna Derecha: Ilustración visual ── */}
       <div
         className="hidden lg:flex w-[55%] flex-col items-center justify-center p-16 relative overflow-hidden"
-        style={{ background: '#f7f9f7' }}
+        style={{ background: 'var(--neutral-50)' }}
       >
         {/* Patrón de puntos sutil */}
         <div
           className="absolute inset-0 opacity-20"
           style={{
-            backgroundImage: `radial-gradient(circle, ${GREEN}33 1px, transparent 1px)`,
+            backgroundImage: `radial-gradient(circle, color-mix(in srgb, ${GREEN} 20%, transparent) 1px, transparent 1px)`,
             backgroundSize: '28px 28px',
           }}
         />
@@ -298,7 +301,7 @@ export function LoginPage() {
           <div className="flex flex-col gap-6 my-8">
             <div className="flex items-start gap-4">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white border border-gray-100 shadow-sm shrink-0">
-                <Rocket size={18} className="text-[#72B626]" />
+                <Rocket size={18} className="text-[var(--brand-green)]" />
               </div>
               <div>
                 <h4 className="text-[14px] font-bold text-gray-900">Impulsa proyectos reales</h4>
@@ -307,19 +310,19 @@ export function LoginPage() {
             </div>
             <div className="flex items-start gap-4">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white border border-gray-100 shadow-sm shrink-0">
-                <Shield size={18} className="text-[#72B626]" />
+                <Shield size={18} className="text-[var(--brand-green)]" />
               </div>
               <div>
-                <h4 className="text-[14px] font-bold text-gray-900">Seguridad y Confianza</h4>
+                <h4 className="text-[14px] font-bold text-gray-900">Seguridad y confianza</h4>
                 <p className="text-[12px] text-gray-500 mt-1 leading-relaxed">Verificación de identidad KYC y transacciones auditadas con total transparencia.</p>
               </div>
             </div>
             <div className="flex items-start gap-4">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white border border-gray-100 shadow-sm shrink-0">
-                <TrendingUp size={18} className="text-[#72B626]" />
+                <TrendingUp size={18} className="text-[var(--brand-green)]" />
               </div>
               <div>
-                <h4 className="text-[14px] font-bold text-gray-900">Progreso y Metas</h4>
+                <h4 className="text-[14px] font-bold text-gray-900">Progreso y metas</h4>
                 <p className="text-[12px] text-gray-500 mt-1 leading-relaxed">Accede a métricas transparentes e informes del progreso de tus donaciones.</p>
               </div>
             </div>

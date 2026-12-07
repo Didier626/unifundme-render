@@ -32,24 +32,25 @@ interface Props {
   onSubmitForReview?: (campaignId: string) => void;
   onPublish?: (campaignId: string) => void;
   onDelete?: (campaignId: string) => void;
+  onReturnToDraft?: (campaignId: string) => void;
   onFinalize?: (campaignId: string) => void;
   onPublishUpdate?: (campaignId: string, campaignTitle: string) => void;
   actionCampaignId?: string | null;
 }
 
 const STATUS_CONFIG: Record<string, { dot: string; bg: string; text: string; border: string }> = {
-  published:     { dot: '#22c55e', bg: '#f0fdf4', text: '#15803d', border: '#bbf7d0' },
-  funded:        { dot: '#22c55e', bg: '#f0fdf4', text: '#15803d', border: '#bbf7d0' },
-  partially_funded:{ dot: '#22c55e', bg: '#f0fdf4', text: '#15803d', border: '#bbf7d0' },
-  approved:      { dot: '#22c55e', bg: '#f0fdf4', text: '#15803d', border: '#bbf7d0' },
-  draft:         { dot: '#94a3b8', bg: '#f8fafc', text: '#475569', border: '#e2e8f0' },
-  pending_review:{ dot: '#f59e0b', bg: '#fffbeb', text: '#b45309', border: '#fde68a' },
-  in_review:     { dot: '#f59e0b', bg: '#fffbeb', text: '#b45309', border: '#fde68a' },
-  rejected:      { dot: '#ef4444', bg: '#fef2f2', text: '#b91c1c', border: '#fecaca' },
-  completed:     { dot: '#6366f1', bg: '#eef2ff', text: '#4338ca', border: '#c7d2fe' },
-  failed:        { dot: '#ef4444', bg: '#fef2f2', text: '#b91c1c', border: '#fecaca' },
-  cancelled:     { dot: '#64748b', bg: '#f8fafc', text: '#475569', border: '#e2e8f0' },
-  suspended:     { dot: '#f59e0b', bg: '#fffbeb', text: '#b45309', border: '#fde68a' },
+  published:     { dot: 'var(--brand-green-400)', bg: 'var(--neutral-50)', text: 'var(--brand-green-600)', border: 'var(--brand-green-100)' },
+  funded:        { dot: 'var(--brand-green-400)', bg: 'var(--neutral-50)', text: 'var(--brand-green-600)', border: 'var(--brand-green-100)' },
+  partially_funded:{ dot: 'var(--brand-green-400)', bg: 'var(--neutral-50)', text: 'var(--brand-green-600)', border: 'var(--brand-green-100)' },
+  approved:      { dot: 'var(--brand-green-400)', bg: 'var(--neutral-50)', text: 'var(--brand-green-600)', border: 'var(--brand-green-100)' },
+  draft:         { dot: 'var(--neutral-400)', bg: 'var(--neutral-50)', text: 'var(--neutral-600)', border: 'var(--neutral-200)' },
+  pending_review:{ dot: 'var(--brand-wine-500)', bg: 'var(--neutral-50)', text: 'var(--brand-wine-600)', border: 'var(--brand-wine-300)' },
+  in_review:     { dot: 'var(--brand-wine-500)', bg: 'var(--neutral-50)', text: 'var(--brand-wine-600)', border: 'var(--brand-wine-300)' },
+  rejected:      { dot: 'var(--brand-wine-400)', bg: 'var(--neutral-100)', text: 'var(--brand-wine-500)', border: 'var(--brand-wine-100)' },
+  completed:     { dot: 'var(--brand-green-300)', bg: 'var(--neutral-100)', text: 'var(--brand-green-400)', border: 'var(--brand-green-100)' },
+  failed:        { dot: 'var(--brand-wine-400)', bg: 'var(--neutral-100)', text: 'var(--brand-wine-500)', border: 'var(--brand-wine-100)' },
+  cancelled:     { dot: 'var(--neutral-400)', bg: 'var(--neutral-50)', text: 'var(--neutral-600)', border: 'var(--neutral-200)' },
+  suspended:     { dot: 'var(--brand-wine-500)', bg: 'var(--neutral-50)', text: 'var(--brand-wine-600)', border: 'var(--brand-wine-300)' },
 };
 
 export function CampaignCard({
@@ -59,6 +60,7 @@ export function CampaignCard({
   onPublish,
   onDelete,
   onFinalize,
+  onReturnToDraft,
   onPublishUpdate,
   actionCampaignId,
 }: Props) {
@@ -77,7 +79,8 @@ export function CampaignCard({
   const canSubmit  = isSupportedCampaignType(campaign.campaignType) && campaign.status === 'draft';
   const canPublish = isSupportedCampaignType(campaign.campaignType) && campaign.status === 'approved';
   const canDelete  = campaign.status === 'draft' || campaign.status === 'rejected';
-  const canFinalize= campaign.status === 'published';
+  const canFinalize = ['published', 'partially_funded', 'funded'].includes(campaign.status);
+  const canReturnToDraft = campaign.status === 'approved' && !!campaign.endDate && new Date(campaign.endDate).getTime() <= now;
 
   let daysLeft: number | null = null;
   if (campaign.endDate) {
@@ -87,20 +90,20 @@ export function CampaignCard({
 
   /* --- Banner color gradient by status --- */
   const bannerGradient =
-    campaign.status === 'published'  ? 'linear-gradient(135deg, #1c2b1e 0%, #72B626 60%, #72B626 100%)' :
+    campaign.status === 'published'  ? 'linear-gradient(135deg, var(--neutral-900) 0%, var(--brand-green) 60%, var(--brand-green) 100%)' :
     campaign.status === 'funded' || campaign.status === 'partially_funded'
-                                     ? 'linear-gradient(135deg, #14532d 0%, #16a34a 60%, #10b981 100%)' :
-    campaign.status === 'draft'      ? 'linear-gradient(135deg, #1e293b 0%, #334155 100%)' :
+                                     ? 'linear-gradient(135deg, var(--brand-green-700) 0%, var(--brand-green-500) 60%, var(--brand-green-500) 100%)' :
+    campaign.status === 'draft'      ? 'linear-gradient(135deg, var(--neutral-800) 0%, var(--neutral-700) 100%)' :
     campaign.status === 'pending_review' || campaign.status === 'in_review'
-                                     ? 'linear-gradient(135deg, #78350f 0%, #d97706 100%)' :
-    campaign.status === 'rejected'   ? 'linear-gradient(135deg, #7f1d1d 0%, #dc2626 100%)' :
-    campaign.status === 'completed'  ? 'linear-gradient(135deg, #312e81 0%, #4f46e5 100%)' :
-                                       'linear-gradient(135deg, #1e293b 0%, #72B626 100%)';
+                                     ? 'linear-gradient(135deg, var(--brand-wine-700) 0%, var(--brand-wine-500) 100%)' :
+    campaign.status === 'rejected'   ? 'linear-gradient(135deg, var(--brand-wine-600) 0%, var(--brand-wine-500) 100%)' :
+    campaign.status === 'completed'  ? 'linear-gradient(135deg, var(--brand-green-500) 0%, var(--brand-green-300) 100%)' :
+                                       'linear-gradient(135deg, var(--neutral-800) 0%, var(--brand-green) 100%)';
 
   return (
     <article
       className="group relative bg-white rounded-xl overflow-hidden flex flex-col transition-all duration-200 hover:shadow-md"
-      style={{ border: '1px solid #E5E7EB', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+      style={{ border: '1px solid var(--neutral-200)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
     >
       {/* ── Banner superior estilo "cover photo" ── */}
       <div
@@ -122,7 +125,7 @@ export function CampaignCard({
         {/* Status badge */}
         <div className="absolute top-3 left-3">
           <span
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border backdrop-blur-sm"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black tracking-widest border backdrop-blur-sm"
             style={{ background: statusCfg.bg + 'dd', color: statusCfg.text, borderColor: statusCfg.border }}
           >
             <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: statusCfg.dot }} />
@@ -178,7 +181,7 @@ export function CampaignCard({
 
         {/* Título + descripción */}
         <div>
-          <h3 className="text-[15px] font-bold text-gray-900 leading-snug mb-1 group-hover:text-[#72B626] transition-colors line-clamp-2">
+          <h3 className="text-[15px] font-bold text-gray-900 leading-snug mb-1 group-hover:text-[var(--brand-green)] transition-colors line-clamp-2">
             {campaign.title}
           </h3>
           <p className="text-[13px] text-gray-400 leading-relaxed line-clamp-2">
@@ -189,28 +192,28 @@ export function CampaignCard({
         {/* ── Stats row estilo "métricas de post" ── */}
         <div className="flex items-center gap-3 py-3 border-y border-slate-100">
           <div className="flex-1 text-center">
-            <p className="text-[11px] text-slate-400 font-black uppercase tracking-wider mb-0.5 flex items-center justify-center gap-1">
+            <p className="text-[11px] text-slate-400 font-black tracking-wider mb-0.5 flex items-center justify-center gap-1">
               <TrendingUp size={11} /> Recaudado
             </p>
-            <p className="text-[15px] font-black text-[#72B626]">
+            <p className="text-[15px] font-black text-[var(--brand-green)]">
               {formatCampaignCurrency(campaign.currentAmount, campaign.currency || 'BOB')}
             </p>
           </div>
           <div className="w-px h-8 bg-slate-100" />
           <div className="flex-1 text-center">
-            <p className="text-[11px] text-slate-400 font-black uppercase tracking-wider mb-0.5 flex items-center justify-center gap-1">
+            <p className="text-[11px] text-slate-400 font-black tracking-wider mb-0.5 flex items-center justify-center gap-1">
               <Users size={11} /> Donantes
             </p>
-            <p className="text-[15px] font-black text-[#1c2b1e]">
+            <p className="text-[15px] font-black text-[var(--neutral-900)]">
               {campaign.investorCount ?? 0}
             </p>
           </div>
           <div className="w-px h-8 bg-slate-100" />
           <div className="flex-1 text-center">
-            <p className="text-[11px] text-slate-400 font-black uppercase tracking-wider mb-0.5 flex items-center justify-center gap-1">
+            <p className="text-[11px] text-slate-400 font-black tracking-wider mb-0.5 flex items-center justify-center gap-1">
               <Calendar size={11} /> Días
             </p>
-            <p className="text-[15px] font-black text-[#1c2b1e]">
+            <p className="text-[15px] font-black text-[var(--neutral-900)]">
               {daysLeft !== null ? (daysLeft > 0 ? daysLeft : <span className="text-slate-400">—</span>) : '∞'}
             </p>
           </div>
@@ -220,14 +223,14 @@ export function CampaignCard({
         <div>
           <div className="flex justify-between items-center mb-1.5">
             <span className="text-[12px] text-gray-400">Progreso</span>
-            <span className="text-[12px] font-semibold" style={{ color: '#72B626' }}>{pct}%</span>
+            <span className="text-[12px] font-semibold" style={{ color: 'var(--brand-green)' }}>{pct}%</span>
           </div>
           <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-700"
               style={{
                 width: `${barWidth}%`,
-                background: pct >= 100 ? '#F59E0B' : '#72B626',
+                background: pct >= 100 ? 'var(--brand-wine-500)' : 'var(--brand-green)',
               }}
             />
           </div>
@@ -251,7 +254,7 @@ export function CampaignCard({
                 onClick={() => onPreview(campaign)}
                 disabled={busy}
               >
-                <Eye size={15} /> Vista Previa
+                <Eye size={15} /> Vista previa
               </button>
             )}
 
@@ -262,20 +265,27 @@ export function CampaignCard({
                 disabled={busy}
                 onClick={() => onSubmitForReview(campaign.id)}
               >
-                <Send size={15} /> {busy ? 'Enviando…' : 'Enviar a Revisión'}
+                <Send size={15} /> {busy ? 'Enviando…' : 'Enviar a revisión'}
               </button>
             )}
 
             {/* Publicar */}
-            {canPublish && onPublish && (
+            {canPublish && !canReturnToDraft && onPublish && (
               <button
                 className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-white font-bold text-[13px] transition-all active:scale-95 shadow-md shadow-emerald-200"
                 disabled={busy}
                 onClick={() => onPublish(campaign.id)}
-                style={{ background: 'linear-gradient(135deg, #72B626, #72B626)' }}
+                style={{ background: 'linear-gradient(135deg, var(--brand-green), var(--brand-green))' }}
               >
-                <Rocket size={15} /> {busy ? 'Publicando…' : 'Publicar Campaña'}
+                <Rocket size={15} /> {busy ? 'Publicando…' : 'Publicar campaña'}
                 <ChevronRight size={15} />
+              </button>
+            )}
+
+            {canReturnToDraft && onReturnToDraft && (
+              <button type="button" disabled={busy} onClick={() => onReturnToDraft(campaign.id)}
+                className="w-full py-2.5 rounded-xl bg-amber-50 text-amber-900 font-bold text-[13px] border border-amber-200">
+                Devolver a borrador para corregir fecha
               </button>
             )}
 
@@ -286,27 +296,27 @@ export function CampaignCard({
                 disabled={busy}
                 onClick={() => setShowDeleteConfirm(true)}
               >
-                <Trash2 size={15} /> {busy ? 'Eliminando…' : 'Eliminar Campaña'}
+                <Trash2 size={15} /> {busy ? 'Eliminando…' : 'Eliminar campaña'}
               </button>
             )}
 
-            {/* Publicar Novedad */}
+            {/* Publicar novedad */}
             {campaign.status === 'published' && onPublishUpdate && (
               <button
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#72B626]/10 text-[#72B626] border border-[#72B626]/25 font-bold text-[13px] transition-all active:scale-95 shadow-sm hover:bg-[#72B626]/20 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[var(--brand-green)]/10 text-[var(--brand-green)] border border-[var(--brand-green)]/25 font-bold text-[13px] transition-all active:scale-95 shadow-sm hover:bg-[var(--brand-green)]/20 cursor-pointer"
                 onClick={() => onPublishUpdate(campaign.id, campaign.title)}
               >
-                <Send size={14} /> Publicar Novedad
+                <Send size={14} /> Publicar novedad
               </button>
             )}
 
             {/* Compartir campaña activa */}
             {campaign.status === 'published' && (
               <button
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#72B626]/10 text-[#72B626] border border-[#72B626]/25 font-bold text-[13px] transition-all active:scale-95 shadow-sm hover:bg-[#72B626]/20 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[var(--brand-green)]/10 text-[var(--brand-green)] border border-[var(--brand-green)]/25 font-bold text-[13px] transition-all active:scale-95 shadow-sm hover:bg-[var(--brand-green)]/20 cursor-pointer"
                 onClick={() => setShowShareModal(true)}
               >
-                <Share2 size={14} /> Compartir Campaña
+                <Share2 size={14} /> Compartir campaña
               </button>
             )}
 
@@ -317,13 +327,13 @@ export function CampaignCard({
                 disabled={busy}
                 onClick={() => setShowFinalizeConfirm(true)}
               >
-                <Flag size={15} /> {busy ? 'Finalizando…' : 'Finalizar Campaña'}
+                <Flag size={15} /> {busy ? 'Finalizando…' : 'Finalizar campaña'}
               </button>
             )}
           </div>
         )}
 
-        {/* ── Confirmación inline para Eliminar Campaña ── */}
+        {/* ── Confirmación inline para Eliminar campaña ── */}
         {showDeleteConfirm && (
           <div className="mt-auto rounded-2xl overflow-hidden border border-red-200 bg-red-50 animate-[fadeSlideIn_0.25s_ease]">
             <div className="flex items-start gap-3 p-4 border-b border-red-200">
@@ -355,7 +365,7 @@ export function CampaignCard({
           </div>
         )}
 
-        {/* ── Confirmación inline para Finalizar Campaña ── */}
+        {/* ── Confirmación inline para Finalizar campaña ── */}
         {showFinalizeConfirm && (
           <div className="mt-auto rounded-2xl overflow-hidden border border-amber-200 bg-amber-50 animate-[fadeSlideIn_0.25s_ease]">
             <div className="flex items-start gap-3 p-4 border-b border-amber-200">
@@ -398,14 +408,14 @@ export function CampaignCard({
         className="h-[3px] w-full mt-auto"
         style={{
           background: campaign.status === 'published'
-            ? 'linear-gradient(90deg, #72B626, #72B626)'
+            ? 'linear-gradient(90deg, var(--brand-green), var(--brand-green))'
             : campaign.status === 'draft'
-            ? '#e2e8f0'
+            ? 'var(--neutral-200)'
             : campaign.status === 'pending_review' || campaign.status === 'in_review'
-            ? '#f59e0b'
+            ? 'var(--brand-wine-500)'
             : campaign.status === 'rejected'
-            ? '#ef4444'
-            : '#e2e8f0',
+            ? 'var(--brand-wine-400)'
+            : 'var(--neutral-200)',
         }}
       />
       {showShareModal && (

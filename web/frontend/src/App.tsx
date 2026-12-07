@@ -1,5 +1,7 @@
+import { administrativeRole, administrativeDestination } from './utils/administrativeAccount.ts';
 import { lazy } from 'react';
 import { AsyncContent } from './components/AsyncContent.tsx';
+import { NotificationActionNotice } from './components/NotificationActionNotice.tsx';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 const LoginPage = lazy(() =>
   import('./pages/LoginPage').then((module) => ({ default: module.LoginPage })),
@@ -77,6 +79,16 @@ const OAuthCallbackPage = lazy(() =>
 const AccountSettingsPage = lazy(() =>
   import('./pages/AccountSettingsPage').then((module) => ({ default: module.AccountSettingsPage })),
 );
+const SavedCampaignsPage = lazy(() =>
+  import('./pages/SavedCampaignsPage').then(module => ({ default: module.SavedCampaignsPage })),
+);
+const CampaignInvitationsPage = lazy(() =>
+  import('./pages/CampaignInvitationsPage').then(module => ({ default: module.CampaignInvitationsPage })),
+);
+const CampaignTeamPage = lazy(() =>
+  import('./pages/CampaignTeamPage').then(module => ({ default: module.CampaignTeamPage })),
+);
+const SharedCampaignsPage = lazy(() => import('./pages/SharedCampaignsPage').then(module => ({ default: module.SharedCampaignsPage })));
 const NotificationsPage = lazy(() =>
   import('./pages/NotificationsPage').then((module) => ({ default: module.NotificationsPage })),
 );
@@ -91,6 +103,10 @@ const EmailVerificationPage = lazy(() =>
   })),
 );
 
+const AdminProfilePage = lazy(() => import('./pages/admin/AdminProfilePage').then(module => ({ default: module.AdminProfilePage })));
+const AdminAccountSettingsPage = lazy(() => import('./pages/admin/AdminAccountSettingsPage').then(module => ({ default: module.AdminAccountSettingsPage })));
+const AdminNotificationsPage = lazy(() => import('./pages/admin/AdminNotificationsPage').then(module => ({ default: module.AdminNotificationsPage })));
+
 // Guard simple: si no hay token, redirige a login con la ruta previa en el estado
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const token = localStorage.getItem('accessToken');
@@ -104,9 +120,19 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 
 function AppRoutes() {
   const location = useLocation();
+  const destination = administrativeDestination(location.pathname);
+  if (destination) return <Navigate to={destination} replace />;
+  const storedRole = localStorage.getItem('userRole');
+  if (!administrativeRole() && localStorage.getItem('accessToken') && ['investor', 'entrepreneur'].includes(storedRole || '')
+    && (location.pathname === '/admin' || location.pathname.startsWith('/admin/') || location.pathname === '/superadmin')) {
+    return <Navigate to={storedRole === 'entrepreneur' ? '/entrepreneur-profile' : '/dashboard'} replace />;
+  }
   return (
     <AsyncContent key={location.pathname}>
       <Routes>
+        <Route path="/admin/profile" element={<PrivateRoute><AdminProfilePage /></PrivateRoute>} />
+        <Route path="/admin/account-settings" element={<PrivateRoute><AdminAccountSettingsPage /></PrivateRoute>} />
+        <Route path="/admin/notifications" element={<PrivateRoute><AdminNotificationsPage /></PrivateRoute>} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<PasswordRecoveryPage />} />
         <Route path="/reset-password" element={<PasswordRecoveryPage reset />} />
@@ -114,6 +140,10 @@ function AppRoutes() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/auth/callback" element={<OAuthCallbackPage />} />
         <Route path="/explore" element={<ExploreCampaignsPage />} />
+        <Route path="/saved-campaigns" element={<PrivateRoute><SavedCampaignsPage /></PrivateRoute>} />
+        <Route path="/campaign-invitations" element={<PrivateRoute><CampaignInvitationsPage /></PrivateRoute>} />
+        <Route path="/campaign-team/:campaignId" element={<PrivateRoute><CampaignTeamPage /></PrivateRoute>} />
+        <Route path="/shared-campaigns" element={<PrivateRoute><SharedCampaignsPage /></PrivateRoute>} />
         <Route path="/donatok" element={<PitchFeedPage />} />
         <Route path="/campaign/:id" element={<CampaignDetailPage />} />
         <Route
@@ -246,6 +276,7 @@ function AppRoutes() {
 function App() {
   return (
     <BrowserRouter>
+      <NotificationActionNotice />
       <AppRoutes />
     </BrowserRouter>
   );

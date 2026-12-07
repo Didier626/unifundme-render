@@ -86,10 +86,10 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
 
   // Reusable Input styles for a premium capulse look
   const inputClassName = "w-full bg-gray-50/50 border border-gray-200/80 rounded-xl px-4 py-3 text-gray-800 font-medium transition-all duration-300 focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-blue-500/20 focus:border-blue-500 hover:bg-white placeholder:font-normal placeholder:text-gray-400";
-  const labelClassName = "block text-[0.8rem] font-bold text-gray-600 uppercase tracking-wider mb-2 ml-1";
+  const labelClassName = "block text-[0.8rem] font-bold text-gray-600 tracking-wider mb-2 ml-1";
   
   // Reusable Container
-  const cardClassName = "bg-white/90 backdrop-blur-3xl rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-white/60 p-6 md:p-8 mb-6 transition-all duration-300";
+  const cardClassName = "bg-white/90 backdrop-blur-3xl rounded-2xl shadow-[0_8px_30px_color-mix(in_srgb,var(--neutral-black)_4%,transparent)] border border-white/60 p-6 md:p-8 mb-6 transition-all duration-300";
   
   // Sections definitions
   const renderBasicInfo = () => {
@@ -97,9 +97,9 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
     return (
       <div className={cardClassName}>
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">Información Básica</h2>
+          <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">Información básica</h2>
           {!isEditing && (
-            <button onClick={() => setEditSection('basic')} className="text-sm font-semibold text-[#1a56db] hover:bg-blue-50 px-4 py-2 rounded-xl transition-all duration-300 active:scale-95">
+            <button onClick={() => setEditSection('basic')} className="text-sm font-semibold text-[var(--brand-green-400)] hover:bg-blue-50 px-4 py-2 rounded-xl transition-all duration-300 active:scale-95">
               Editar sección
             </button>
           )}
@@ -125,7 +125,7 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
             </div>
             <div className="col-span-1 md:col-span-2 flex justify-end gap-3 mt-4 border-t border-gray-100 pt-6">
               {!isNew && <button type="button" onClick={() => handleCancelSection()} className="px-6 py-2.5 text-sm font-bold text-gray-600 bg-gray-100/80 hover:bg-gray-200 rounded-xl transition-all duration-300 active:scale-95">Cancelar</button>}
-              <button type="button" onClick={() => handleSaveSection()} disabled={saving} className="px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[#1a56db] to-blue-600 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgb(26,86,219,0.3)] rounded-xl transition-all duration-300 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0">
+              <button type="button" onClick={() => handleSaveSection()} disabled={saving} className="px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[var(--brand-green-400)] to-blue-600 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--brand-green-400)_30%,transparent)] rounded-xl transition-all duration-300 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0">
                 {saving ? 'Guardando...' : 'Guardar cambios'}
               </button>
             </div>
@@ -155,9 +155,9 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
     return (
       <div className={cardClassName}>
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">Empresa / Proyecto</h2>
+          <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">Empresa / proyecto</h2>
           {!isEditing && (
-            <button onClick={() => setEditSection('company')} className="text-sm font-semibold text-[#1a56db] hover:bg-blue-50 px-4 py-2 rounded-xl transition-all duration-300 active:scale-95">
+            <button onClick={() => setEditSection('company')} className="text-sm font-semibold text-[var(--brand-green-400)] hover:bg-blue-50 px-4 py-2 rounded-xl transition-all duration-300 active:scale-95">
               Editar sección
             </button>
           )}
@@ -166,14 +166,14 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
         {isEditing ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="col-span-1 md:col-span-2">
-              <label className={labelClassName}>Nombre de la Empresa</label>
+              <label className={labelClassName}>Nombre de la empresa</label>
               <div className="relative">
                  <input type="text" name="companyName" value={formData.companyName} onChange={handleChange} className={`${inputClassName} pl-11`} placeholder="Ingresa el nombre de tu negocio/startup" />
                  <svg className="w-5 h-5 absolute left-4 top-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
               </div>
             </div>
             <div>
-              <label className={labelClassName}>Sitio Web</label>
+              <label className={labelClassName}>Sitio web</label>
               <div className="relative">
                  <input type="url" name="website" value={formData.website} onChange={handleChange} placeholder="https://" className={`${inputClassName} pl-11`} />
                  <svg className="w-5 h-5 absolute left-4 top-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
@@ -188,7 +188,7 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
             </div>
             <div className="col-span-1 md:col-span-2 flex justify-end gap-3 mt-4 border-t border-gray-100 pt-6">
               <button type="button" onClick={() => handleCancelSection()} className="px-6 py-2.5 text-sm font-bold text-gray-600 bg-gray-100/80 hover:bg-gray-200 rounded-xl transition-all duration-300 active:scale-95">Cancelar</button>
-              <button type="button" onClick={() => handleSaveSection()} disabled={saving} className="px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[#1a56db] to-blue-600 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgb(26,86,219,0.3)] rounded-xl transition-all duration-300 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0">
+              <button type="button" onClick={() => handleSaveSection()} disabled={saving} className="px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[var(--brand-green-400)] to-blue-600 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--brand-green-400)_30%,transparent)] rounded-xl transition-all duration-300 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0">
                 {saving ? 'Guardando...' : 'Guardar empresa'}
               </button>
             </div>
@@ -201,11 +201,11 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
             </div>
             <div>
               <p className={labelClassName}>Sitio web</p>
-              {profile?.website ? <a href={profile.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-bold text-[#1a56db] hover:text-blue-700 transition-colors uppercase text-sm tracking-wide bg-blue-50/50 px-3 py-1.5 rounded-lg">{profile.website} <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg></a> : <p className="text-gray-400 italic font-medium">No especificado</p>}
+              {profile?.website ? <a href={profile.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-bold text-[var(--brand-green-400)] hover:text-blue-700 transition-colors text-sm tracking-wide bg-blue-50/50 px-3 py-1.5 rounded-lg">{profile.website} <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg></a> : <p className="text-gray-400 italic font-medium">No especificado</p>}
             </div>
             <div>
               <p className={labelClassName}>LinkedIn</p>
-              {profile?.linkedinUrl ? <a href={profile.linkedinUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-bold text-[#1a56db] hover:text-blue-700 transition-colors uppercase text-sm tracking-wide bg-blue-50/50 px-3 py-1.5 rounded-lg">Ver perfil profesional <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg></a> : <p className="text-gray-400 italic font-medium">No especificado</p>}
+              {profile?.linkedinUrl ? <a href={profile.linkedinUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-bold text-[var(--brand-green-400)] hover:text-blue-700 transition-colors text-sm tracking-wide bg-blue-50/50 px-3 py-1.5 rounded-lg">Ver perfil profesional <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg></a> : <p className="text-gray-400 italic font-medium">No especificado</p>}
             </div>
           </div>
         )}
@@ -218,9 +218,9 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
     return (
       <div className={cardClassName}>
         <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">Ubicación de Operaciones</h2>
+          <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">Ubicación de operaciones</h2>
           {!isEditing && (
-            <button onClick={() => setEditSection('location')} className="text-sm font-semibold text-[#1a56db] hover:bg-blue-50 px-4 py-2 rounded-xl transition-all duration-300 active:scale-95">
+            <button onClick={() => setEditSection('location')} className="text-sm font-semibold text-[var(--brand-green-400)] hover:bg-blue-50 px-4 py-2 rounded-xl transition-all duration-300 active:scale-95">
               Editar sección
             </button>
           )}
@@ -229,7 +229,7 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
         {isEditing ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="col-span-1 md:col-span-2">
-              <label className={labelClassName}>Avenida / Calle</label>
+              <label className={labelClassName}>Avenida / calle</label>
               <input type="text" name="addressLine" value={formData.addressLine} onChange={handleChange} className={inputClassName} placeholder="Dirección principal" />
             </div>
             <div>
@@ -237,7 +237,7 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
               <input type="text" name="city" value={formData.city} onChange={handleChange} className={inputClassName} />
             </div>
             <div>
-              <label className={labelClassName}>Provincia / Estado</label>
+              <label className={labelClassName}>Provincia / estado</label>
               <input type="text" name="state" value={formData.state} onChange={handleChange} className={inputClassName} />
             </div>
             <div>
@@ -245,12 +245,12 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
               <input type="text" name="country" value={formData.country} onChange={handleChange} className={inputClassName} />
             </div>
             <div>
-              <label className={labelClassName}>Código Postal</label>
+              <label className={labelClassName}>Código postal</label>
               <input type="text" name="postalCode" value={formData.postalCode} onChange={handleChange} className={inputClassName} />
             </div>
             <div className="col-span-1 md:col-span-2 flex justify-end gap-3 mt-4 border-t border-gray-100 pt-6">
               <button type="button" onClick={() => handleCancelSection()} className="px-6 py-2.5 text-sm font-bold text-gray-600 bg-gray-100/80 hover:bg-gray-200 rounded-xl transition-all duration-300 active:scale-95">Cancelar</button>
-              <button type="button" onClick={() => handleSaveSection()} disabled={saving} className="px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[#1a56db] to-blue-600 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgb(26,86,219,0.3)] rounded-xl transition-all duration-300 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0">
+              <button type="button" onClick={() => handleSaveSection()} disabled={saving} className="px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[var(--brand-green-400)] to-blue-600 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--brand-green-400)_30%,transparent)] rounded-xl transition-all duration-300 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0">
                 {saving ? 'Guardando...' : 'Guardar ubicación'}
               </button>
             </div>
@@ -258,15 +258,15 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-y-6">
             <div className="col-span-1 md:col-span-2">
-              <p className={labelClassName}>Dirección Física</p>
+              <p className={labelClassName}>Dirección física</p>
               <p className="font-semibold text-gray-900 text-lg">{profile?.addressLine || <span className="text-gray-400 italic">No especificado</span>}</p>
             </div>
             <div>
-              <p className={labelClassName}>Ciudad, Estado</p>
+              <p className={labelClassName}>Ciudad, estado</p>
               <p className="font-semibold text-gray-900 text-lg">{profile?.city ? `${profile.city}, ${profile.state}` : <span className="text-gray-400 italic">No especificado</span>}</p>
             </div>
             <div>
-              <p className={labelClassName}>País • Postal</p>
+              <p className={labelClassName}>País • postal</p>
               <p className="font-semibold text-gray-900 text-lg">
                 {profile?.country ? profile.country : <span className="text-gray-400 italic">No especificado</span>}
                 {profile?.postalCode && <span className="text-gray-500 ml-2 font-mono bg-gray-100 px-2 py-1 rounded-md text-sm">{profile.postalCode}</span>}
@@ -284,7 +284,7 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
       <div className={cardClassName}>
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
-            Datos Bancarios
+            Datos bancarios
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-green-100 ring-2 ring-white shadow-sm">
                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-green-600" viewBox="0 0 20 20" fill="currentColor">
                  <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
@@ -292,7 +292,7 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
             </span>
           </h2>
           {!isEditing && (
-            <button onClick={() => setEditSection('banking')} className="text-sm font-semibold text-[#1a56db] hover:bg-blue-50 px-4 py-2 rounded-xl transition-all duration-300 active:scale-95">
+            <button onClick={() => setEditSection('banking')} className="text-sm font-semibold text-[var(--brand-green-400)] hover:bg-blue-50 px-4 py-2 rounded-xl transition-all duration-300 active:scale-95">
               Editar sección
             </button>
           )}
@@ -301,7 +301,7 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
         {isEditing ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label className={labelClassName}>Entidad Bancaria</label>
+              <label className={labelClassName}>Entidad bancaria</label>
               <input type="text" name="bankName" value={formData.bankName} onChange={handleChange} className={inputClassName} placeholder="Nombre del banco" />
             </div>
             <div>
@@ -310,7 +310,7 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
             </div>
             <div className="col-span-1 md:col-span-2 flex justify-end gap-3 mt-4 border-t border-gray-100 pt-6">
               <button type="button" onClick={() => handleCancelSection()} className="px-6 py-2.5 text-sm font-bold text-gray-600 bg-gray-100/80 hover:bg-gray-200 rounded-xl transition-all duration-300 active:scale-95">Cancelar</button>
-              <button type="button" onClick={() => handleSaveSection()} disabled={saving} className="px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[#1a56db] to-blue-600 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgb(26,86,219,0.3)] rounded-xl transition-all duration-300 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0">
+              <button type="button" onClick={() => handleSaveSection()} disabled={saving} className="px-6 py-2.5 text-sm font-bold text-white bg-gradient-to-r from-[var(--brand-green-400)] to-blue-600 hover:-translate-y-0.5 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--brand-green-400)_30%,transparent)] rounded-xl transition-all duration-300 active:translate-y-0 disabled:opacity-70 disabled:hover:translate-y-0">
                  {saving ? 'Validando...' : 'Guardar y proteger'}
               </button>
             </div>
@@ -353,7 +353,7 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
             )}
           </div>
           <div>
-            <h3 className="text-lg font-bold text-gray-900">{profile?.identityVerified ? 'Identidad Certificada Oficialmente' : 'Verificación Pendiente'}</h3>
+            <h3 className="text-lg font-bold text-gray-900">{profile?.identityVerified ? 'Identidad certificada oficialmente' : 'Verificación pendiente'}</h3>
             <p className="text-[0.95rem] font-medium text-gray-500 mt-1 max-w-xl">
               {profile?.identityVerified && profile?.identityVerifiedAt 
                 ? `Tus documentos fueron aprobados en nuestra red confirmada con fecha del ${new Date(profile.identityVerifiedAt).toLocaleDateString()}. Puedes operar al 100%. ` 
@@ -365,9 +365,9 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
             <div className="sm:ml-auto shrink-0">
                <button 
                  onClick={() => setShowKycModal(true)}
-                 className="px-6 py-3 text-sm font-bold text-gray-800 bg-yellow-400 hover:bg-yellow-500 rounded-xl transition-all duration-300 shadow-[0_8px_20px_rgb(250,204,21,0.3)] hover:-translate-y-0.5 active:translate-y-0 focus:ring-4 focus:ring-yellow-400/20"
+                 className="px-6 py-3 text-sm font-bold text-gray-800 bg-yellow-400 hover:bg-yellow-500 rounded-xl transition-all duration-300 shadow-[0_8px_20px_color-mix(in_srgb,var(--brand-wine-400)_30%,transparent)] hover:-translate-y-0.5 active:translate-y-0 focus:ring-4 focus:ring-yellow-400/20"
                >
-                 Iniciar Proceso
+                 Iniciar proceso
                </button>
             </div>
           )}
@@ -375,7 +375,7 @@ export function EntrepreneurProfileForm({ profile, saving, isNew, onSubmit, acti
           {profile?.kycStatus === 'pending' && (
              <div className="sm:ml-auto shrink-0">
                <span className="px-6 py-3 text-sm font-bold text-yellow-800 bg-yellow-100 rounded-xl border border-yellow-200">
-                 En Revisión...
+                 En revisión...
                </span>
              </div>
           )}

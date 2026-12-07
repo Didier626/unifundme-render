@@ -8,7 +8,7 @@
     "build": "tsc -b frontend/tsconfig.json && vite build",
     "postbuild": "node -e \"require('node:fs').rmSync('public/hot', { force: true })\"",
     "lint": "npm --prefix frontend run lint",
-    "test": "node --test \"frontend/tests/*.test.mjs\"",
+    "test": "node --test --test-force-exit --test-concurrency=1 --test-timeout=60000 \"frontend/tests/*.test.mjs\"",
     "bundle:report": "node scripts/bundle-report.mjs",
     "bundle:check": "node scripts/bundle-report.mjs --check",
     "legacy:export": "node scripts/export-legacy.cjs",

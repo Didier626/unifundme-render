@@ -19,12 +19,13 @@ const shellModule = new URL('./__landing_shell.mjs', import.meta.url).href;
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (shells.some(name => specifier.endsWith('/'+name))) return { url: shellModule, shortCircuit: true };
-    if (['/public-campaigns.api', '/categories.api', '/image.utils', '/campaignDonors'].some(path => specifier.endsWith(path))) return nextResolve(specifier + '.ts', context);
+    if (['/public-campaigns.api', '/categories.api', '/image.utils', '/campaignDonors', '/apiError'].some(path => specifier.endsWith(path))) return nextResolve(specifier + '.ts', context);
+    if (specifier.endsWith('/RequestErrorNotice')) return nextResolve(specifier + '.tsx', context);
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
     if (url === shellModule) return { format: 'module', shortCircuit: true, source: shells.map(name => `export function ${name}() { return null; }`).join('\n') };
-    if (!url.endsWith('/LandingPage.tsx')) return nextLoad(url, context);
+    if (!['/LandingPage.tsx', '/RequestErrorNotice.tsx'].some(path => url.endsWith(path))) return nextLoad(url, context);
     return { format: 'module', shortCircuit: true, source: ts.transpileModule(readFileSync(new URL(url), 'utf8'), {
       compilerOptions: { module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2023 },
     }).outputText };

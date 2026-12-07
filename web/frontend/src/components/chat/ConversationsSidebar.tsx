@@ -185,7 +185,7 @@ export function ConversationsSidebar({
                       </div>
 
                       {conv.campaignTitle && (
-                        <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide truncate mb-0.5">
+                        <p className="text-[10px] font-bold text-emerald-600 tracking-wide truncate mb-0.5">
                           {conv.campaignTitle}
                         </p>
                       )}

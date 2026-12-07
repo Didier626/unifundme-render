@@ -6,6 +6,7 @@ use App\Models\Notification;
 use App\Services\ActivityMailChannel;
 use App\Support\Api;
 use App\Support\NotificationCategories;
+use App\Support\NotificationDestination;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -24,7 +25,7 @@ class NotificationController extends Controller
             'channel' => $n->channel,
             'isRead' => (bool) $n->is_read,
             'readAt' => $n->read_at?->toIso8601String(),
-            'actionUrl' => $n->action_url,
+            'actionUrl' => NotificationDestination::forNotification($n),
             'referenceType' => $n->reference_type,
             'referenceId' => $n->reference_id,
             'data' => $n->data ?? [],
@@ -65,18 +66,20 @@ class NotificationController extends Controller
         }
 
         $unreadCount = Notification::where('user_id', $userId)->where('is_read', false)->count();
+        $totalCount = Notification::where('user_id', $userId)->count();
 
         $page = max(1, (int) $r->input('page', 1));
         $perPage = min(100, max(1, (int) $r->input('perPage', $r->input('limit', 20))));
         $total = (clone $q)->count();
         $totalPages = max(1, (int) ceil($total / $perPage));
 
-        $notifications = $q->latest()->orderByDesc('id')->forPage($page, $perPage)->get()
+        $notifications = $q->with('campaign')->latest()->orderByDesc('id')->forPage($page, $perPage)->get()
             ->map(fn ($n) => $this->notificationData($n));
 
         return Api::ok([
             'notifications' => $notifications,
             'unreadCount' => $unreadCount,
+            'totalCount' => $totalCount,
             'total' => $total,
             'page' => $page,
             'perPage' => $perPage,

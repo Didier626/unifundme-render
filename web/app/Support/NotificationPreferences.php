@@ -13,6 +13,8 @@ class NotificationPreferences
             'campaign_draft', 'campaign_pending_review', 'campaign_in_review', 'campaign_approved',
             'campaign_rejected', 'campaign_published', 'campaign_partially_funded', 'campaign_funded',
             'campaign_completed', 'campaign_failed', 'campaign_cancelled', 'campaign_suspended',
+            'campaign_closing_reminder',
+            'campaign_team_invitation',
         ],
         'milestoneUpdates' => ['milestone_completed', 'campaign_update'],
     ];

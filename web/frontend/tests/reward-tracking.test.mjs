@@ -16,7 +16,7 @@ const { createRoot } = await import('react-dom/client');
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.endsWith('/ProgressBar')) return nextResolve(specifier + '.tsx', context);
-    if (['/rewardTracking', '/image.utils', '/investor.api'].some(path => specifier.endsWith(path))) return nextResolve(specifier + '.ts', context);
+    if (['/rewardTracking', '/image.utils', '/investor.api', '/apiError'].some(path => specifier.endsWith(path))) return nextResolve(specifier + '.ts', context);
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
@@ -58,12 +58,12 @@ const click = async label => act(async () => {
 test('actual fulfillment states are displayed and direct donations do not become reward cards', async () => {
   await render(['pending', 'processing', 'shipped', 'delivered', 'cancelled', null].map(status => investment(status)).concat(direct));
   assert.equal(container.querySelectorAll('h3').length, 6);
-  for (const text of ['En Espera de Producción', 'En Preparación / Empaque', 'En Camino / Despachada', 'Entregada con Éxito', 'Recompensa Cancelada', 'Sin seguimiento disponible']) assert.ok(container.textContent.includes(text), text);
+  for (const text of ['En espera de producción', 'En preparación / empaque', 'En camino / despachada', 'Entregada con éxito', 'Recompensa cancelada', 'Sin seguimiento disponible']) assert.ok(container.textContent.includes(text), text);
 });
 
 test('shipment, delivery and cancellation filters show tracking without fictional future phases', async () => {
   await render(['pending', 'shipped', 'delivered', 'cancelled'].map(status => investment(status)));
-  await click('En Camino');
+  await click('En camino');
   assert.equal(container.querySelector('h3').textContent, 'Recompensa shipped');
   assert.match(container.textContent, /TRACK-123|Enviado el/);
   assert.equal(container.querySelector('a[href="https://carrier.example/track/123"]').textContent.trim(), 'Rastrear paquete');
@@ -74,14 +74,14 @@ test('shipment, delivery and cancellation filters show tracking without fictiona
   assert.equal(container.querySelector('h3').textContent, 'Recompensa cancelled');
   const card = container.querySelector('h3').parentElement.parentElement;
   assert.match(card.textContent, /entrega de esta recompensa está cancelada/);
-  assert.doesNotMatch(card.textContent, /Producción y Empaque|Despacho \/ Envío|En Espera de Producción/);
+  assert.doesNotMatch(card.textContent, /Producción y empaque|Despacho \/ Envío|En espera de producción/);
 });
 
 test('missing or unknown claim status is not presented as pending and absent dates stay absent', async () => {
   await render([investment(null), investment('future_state')]);
   assert.equal(container.querySelectorAll('h3').length, 2);
-  assert.doesNotMatch(container.textContent, /En Espera de Producción|Enviado el|Entregado el/);
-  await click('En Espera');
+  assert.doesNotMatch(container.textContent, /En espera de producción|Enviado el|Entregado el/);
+  await click('En espera');
   assert.match(container.textContent, /No hay recompensas que coincidan/);
   await click('Sin seguimiento');
   assert.equal(container.querySelectorAll('h3').length, 2);
@@ -90,6 +90,8 @@ test('missing or unknown claim status is not presented as pending and absent dat
 test('claim identifiers determine reward presence and tracking links only allow HTTP or HTTPS', () => {
   assert.equal(hasInvestmentReward(direct), false);
   assert.equal(hasInvestmentReward({ ...investment('pending'), rewardTitle: 'Aporte Directo' }), true);
+  assert.equal(hasInvestmentReward({ rewardTitle: 'Aporte Directo' }), false);
+  assert.equal(hasInvestmentReward({ rewardTitle: 'Recompensa de campaña' }), true);
   assert.equal(hasInvestmentReward({ ...investment('delivered'), rewardTierId: null, rewardTitle: null }), true);
   assert.equal(rewardTrackingStatus(null), 'unknown');
   assert.equal(rewardTrackingStatus('future_state'), 'unknown');
@@ -111,7 +113,7 @@ test('the contributions history labels cancelled rewards correctly and preserves
 test('a claim remains visible even when the reward title no longer exists', async () => {
   await render([{ ...investment('delivered'), rewardTierId: null, rewardTitle: null }]);
   assert.match(container.textContent, /Recompensa asociada al aporte/);
-  assert.match(container.textContent, /Entregada con Éxito/);
+  assert.match(container.textContent, /Entregada con éxito/);
 });
 
 test('loading and a direct-only history do not invent pending rewards', async () => {
@@ -120,5 +122,5 @@ test('loading and a direct-only history do not invent pending rewards', async ()
   assert.doesNotMatch(container.textContent, /Recompensa shipped/);
   await render([direct]);
   assert.match(container.textContent, /No tienes recompensas reclamadas/);
-  assert.doesNotMatch(container.textContent, /En Espera de Producción/);
+  assert.doesNotMatch(container.textContent, /En espera de producción/);
 });

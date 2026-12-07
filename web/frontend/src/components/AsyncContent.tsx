@@ -22,7 +22,7 @@ class ContentErrorBoundary extends Component<{ children: ReactNode }, { failed: 
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-6 rounded-xl bg-[#72B626] px-5 py-3 font-bold text-white"
+            className="mt-6 rounded-xl bg-[var(--brand-green)] px-5 py-3 font-bold text-white"
           >
             Recargar página
           </button>
@@ -55,7 +55,7 @@ export function AsyncContent({
           >
             <span
               aria-hidden="true"
-              className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-[#72B626]"
+              className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-[var(--brand-green)]"
             />
             <p>{label}</p>
           </div>

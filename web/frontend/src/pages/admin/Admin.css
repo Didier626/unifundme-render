@@ -3,15 +3,15 @@
 .admin-layout {
   display: flex;
   min-height: 100vh;
-  background-color: #0c0e12;
-  color: #f1f5f9;
+  background-color: var(--neutral-950);
+  color: var(--neutral-100);
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
 .admin-sidebar {
   width: 260px;
-  background: linear-gradient(180deg, #121820 0%, #0a0d12 100%);
-  border-right: 1px solid #1e293b;
+  background: linear-gradient(180deg, var(--neutral-900) 0%, var(--neutral-950) 100%);
+  border-right: 1px solid var(--neutral-800);
   display: flex;
   flex-direction: column;
   padding: 2rem 1.5rem;
@@ -22,12 +22,12 @@
 .admin-sidebar-header {
   font-size: 1.5rem;
   font-weight: 700;
-  color: #3b82f6;
+  color: var(--brand-green-300);
   margin-bottom: 3rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  text-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+  text-shadow: 0 0 20px color-mix(in srgb,var(--brand-green-300) 40%,transparent);
 }
 
 .admin-sidebar-nav {
@@ -40,7 +40,7 @@
 .admin-nav-item {
   padding: 0.875rem 1.25rem;
   border-radius: 12px;
-  color: #94a3b8;
+  color: var(--neutral-300);
   text-decoration: none;
   font-weight: 500;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -50,8 +50,8 @@
 }
 
 .admin-nav-item:hover, .admin-nav-item.active {
-  background: rgba(59, 130, 246, 0.1);
-  color: #60a5fa;
+  background: color-mix(in srgb,var(--brand-green-300) 10%,transparent);
+  color: var(--brand-green-300);
   transform: translateX(4px);
 }
 
@@ -64,9 +64,9 @@
 
 .admin-header {
   height: 72px;
-  background: rgba(18, 24, 32, 0.6);
+  background: color-mix(in srgb,var(--neutral-900) 60%,transparent);
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--neutral-800);
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -91,8 +91,8 @@
 }
 
 .stat-card {
-  background: linear-gradient(145deg, #161e29 0%, #10151c 100%);
-  border: 1px solid #1e293b;
+  background: linear-gradient(145deg, var(--neutral-900) 0%, var(--neutral-900) 100%);
+  border: 1px solid var(--neutral-800);
   border-radius: 16px;
   padding: 1.75rem;
   display: flex;
@@ -100,7 +100,7 @@
   gap: 1rem;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 6px -1px color-mix(in srgb,var(--neutral-black) 10%,transparent), 0 2px 4px -1px color-mix(in srgb,var(--neutral-black) 6%,transparent);
   transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
@@ -111,14 +111,14 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+  background: linear-gradient(90deg, var(--brand-green-300), var(--brand-green-300));
   opacity: 0;
   transition: opacity 0.3s ease;
 }
 
 .stat-card:hover {
   transform: translateY(-5px);
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 20px 25px -5px color-mix(in srgb,var(--neutral-black) 20%,transparent), 0 10px 10px -5px color-mix(in srgb,var(--neutral-black) 10%,transparent);
 }
 
 .stat-card:hover::before {
@@ -126,33 +126,33 @@
 }
 
 .stat-title {
-  color: #94a3b8;
+  color: var(--neutral-300);
   font-size: 0.9rem;
   font-weight: 500;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.05em;
 }
 
 .stat-value {
   font-size: 2.5rem;
   font-weight: 700;
-  color: #f8fafc;
-  background: linear-gradient(90deg, #f8fafc, #cbd5e1);
+  color: var(--neutral-50);
+  background: linear-gradient(90deg, var(--neutral-50), var(--neutral-300));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 /* Tables and Lists */
 .admin-list-container {
-  background: #121820;
-  border: 1px solid #1e293b;
+  background: var(--neutral-900);
+  border: 1px solid var(--neutral-800);
   border-radius: 16px;
   overflow: hidden;
 }
 
 .admin-list-header {
   padding: 1.5rem;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 1px solid var(--neutral-800);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -161,7 +161,7 @@
 .admin-list-title {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #f1f5f9;
+  color: var(--neutral-100);
 }
 
 .admin-table {
@@ -170,24 +170,24 @@
 }
 
 .admin-table th {
-  background: #0f1319;
+  background: var(--neutral-900);
   text-align: left;
   padding: 1rem 1.5rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #94a3b8;
-  border-bottom: 1px solid #1e293b;
+  color: var(--neutral-300);
+  border-bottom: 1px solid var(--neutral-800);
 }
 
 .admin-table td {
   padding: 1rem 1.5rem;
-  border-bottom: 1px solid #1e293b;
-  color: #e2e8f0;
+  border-bottom: 1px solid var(--neutral-800);
+  color: var(--neutral-200);
   font-size: 0.95rem;
 }
 
 .admin-table tr:hover td {
-  background: rgba(255, 255, 255, 0.02);
+  background: color-mix(in srgb,var(--neutral-white) 2%,transparent);
 }
 
 .admin-table tr:last-child td {
@@ -201,13 +201,13 @@
   border-radius: 9999px;
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.05em;
 }
 
-.badge.success { background: rgba(16, 185, 129, 0.2); color: #34d399; }
-.badge.warning { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
-.badge.danger { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+.badge.success { background: color-mix(in srgb,var(--brand-green) 20%,transparent); color: var(--brand-green-200); }
+.badge.warning { background: color-mix(in srgb,var(--brand-wine) 20%,transparent); color: var(--brand-wine-200); }
+.badge.danger { background: color-mix(in srgb,var(--brand-wine) 30%,transparent); color: var(--brand-wine-100); }
 
 .btn-sm {
   padding: 0.4rem 0.8rem;
@@ -218,6 +218,6 @@
   transition: opacity 0.2s;
   font-weight: 500;
 }
-.btn-sm.approve { background: #10b981; color: white; }
-.btn-sm.reject { background: #ef4444; color: white; }
+.btn-sm.approve { background: var(--brand-green-500); color: white; }
+.btn-sm.reject { background: var(--brand-wine-400); color: white; }
 .btn-sm:hover { opacity: 0.8; }

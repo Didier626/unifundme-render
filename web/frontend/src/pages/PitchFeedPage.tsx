@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchPublicCampaigns, type PublicCampaign } from '../api/public-campaigns.api';
+import { useAsyncResource } from '../hooks/useAsyncResource.ts';
+import { collectCampaignPages } from '../utils/campaignPages.ts';
 import { Navbar } from '../components/Navbar';
 import { PitchVideoPlayer } from '../components/campaigns/PitchVideoPlayer';
 import { getImageUrl } from '../utils/image.utils';
@@ -16,7 +18,8 @@ import {
   Play,
 } from 'lucide-react';
 
-const GREEN = '#72B626';
+const GREEN = 'var(--brand-green)';
+const EMPTY_CAMPAIGNS: PublicCampaign[] = [];
 
 /* ─────────────────────────────────────────────
    PROGRESS BAR MINI
@@ -24,12 +27,12 @@ const GREEN = '#72B626';
 function FundingBar({ current, goal }: { current: number; goal: number }) {
   const pct = goal > 0 ? Math.min((current / goal) * 100, 100) : 0;
   return (
-    <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.15)' }}>
+    <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'color-mix(in srgb,var(--neutral-white) 15%,transparent)' }}>
       <div
         className="h-full rounded-full transition-all duration-700"
         style={{
           width: `${pct}%`,
-          background: pct >= 100 ? '#f9a825' : GREEN,
+          background: pct >= 100 ? 'var(--brand-wine-400)' : GREEN,
         }}
       />
     </div>
@@ -74,7 +77,7 @@ function PitchCard({ campaign, isActive }: PitchCardProps) {
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'linear-gradient(to top, rgba(10,10,10,0.95) 0%, rgba(10,10,10,0.6) 40%, transparent 70%)',
+            'linear-gradient(to top, color-mix(in srgb,var(--neutral-950) 95%,transparent) 0%, color-mix(in srgb,var(--neutral-950) 60%,transparent) 40%, transparent 70%)',
         }}
       />
 
@@ -83,15 +86,15 @@ function PitchCard({ campaign, isActive }: PitchCardProps) {
         {/* Category chip */}
         <div className="flex gap-2 mb-3">
           <span
-            className="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full text-white"
-            style={{ background: 'rgba(114,182,38,0.75)', backdropFilter: 'blur(6px)' }}
+            className="text-[10px] font-black tracking-widest px-3 py-1 rounded-full text-white"
+            style={{ background: 'color-mix(in srgb,var(--brand-green) 75%,transparent)', backdropFilter: 'blur(6px)' }}
           >
             {campaign.categoryName}
           </span>
           {campaign.status === 'funded' && (
             <span
-              className="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full text-amber-300"
-              style={{ background: 'rgba(249,168,37,0.25)', backdropFilter: 'blur(6px)' }}
+              className="text-[10px] font-black tracking-widest px-3 py-1 rounded-full text-amber-300"
+              style={{ background: 'color-mix(in srgb,var(--brand-wine-400) 25%,transparent)', backdropFilter: 'blur(6px)' }}
             >
               ✓ Financiada
             </span>
@@ -127,17 +130,17 @@ function PitchCard({ campaign, isActive }: PitchCardProps) {
         {/* Stats row */}
         <div className="flex items-center gap-4 mb-4">
           <div className="flex items-center gap-1.5">
-            <TrendingUp size={14} className="text-[#72B626]" strokeWidth={2.5} />
+            <TrendingUp size={14} className="text-[var(--brand-green)]" strokeWidth={2.5} />
             <span className="text-white font-black text-[14px]">{formatMoney(campaign.currentAmount)}</span>
             <span className="text-white/50 text-[12px] font-medium">/ {formatMoney(campaign.goalAmount)}</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Users size={14} className="text-[#72B626]" strokeWidth={2.5} />
+            <Users size={14} className="text-[var(--brand-green)]" strokeWidth={2.5} />
             <span className="text-white font-black text-[14px]">{campaign.investorCount}</span>
             <span className="text-white/50 text-[12px] font-medium">donadores</span>
           </div>
           <div
-            className="ml-auto text-[12px] font-black text-[#72B626]"
+            className="ml-auto text-[12px] font-black text-[var(--brand-green)]"
             style={{ minWidth: '40px', textAlign: 'right' }}
           >
             {pct}%
@@ -152,14 +155,14 @@ function PitchCard({ campaign, isActive }: PitchCardProps) {
         {/* CTA Button */}
         <button
           onClick={() => navigate(`/campaign/${campaign.id}`)}
-          className="w-full flex items-center justify-center gap-2.5 py-4 rounded-xl font-bold text-[15px] uppercase tracking-wider transition-all active:scale-95 hover:brightness-110 border-none cursor-pointer"
+          className="w-full flex items-center justify-center gap-2.5 py-4 rounded-xl font-bold text-[15px] tracking-wider transition-all active:scale-95 hover:brightness-110 border-none cursor-pointer"
           style={{
             background: GREEN,
-            color: '#fff',
+            color: 'var(--neutral-white)',
           }}
         >
           <Rocket size={18} strokeWidth={2} />
-          Ver Campaña y Donar
+          Ver campaña y donar
           <ArrowRight size={18} strokeWidth={2} />
         </button>
       </div>
@@ -168,10 +171,10 @@ function PitchCard({ campaign, isActive }: PitchCardProps) {
       <div
         className="donatok-scroll-hint absolute top-1/2 right-4 -translate-y-1/2 flex flex-col items-center gap-1 z-10"
       >
-        <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.4)', backdropFilter: 'blur(6px)' }}>
+        <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: 'color-mix(in srgb,var(--neutral-black) 40%,transparent)', backdropFilter: 'blur(6px)' }}>
           <span className="text-white text-lg leading-none">↕</span>
         </div>
-        <span className="text-white/40 text-[9px] font-black uppercase tracking-widest writing-mode-vertical" style={{ writingMode: 'vertical-rl', letterSpacing: '0.15em' }}>scroll</span>
+        <span className="text-white/40 text-[9px] font-black tracking-widest writing-mode-vertical" style={{ writingMode: 'vertical-rl', letterSpacing: '0.15em' }}>scroll</span>
       </div>
     </div>
   );
@@ -181,25 +184,20 @@ function PitchCard({ campaign, isActive }: PitchCardProps) {
    MAIN PAGE
 ───────────────────────────────────────────── */
 
+async function loadPitches() {
+  const result = await collectCampaignPages(page => fetchPublicCampaigns({ hasVideo: true, page, limit: 50 }));
+  return { campaigns: [...new Map(result.data.map(campaign => [campaign.id, campaign])).values()] };
+}
+
 export function PitchFeedPage() {
-  const [campaigns, setCampaigns] = useState<PublicCampaign[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const resource = useAsyncResource(loadPitches);
+  const campaigns = resource.data?.campaigns ?? EMPTY_CAMPAIGNS;
+  const loading = resource.loading;
+  const error = resource.error ? 'No se pudo cargar el feed de DonaTok.' : null;
   const [activeIndex, setActiveIndex] = useState(0);
 
   const feedRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
-
-  // ── Fetch campaigns with videoUrl only ──
-  useEffect(() => {
-    fetchPublicCampaigns({ limit: 50 })
-      .then(result => {
-        const withVideo = result.data.filter(c => c.videoUrl && c.videoUrl.trim() !== '');
-        setCampaigns(withVideo);
-      })
-      .catch(() => setError('No se pudo cargar el feed de DonaTok.'))
-      .finally(() => setLoading(false));
-  }, []);
 
   // ── IntersectionObserver: track which card is in view ──
   const observerRef = useRef<IntersectionObserver | null>(null);
@@ -243,7 +241,7 @@ export function PitchFeedPage() {
   // ── Render states ──
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0e0e0e] flex flex-col font-['Plus Jakarta Sans',sans-serif]">
+      <div className="min-h-screen bg-[var(--neutral-950)] flex flex-col font-['Plus Jakarta Sans',sans-serif]">
         <Navbar />
         <div className="flex-1 flex flex-col items-center justify-center gap-5">
           <div
@@ -251,7 +249,7 @@ export function PitchFeedPage() {
           >
             <Loader2 size={36} className="text-white animate-spin" />
           </div>
-          <p className="text-white/50 font-black uppercase tracking-widest text-[12px]">
+          <p className="text-white/50 font-black tracking-widest text-[12px]">
             Cargando pitches…
           </p>
         </div>
@@ -261,14 +259,14 @@ export function PitchFeedPage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-[#0e0e0e] flex flex-col font-['Plus Jakarta Sans',sans-serif]">
+      <div className="min-h-screen bg-[var(--neutral-950)] flex flex-col font-['Plus Jakarta Sans',sans-serif]">
         <Navbar />
         <div className="flex-1 flex flex-col items-center justify-center gap-5 px-6 text-center">
           <AlertCircle size={48} className="text-red-400" strokeWidth={1.5} />
           <p className="text-white font-bold text-lg">{error}</p>
           <button
-            onClick={() => window.location.reload()}
-            className="flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-[13px] uppercase tracking-widest text-white transition-all active:scale-95 border-none cursor-pointer"
+            onClick={resource.retry}
+            className="flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-[13px] tracking-widest text-white transition-all active:scale-95 border-none cursor-pointer"
             style={{ background: GREEN }}
           >
             <RefreshCw size={15} strokeWidth={2} />
@@ -281,7 +279,7 @@ export function PitchFeedPage() {
 
   if (campaigns.length === 0) {
     return (
-      <div className="min-h-screen bg-[#0e0e0e] flex flex-col font-['Plus Jakarta Sans',sans-serif]">
+      <div className="min-h-screen bg-[var(--neutral-950)] flex flex-col font-['Plus Jakarta Sans',sans-serif]">
         <Navbar />
         <div className="flex-1 flex flex-col items-center justify-center gap-5 px-8 text-center">
           <div
@@ -291,7 +289,7 @@ export function PitchFeedPage() {
           </div>
           <h2 className="text-white text-2xl font-black tracking-tight">Sin pitches disponibles</h2>
           <p className="text-white/40 font-medium text-[15px] max-w-sm leading-relaxed">
-            Aún no hay campañas con video pitch publicado. ¡Sé el primero en subir el tuyo desde <strong className="text-[#72B626]">Mis Campañas</strong>!
+            Aún no hay campañas con video pitch publicado. ¡Sé el primero en subir el tuyo desde <strong className="text-[var(--brand-green)]">Mis campañas</strong>!
           </p>
         </div>
       </div>
@@ -299,7 +297,7 @@ export function PitchFeedPage() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-[#0e0e0e] font-['Plus Jakarta Sans',sans-serif] overflow-hidden">
+    <div className="h-screen flex flex-col bg-[var(--neutral-950)] font-['Plus Jakarta Sans',sans-serif] overflow-hidden">
       {/* Navbar */}
       <Navbar />
 
@@ -315,7 +313,7 @@ export function PitchFeedPage() {
             style={{
               width: activeIndex === i ? '8px' : '6px',
               height: activeIndex === i ? '24px' : '6px',
-              background: activeIndex === i ? GREEN : 'rgba(255,255,255,0.25)',
+              background: activeIndex === i ? GREEN : 'color-mix(in srgb,var(--neutral-white) 25%,transparent)',
             }}
             title={`Pitch ${i + 1}`}
           />
@@ -325,7 +323,7 @@ export function PitchFeedPage() {
       {/* ── Pitch counter (top-right) ── */}
       <div
         className="fixed top-20 right-14 z-50 px-3 py-1.5 rounded-full text-white text-[12px] font-black"
-        style={{ background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(8px)' }}
+        style={{ background: 'color-mix(in srgb,var(--neutral-black) 50%,transparent)', backdropFilter: 'blur(8px)' }}
       >
         {activeIndex + 1} / {campaigns.length}
       </div>

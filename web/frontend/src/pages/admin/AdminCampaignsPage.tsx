@@ -8,6 +8,7 @@ import {
 } from '../../utils/campaignStatus';
 import { useState } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
+import { RequestErrorNotice } from '../../components/RequestErrorNotice';
 import { getAllCampaigns, hardDeleteCampaign, getCampaignDetail } from '../../api/admin.api';
 import type { PendingCampaignDetail } from '../../types/admin.types';
 import { CampaignPreviewModal } from '../../components/CampaignPreviewModal';
@@ -95,16 +96,16 @@ export function AdminCampaignsPage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-              <Rocket className="text-[#72B626]" size={26} />
-              Gestión de Campañas
+              <Rocket className="text-[var(--brand-green)]" size={26} />
+              Gestión de campañas
             </h1>
             <p className="text-gray-500 text-[14px]">
               Supervisa, filtra y audita todas las campañas creadas en Unifundme.
             </p>
           </div>
           <div className="bg-white border border-gray-200 px-4 py-2.5 rounded-xl flex items-center gap-2.5 shadow-sm">
-            <Rocket size={16} className="text-[#72B626]" />
-            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Campañas:</span>
+            <Rocket size={16} className="text-[var(--brand-green)]" />
+            <span className="text-xs font-semibold text-gray-500 tracking-wider">Total campañas:</span>
             <span className="text-sm font-bold text-gray-800">{campaigns.length}</span>
           </div>
         </div>
@@ -116,7 +117,7 @@ export function AdminCampaignsPage() {
             <input 
               type="text" 
               placeholder="Buscar por título, creador o correo..."
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[#72B626] focus:ring-3 focus:ring-[#72B626]/10 transition-all font-medium text-[13px]"
+              className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10 transition-all font-medium text-[13px]"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -124,7 +125,7 @@ export function AdminCampaignsPage() {
           
           <div className="flex gap-2">
             <select 
-              className="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-lg text-[13px] font-semibold text-gray-700 outline-none cursor-pointer focus:bg-white focus:border-[#72B626] transition-all"
+              className="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-lg text-[13px] font-semibold text-gray-700 outline-none cursor-pointer focus:bg-white focus:border-[var(--brand-green)] transition-all"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
@@ -135,30 +136,32 @@ export function AdminCampaignsPage() {
 
             <button 
               onClick={loadCampaigns}
-              className="px-4 py-2 bg-[#72B626] hover:bg-[#4a7f1a] text-white font-semibold rounded-lg transition-all active:scale-95 cursor-pointer border-none text-[13px]"
+              disabled={loading || resource.refreshing}
+              className="px-4 py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white font-semibold rounded-lg transition-all active:scale-95 cursor-pointer border-none text-[13px]"
             >
               Actualizar
             </button>
           </div>
         </div>
 
+        {resource.error != null && <RequestErrorNotice error={resource.error} fallback="No se pudo cargar la lista de campañas." stale={resource.data !== null} onRetry={resource.refetch} retrying={resource.loading || resource.refreshing} />}
         {/* Campaigns Table */}
         <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
           {loading ? (
             <div className="py-24 flex flex-col items-center justify-center space-y-3">
-              <div className="w-8 h-8 border-4 border-gray-200 border-t-[#72B626] rounded-full animate-spin"></div>
-              <p className="text-gray-400 font-bold uppercase tracking-wider text-[10px]">Cargando campañas...</p>
+              <div className="w-8 h-8 border-4 border-gray-200 border-t-[var(--brand-green)] rounded-full animate-spin"></div>
+              <p className="text-gray-400 font-bold tracking-wider text-[10px]">Cargando campañas...</p>
             </div>
-          ) : filteredCampaigns.length > 0 ? (
+          ) : resource.error != null && filteredCampaigns.length === 0 ? null : filteredCampaigns.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50/50">
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">Campaña</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">Creador</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">Meta de Capital</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide">Estado</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase tracking-wide text-right">Acciones</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">Campaña</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">Creador</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">Meta de capital</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide">Estado</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 tracking-wide text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white">
@@ -172,11 +175,11 @@ export function AdminCampaignsPage() {
                         {/* Campaign title and details */}
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 group-hover:bg-[#f5fce8] group-hover:text-[#72B626] transition-all">
+                            <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 group-hover:bg-[var(--brand-lime-50)] group-hover:text-[var(--brand-green)] transition-all">
                               <Rocket size={16} />
                             </div>
                             <div className="flex flex-col">
-                              <span className="text-gray-900 font-semibold text-[14px] group-hover:text-[#72B626] transition-colors line-clamp-1 max-w-xs md:max-w-md">
+                              <span className="text-gray-900 font-semibold text-[14px] group-hover:text-[var(--brand-green)] transition-colors line-clamp-1 max-w-xs md:max-w-md">
                                 {campaign.title}
                               </span>
                               <span className="text-[10px] text-gray-400">Ref: {campaign.id.substring(0, 8)}</span>
@@ -202,7 +205,7 @@ export function AdminCampaignsPage() {
                             {/* Simple Progress Bar */}
                             <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
                               <div 
-                                className="h-full bg-[#72B626] rounded-full transition-all duration-500" 
+                                className="h-full bg-[var(--brand-green)] rounded-full transition-all duration-500"
                                 style={{ width: `${progress}%` }}
                               />
                             </div>
@@ -220,15 +223,15 @@ export function AdminCampaignsPage() {
                             <button 
                               onClick={() => handlePreviewClick(campaign.id)}
                               disabled={modalLoading}
-                              className="w-8 h-8 flex items-center justify-center bg-white hover:bg-[#f5fce8] text-gray-500 hover:text-[#72B626] border border-gray-200 hover:border-green-200 rounded-lg transition-all shadow-sm cursor-pointer"
-                              title="Previsualizar Campaña"
+                              className="w-8 h-8 flex items-center justify-center bg-white hover:bg-[var(--brand-lime-50)] text-gray-500 hover:text-[var(--brand-green)] border border-gray-200 hover:border-green-200 rounded-lg transition-all shadow-sm cursor-pointer"
+                              title="Previsualizar campaña"
                             >
                               <Eye size={15} />
                             </button>
                             <button 
                               onClick={() => handleDeleteClick(campaign.id, campaign.title)}
                               className="w-8 h-8 flex items-center justify-center bg-white hover:bg-red-50 text-gray-500 hover:text-red-600 border border-gray-200 hover:border-red-200 rounded-lg transition-all shadow-sm cursor-pointer"
-                              title="Eliminar Campaña"
+                              title="Eliminar campaña"
                             >
                               <Trash2 size={15} />
                             </button>
@@ -262,6 +265,7 @@ export function AdminCampaignsPage() {
               setSelectedDetail(null);
             }}
             isAdmin={false} // Make it read-only for general campaign monitoring
+            adminView
             campaign={{
               id: selectedDetail.id,
               title: selectedDetail.title,
@@ -337,15 +341,15 @@ export function AdminCampaignsPage() {
               <div className="flex justify-end gap-2.5">
                 <button
                   onClick={() => setDeleteDialog(null)}
-                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg text-xs uppercase tracking-wider transition-all active:scale-95 border-none cursor-pointer"
+                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold rounded-lg text-xs tracking-wider transition-all active:scale-95 border-none cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   onClick={handleConfirmDelete}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg text-xs uppercase tracking-wider transition-all active:scale-95 border-none cursor-pointer"
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg text-xs tracking-wider transition-all active:scale-95 border-none cursor-pointer"
                 >
-                  Confirmar Eliminación
+                  Confirmar eliminación
                 </button>
               </div>
             </div>

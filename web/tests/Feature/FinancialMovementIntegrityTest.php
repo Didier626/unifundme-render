@@ -75,6 +75,43 @@ class FinancialMovementIntegrityTest extends TestCase
         return $this->asUser($admin)->postJson('/api/v1/admin/financial-movements/'.$movement->id.'/review', ['action' => $action, 'version' => $movement->fresh()->version, 'notes' => 'Reviewed supporting document']);
     }
 
+    public function test_creation_retries_reuse_the_confirmed_movement_without_new_history(): void
+    {
+        $owner = $this->account();
+        $campaign = $this->campaign($owner);
+        $id = (string) Str::uuid();
+        $movement = $this->manual($owner, $campaign, ['clientId' => $id]);
+        $this->assertSame($id, $movement->id);
+        $retry = $this->manual($owner, $campaign, ['clientId' => $id]);
+        $this->assertSame($id, $retry->id);
+        $this->assertDatabaseCount('campaign_financial_movements', 1);
+        $this->assertDatabaseCount('campaign_financial_movement_history', 1);
+        $this->postJson($this->base($campaign), [
+            'clientId' => $id, 'type' => 'expense', 'concept' => 'Changed retry', 'category' => 'Equipment',
+            'amount' => 100, 'movementDate' => now()->toDateString(),
+        ])->assertConflict();
+        $this->assertSame('Equipment purchase', $movement->fresh()->concept);
+    }
+
+    public function test_receipt_retries_preserve_audit_and_never_overwrite_a_historical_file(): void
+    {
+        $owner = $this->account();
+        $campaign = $this->campaign($owner);
+        $movement = $this->manual($owner, $campaign);
+        $path = $this->base($campaign).'/'.$movement->id.'/receipt';
+        $id = (string) Str::uuid();
+        $payload = fn ($key) => ['clientId' => $key, 'receipt' => UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf')];
+        $first = $this->post($path, $payload($id), ['Accept' => 'application/json'])->assertOk()->json('data.receiptUrl');
+        $this->post($path, ['clientId' => $id, 'receipt' => UploadedFile::fake()->create('receipt.jpg', 10, 'image/jpeg')], ['Accept' => 'application/json'])->assertConflict();
+        $this->review($this->account('admin'), $movement)->assertOk();
+        $version = $movement->fresh()->version;
+        $this->asUser($owner)->post($path, $payload($id), ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.version', $version)->assertJsonPath('data.status', 'verified');
+        $second = $this->post($path, $payload((string) Str::uuid()), ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.status', 'pending')->json('data.receiptUrl');
+        $this->post($path, $payload($id), ['Accept' => 'application/json'])->assertConflict();
+        $this->assertSame($second, $movement->fresh()->receipt_url);
+        Storage::disk('public')->assertExists(substr($first, strlen('/storage/')));
+    }
+
     public function test_manual_income_and_expenses_start_pending_with_an_audit_record(): void
     {
         $owner = $this->account();

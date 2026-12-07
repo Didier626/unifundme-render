@@ -174,7 +174,7 @@ export async function getCampaignDetail(id: string): Promise<PendingCampaignDeta
       current_amount: Number(c.current_amount || c.currentAmount || 0),
       investor_count: Number(c.investor_count || c.investorsCount || 0),
       start_date: c.start_date || c.startDate || new Date().toISOString(),
-      end_date: c.end_date || c.endDate || new Date().toISOString(),
+      end_date: c.end_date || c.endDate || null,
       location: c.location || 'Global',
       category_name: c.category_name || c.categoryName || 'General',
       entrepreneur_first_name: firstName,
@@ -276,7 +276,7 @@ export async function getAdminFinancialMovements(params: {
 }
 
 export async function getAdminFinancialMovement(id: string): Promise<FinancialMovementAuditItem> {
-  const { data } = await api.get<ApiSuccessResponse<FinancialMovementAuditItem>>(`/admin/financial-movements/${id}`);
+  const { data } = await api.get<ApiSuccessResponse<FinancialMovementAuditItem>>(`/admin/financial-movements/${id}`, { timeout: 15000 });
   return data.data;
 }
 
@@ -288,7 +288,8 @@ export async function reviewAdminFinancialMovement(
 ): Promise<FinancialMovementAuditItem> {
   const { data } = await api.post<ApiSuccessResponse<FinancialMovementAuditItem>>(
     `/admin/financial-movements/${id}/review`,
-    { action, notes, version }
+    { action, notes, version },
+    { timeout: 30000 },
   );
   return data.data;
 }
@@ -299,7 +300,7 @@ export async function getAdminFinancialAuditSummary(): Promise<FinancialAuditSum
 }
 
 export async function getAdminCampaignFinancialAudit(campaignId: string): Promise<CampaignFinancialAudit> {
-  const { data } = await api.get<ApiSuccessResponse<CampaignFinancialAudit>>(`/admin/campaigns/${campaignId}/financial-audit`);
+  const { data } = await api.get<ApiSuccessResponse<CampaignFinancialAudit>>(`/admin/campaigns/${campaignId}/financial-audit`, { timeout: 15000 });
   return data.data;
 }
 
@@ -332,7 +333,7 @@ interface AdminCampaignWire extends Omit<
   currentAmount?: number;
   investorsCount?: number;
   startDate?: string;
-  endDate?: string;
+  endDate?: string | null;
   categoryName?: string;
   creator_email?: string;
   avatar_url?: string;

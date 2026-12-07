@@ -22,9 +22,10 @@ class InvestmentController extends Controller
 
     public function index(Request $r)
     {
-        $history = Investment::with(['campaign', 'reward', 'rewardClaim'])->where('investor_id', $r->user()->id)->latest()->get()->map(fn ($i) => [
+        $history = Investment::with(['campaign', 'reward', 'rewardClaim.incidents'])->where('investor_id', $r->user()->id)->latest()->get()->map(fn ($i) => [
             'id' => $i->id, 'amount' => $i->amount, 'currency' => $i->currency,
             'investmentStatus' => $i->status, 'createdAt' => $i->created_at,
+            'refundedAmount' => $i->refunded_amount,
             'campaignId' => $i->campaign_id, 'campaignTitle' => $i->campaign->title,
             'campaignType' => $i->campaign->campaign_type, 'campaignGoal' => $i->campaign->goal_amount,
             'campaignCoverImage' => $i->campaign->cover_image_url, 'campaignStatus' => $i->campaign->status,
@@ -34,6 +35,14 @@ class InvestmentController extends Controller
             'rewardClaimStatus' => $i->rewardClaim?->status,
             'trackingNumber' => $i->rewardClaim?->tracking_number, 'trackingUrl' => $i->rewardClaim?->tracking_url,
             'shippedAt' => $i->rewardClaim?->shipped_at, 'deliveredAt' => $i->rewardClaim?->delivered_at,
+            'rewardIncidents' => $i->rewardClaim?->incidents->map(fn ($incident) => [
+                'id' => $incident->id,
+                'status' => $incident->status,
+                'description' => $incident->description,
+                'reportedAt' => $incident->created_at,
+                'resolution' => $incident->resolution,
+                'resolvedAt' => $incident->resolved_at,
+            ])->values()->all() ?? [],
         ]);
 
         // Reward descriptions and tracking metadata must not mint private-file URLs.

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { donorAnalytics } from '../utils/donorAnalytics.ts';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -21,70 +22,18 @@ export function InvestorDashboardAnalytics({investments}: Props) {
   // Formateador de moneda
   const formatCurrency = (val: number) => {
     const formatted = new Intl.NumberFormat('es-BO', {
-      maximumFractionDigits: 0,
+      maximumFractionDigits: 2,
     }).format(val);
     return `Bs. ${formatted}`;
   };
 
-  // 1. Cálculos de Métricas Financieras
-  const metrics = useMemo(() => {
-    const completed = investments.filter(inv => inv.investmentStatus === 'completed');
-    
-    // Ticket Promedio
-    const avg = completed.length > 0 
-      ? completed.reduce((sum, inv) => sum + inv.amount, 0) / completed.length
-      : 0;
+  const analytics = useMemo(() => donorAnalytics(investments), [investments]);
+  const timelineData = analytics.timeline;
 
-    // Total Reembolsado (All-or-Nothing)
-    const refunded = investments.filter(inv => inv.investmentStatus === 'refunded' || inv.investmentStatus === 'partially_refunded');
-    const totalRefundedAmt = refunded.reduce((sum, inv) => sum + inv.amount, 0);
+  const cardClass = "relative overflow-hidden bg-white/80 backdrop-blur-xl border border-white rounded-[24px] p-6 shadow-[0_8px_30px_color-mix(in_srgb,var(--neutral-black)_2%,transparent)] hover:shadow-[0_15px_30px_color-mix(in_srgb,var(--neutral-black)_6%,transparent)] hover:-translate-y-1 transition-all duration-300 flex flex-col group";
+  const labelClass = "text-[11px] font-black text-slate-400 tracking-widest mt-auto group-hover:text-[var(--brand-green)] transition-colors";
+  const valueClass = "text-2xl font-black text-[var(--neutral-900)] tracking-tighter mt-4 mb-1";
 
-    return {
-      avg,
-      totalRefundedAmt
-    };
-  }, [investments]);
-
-  // 2. Gráfico de evolución acumulada
-  const timelineData = useMemo(() => {
-    const completed = [...investments]
-      .filter(inv => inv.investmentStatus === 'completed')
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-    
-    let cumulativeSum = 0;
-    const timeline = [];
-    for (const inv of completed) {
-      cumulativeSum += inv.amount;
-      timeline.push({
-        date: new Date(inv.createdAt).toLocaleDateString('es', { month: 'short', day: 'numeric' }),
-        monto: inv.amount,
-        acumulado: cumulativeSum,
-        campaign: inv.campaignTitle
-      });
-    }
-    return timeline;
-  }, [investments]);
-
-  const cardClass = "relative overflow-hidden bg-white/80 backdrop-blur-xl border border-white rounded-[24px] p-6 shadow-[0_8px_30px_rgb(0,0,0,0.02)] hover:shadow-[0_15px_30px_rgb(0,0,0,0.06)] hover:-translate-y-1 transition-all duration-300 flex flex-col group";
-  const labelClass = "text-[11px] font-black text-slate-400 uppercase tracking-widest mt-auto group-hover:text-[#72B626] transition-colors";
-  const valueClass = "text-2xl font-black text-[#1c2b1e] tracking-tighter mt-4 mb-1";
-
-  // Si no hay inversiones completadas
-  const hasCompletedInvestments = investments.some(inv => inv.investmentStatus === 'completed');
-
-  if (!hasCompletedInvestments) {
-    return (
-      <div className="bg-white/80 backdrop-blur-xl border border-white rounded-[32px] p-12 text-center shadow-[0_8px_30px_rgb(0,0,0,0.04)] font-['Plus Jakarta Sans',sans-serif]">
-        <div className="w-16 h-16 rounded-full bg-slate-50 flex items-center justify-center text-slate-300 mx-auto mb-6">
-          <HeartHandshake size={32} />
-        </div>
-        <h3 className="text-xl font-black text-[#1c2b1e] tracking-tight mb-2">Comienza tu viaje de donación</h3>
-        <p className="text-[14px] text-slate-400 font-medium max-w-sm mx-auto mb-6">
-          Una vez que realices tu primera donación, verás gráficos interactivos y análisis de tu impacto social aquí.
-        </p>
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col gap-8 font-['Plus Jakarta Sans',sans-serif] animate-in fade-in duration-500">
@@ -94,13 +43,14 @@ export function InvestorDashboardAnalytics({investments}: Props) {
         
         {/* Ticket Promedio */}
         <div className={cardClass}>
-          <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-[#f0f9e0] group-hover:text-[#72B626] transition-colors duration-300">
+          <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-[var(--brand-green-50)] group-hover:text-[var(--brand-green)] transition-colors duration-300">
             <TrendingUp size={20} strokeWidth={2.5} />
           </div>
           <div className={valueClass}>
-            {formatCurrency(metrics.avg)}
+            {formatCurrency(analytics.average)}
           </div>
-          <div className={labelClass}>Aporte Promedio</div>
+          <div className={labelClass}>Aporte promedio</div>
+          <p className="mt-2 text-sm text-slate-500">Promedio de tus aportes que siguen confirmados.</p>
         </div>
 
         {/* Reembolsado (All or Nothing) */}
@@ -108,10 +58,11 @@ export function InvestorDashboardAnalytics({investments}: Props) {
           <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-red-50 group-hover:text-red-500 transition-colors duration-300">
             <RefreshCw size={20} strokeWidth={2.5} />
           </div>
-          <div className={`${valueClass} ${metrics.totalRefundedAmt > 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
-            {formatCurrency(metrics.totalRefundedAmt)}
+          <div className={`${valueClass} ${analytics.refunded > 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
+            {formatCurrency(analytics.refunded)}
           </div>
-          <div className={labelClass}>Capital Recuperado</div>
+          <div className={labelClass}>Reembolsos recibidos</div>
+          <p className="mt-2 text-sm text-slate-500">Importe devuelto por aportes reembolsados total o parcialmente.</p>
         </div>
 
       </div>
@@ -120,54 +71,65 @@ export function InvestorDashboardAnalytics({investments}: Props) {
       <div className="w-full">
         
         {/* Gráfico de Evolución Temporal (acumulado) */}
-        <div className="w-full bg-white/80 backdrop-blur-xl border border-white rounded-[32px] p-6 md:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.02)] flex flex-col">
+        <div className="w-full bg-white/80 backdrop-blur-xl border border-white rounded-[32px] p-6 md:p-8 shadow-[0_8px_30px_color-mix(in_srgb,var(--neutral-black)_2%,transparent)] flex flex-col">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
             <div>
-              <h3 className="text-[14px] font-black text-[#1c2b1e] uppercase tracking-wider">Evolución de Aportes</h3>
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Crecimiento del capital invertido acumulado</p>
+              <h3 className="text-base font-bold text-[var(--neutral-900)]">Aportes confirmados acumulados</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">Cada punto suma los aportes que siguen confirmados hasta ese día. Los reembolsados se muestran por separado.</p>
+              <p className="mt-1 text-sm text-slate-500">No representa ganancias ni rendimiento financiero. Fechas según la hora de Bolivia.</p>
             </div>
           </div>
 
-          <div className="flex-1 min-h-[260px] w-full">
+          {timelineData.length === 0 ? <div className="py-8 text-center text-slate-500">
+            <HeartHandshake size={32} className="mx-auto mb-3 text-[var(--brand-green)]" aria-hidden="true" />
+            <p>Todavía no tienes aportes confirmados para mostrar en la gráfica.</p>
+          </div> : <>
+          <p className="mb-2 text-xs font-semibold text-slate-500">Total acumulado en bolivianos (Bs.) · Fecha del aporte</p>
+          <div className="flex-1 min-h-[260px] min-w-0 w-full">
             <ResponsiveContainer width="100%" height={260}>
-              <AreaChart data={timelineData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <AreaChart data={timelineData} margin={{ top: 10, right: 10, left: 0, bottom: 15 }}>
                 <defs>
                   <linearGradient id="colorInvestorAccumulated" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#72B626" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#72B626" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="var(--brand-green)" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="var(--brand-green)" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--neutral-100)" />
                 <XAxis
                   dataKey="date"
+                  minTickGap={30}
+                  interval="preserveStartEnd"
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }}
+                  tick={{ fill: 'var(--neutral-400)', fontSize: 10, fontWeight: 700 }}
                 />
                 <YAxis
+                  width={90}
+                  domain={[0, 'auto']}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(val) => `Bs. ${val.toLocaleString('es-BO')}`}
-                  tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }}
+                  tick={{ fill: 'var(--neutral-400)', fontSize: 10, fontWeight: 700 }}
                 />
                 <RechartsTooltip
                   contentStyle={{
-                    backgroundColor: '#1c2b1e',
+                    backgroundColor: 'var(--neutral-900)',
                     border: 'none',
                     borderRadius: '16px',
-                    color: '#fff',
+                    color: 'var(--neutral-white)',
                     fontFamily: "'Plus Jakarta Sans', sans-serif"
                   }}
-                  formatter={(value, _name, props) => [
+                  formatter={(value) => [
                     `Bs. ${(value ?? 0).toLocaleString('es-BO')}`,
-                    `Acumulado (${props.payload.campaign})`
+                    'Total confirmado hasta este día'
                   ]}
-                  labelStyle={{ fontWeight: 900, color: '#72B626', textTransform: 'uppercase', fontSize: 10, letterSpacing: '0.1em' }}
+                  labelStyle={{ fontWeight: 900, color: 'var(--brand-green)', textTransform: 'none', fontSize: 10, letterSpacing: '0.1em' }}
                 />
                 <Area
-                  type="monotone"
+                  type="stepAfter"
+                  dot={{ r: 4 }}
                   dataKey="acumulado"
-                  stroke="#72B626"
+                  stroke="var(--brand-green)"
                   strokeWidth={3}
                   fillOpacity={1}
                   fill="url(#colorInvestorAccumulated)"
@@ -175,6 +137,18 @@ export function InvestorDashboardAnalytics({investments}: Props) {
               </AreaChart>
             </ResponsiveContainer>
           </div>
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer font-semibold text-green-800">Ver datos de la gráfica</summary>
+            <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">Aportes confirmados por día, en bolivianos</caption>
+                <thead className="bg-slate-50"><tr><th className="p-3">Fecha</th><th className="p-3">Aportes del día</th><th className="p-3">Total acumulado</th></tr></thead>
+                <tbody>{timelineData.map(day => <tr key={day.date} className="border-t border-slate-100"><td className="p-3">{day.date}</td><td className="p-3 whitespace-nowrap">{formatCurrency(day.monto)}</td><td className="p-3 whitespace-nowrap">{formatCurrency(day.acumulado)}</td></tr>)}</tbody>
+              </table>
+            </div>
+          </details>
+          </>
+          }
         </div>
 
       </div>

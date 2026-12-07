@@ -67,6 +67,43 @@ class CampaignPublicationTest extends TestCase
         $this->assertDatabaseCount('notifications', 0);
     }
 
+    public function test_expired_approval_returns_to_draft_and_requires_another_review(): void
+    {
+        $owner = $this->account();
+        $c = $this->campaign($owner, ['status' => 'approved', 'end_date' => now()->subDay()]);
+        $base = '/api/v1/entrepreneurs/me/campaigns/'.$c->id;
+        $this->asUser($owner)->postJson($base.'/return-to-draft')->assertOk()->assertJsonPath('data.status', 'draft');
+        $this->assertDatabaseHas('campaign_status_history', ['campaign_id' => $c->id, 'from_status' => 'approved', 'to_status' => 'draft', 'changed_by' => $owner->id]);
+        $this->postJson($base.'/return-to-draft')->assertUnprocessable();
+        $this->patchJson($base, ['endDate' => now()->addMonth()->toIso8601String()])->assertOk();
+        $this->postJson($this->publishPath($c))->assertUnprocessable();
+        $this->postJson($base.'/submit-for-review')->assertOk();
+        $this->postJson($this->publishPath($c))->assertUnprocessable();
+        $this->asUser($this->account('admin'))->patchJson($this->adminPath($c), ['status' => 'approved'])->assertOk();
+        $this->asUser($owner)->postJson($this->publishPath($c))->assertOk();
+    }
+
+    public function test_return_to_draft_requires_ownership_and_an_expired_approval(): void
+    {
+        $owner = $this->account();
+        $c = $this->campaign($owner, ['status' => 'approved', 'end_date' => now()->subDay()]);
+        $path = '/api/v1/entrepreneurs/me/campaigns/'.$c->id.'/return-to-draft';
+        $this->asUser($this->account())->postJson($path)->assertForbidden();
+        $this->assertDatabaseCount('campaign_status_history', 0);
+        $this->assertSame('approved', $c->fresh()->status);
+        $this->asUser($owner);
+        foreach (['draft', 'pending_review', 'published', 'partially_funded', 'funded', 'completed', 'failed', 'suspended'] as $status) {
+            $c->update(['status' => $status]);
+            $this->postJson($path)->assertUnprocessable();
+            $this->assertSame($status, $c->fresh()->status);
+        }
+        foreach ([null, now()->addDay()] as $date) {
+            $c->update(['status' => 'approved', 'end_date' => $date]);
+            $this->postJson($path)->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('campaign_status_history', 0);
+    }
+
     public function test_review_approval_and_owner_publication_are_separate_audited_steps(): void
     {
         $owner = $this->account();

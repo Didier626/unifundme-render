@@ -22,6 +22,19 @@ const { CampaignUpdatesTimeline } = await import('../src/components/campaign-det
 const render = props => renderToStaticMarkup(createElement(CampaignUpdatesTimeline, props));
 const update = { id: 'entry', campaignId: 'campaign', title: 'Primer avance', content: 'Nueva etapa del proyecto', authorName: 'Public Author', authorDisplayName: 'project-author', authorAvatar: '/storage/profiles/avatar.jpg', createdAt: '2026-11-18T18:00:00Z' };
 
+// Finish asynchronous module setup before registering any tests.
+let body = [update];
+let fail = false;
+const requests = [];
+const originalAdapter = axios.defaults.adapter;
+axios.defaults.adapter = async config => {
+  requests.push(config);
+  if (fail) throw new Error('Simulated connection failure');
+  return { data: { data: body }, status: 200, statusText: 'OK', headers: {}, config };
+};
+const { fetchPublicCampaignUpdates } = await import('../src/api/public-campaigns.api.ts');
+axios.defaults.adapter = originalAdapter;
+
 test('the timeline renders public content and author data', () => {
   const html = render({ updates: [update] });
   for (const text of ['Primer avance', 'Nueva etapa del proyecto', 'Public Author', '@project-author', '/storage/profiles/avatar.jpg']) assert.ok(html.includes(text));
@@ -45,19 +58,6 @@ test('loading hides old entries without presenting an empty log', () => {
   assert.match(html, /Cargando bitácora/);
   assert.doesNotMatch(html, /Primer avance|Aún no se han publicado/);
 });
-
-// Intercept the actual API client to verify its route and response contract.
-let body = [update];
-let fail = false;
-const requests = [];
-const originalAdapter = axios.defaults.adapter;
-axios.defaults.adapter = async config => {
-  requests.push(config);
-  if (fail) throw new Error('Simulated connection failure');
-  return { data: { data: body }, status: 200, statusText: 'OK', headers: {}, config };
-};
-const { fetchPublicCampaignUpdates } = await import('../src/api/public-campaigns.api.ts');
-axios.defaults.adapter = originalAdapter;
 
 test('the client uses the existing public route and accepts an empty log', async () => {
   body = [update];

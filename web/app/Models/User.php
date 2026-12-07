@@ -68,6 +68,11 @@ class User extends Authenticatable
         $this->unsetRelation('roles');
     }
 
+    public function isAdministrative(): bool
+    {
+        return $this->roles()->whereIn('name', ['admin', 'super_admin'])->exists() || $this->admin()->exists();
+    }
+
     public function apiData(): array
     {
         return [...$this->toArray(), 'has_password' => (bool) $this->password_hash, 'roles' => $this->roles()->pluck('name')->all(), 'admin_access_level' => $this->admin?->access_level];

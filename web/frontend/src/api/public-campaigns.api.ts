@@ -2,9 +2,21 @@ import type { CampaignMetadata } from '../types/campaign-content.types';
 import type { CampaignAttachment } from '../types/campaign-content.types';
 import axios from 'axios';
 import type { CampaignFinancialProgress } from '../types/campaign.types';
+import type { CampaignMilestone } from '../types/campaign.types';
+import type { FundingPlanItem } from '../types/campaign.types';
 import type { CampaignType } from '../utils/campaignType';
 
 const API = axios.create({ baseURL: '/api/v1' });
+
+export async function fetchPublicMilestones(campaignId: string): Promise<CampaignMilestone[]> {
+  const {data} = await API.get(`/campaigns/${campaignId}/milestones`);
+  return data.data;
+}
+
+export async function fetchPublicFundingPlan(campaignId: string): Promise<FundingPlanItem[]> {
+  const {data} = await API.get(`/campaigns/${campaignId}/funding-plan`);
+  return data.data;
+}
 
 export interface PublicCampaign {
   id: string;
@@ -45,6 +57,7 @@ export interface RewardTier {
 }
 
 export interface PublicCampaignDetail extends PublicCampaign {
+  entrepreneurIdentityVerified?: boolean | null;
   metadata?: CampaignMetadata;
   categoryId: string;
   description: string;
@@ -69,6 +82,7 @@ export interface PaginatedPublicCampaigns {
 }
 
 export interface PublicCampaignFilters {
+  hasVideo?: boolean;
   page?: number;
   limit?: number;
   sortBy?: 'created_at' | 'current_amount' | 'goal_amount' | 'end_date';
@@ -80,8 +94,10 @@ export interface PublicCampaignFilters {
 
 export async function fetchPublicCampaigns(
   filters: PublicCampaignFilters = {},
+  signal?: AbortSignal,
 ): Promise<PaginatedPublicCampaigns> {
   const params = new URLSearchParams();
+  if (filters.hasVideo !== undefined) params.append('hasVideo', filters.hasVideo ? '1' : '0');
   if (filters.page) params.append('page', String(filters.page));
   if (filters.limit) params.append('limit', String(filters.limit));
   if (filters.sortBy) params.append('sortBy', filters.sortBy);
@@ -90,14 +106,14 @@ export async function fetchPublicCampaigns(
   if (filters.campaignType) params.append('campaignType', filters.campaignType);
   if (filters.q) params.append('q', filters.q);
 
-  const res = await API.get(`/campaigns/public?${params.toString()}`);
+  const res = await API.get(`/campaigns/public?${params.toString()}`, { signal, timeout: 15000 });
   return res.data.data;
 }
 
 export async function fetchPublicCampaignById(
   id: string,
 ): Promise<PublicCampaignDetail> {
-  const res = await API.get(`/campaigns/public/${id}`);
+  const res = await API.get(`/campaigns/public/${id}`, { timeout: 15000 });
   return res.data.data;
 }
 

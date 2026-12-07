@@ -19,10 +19,12 @@ interface UseEntrepreneurProfileReturn {
     loading: boolean;
     saving: boolean;
     error: string | null;
+    loadError: unknown;
+    retryProfile: () => void;
     successMessage: string | null;
     isNewProfile: boolean;
     fetchProfile: () => Promise<void>;
-    submitProfile: (dto: CreateEntrepreneurProfileDto) => Promise<void>;
+    submitProfile: (dto: CreateEntrepreneurProfileDto) => Promise<boolean>;
     uploadAvatarPhoto: (file: File) => Promise<void>;
     uploadCoverPhoto: (file: File) => Promise<void>;
     deleteProfile: () => Promise<void>;
@@ -47,6 +49,7 @@ export function useEntrepreneurProfile(): UseEntrepreneurProfileReturn {
     // ── Crear o actualizar perfil
     const submitProfile = useCallback(
         async (dto: CreateEntrepreneurProfileDto) => {
+            if (loading || resource.error) return false;
             setSaving(true);
             setError(null);
             setSuccessMessage(null);
@@ -63,12 +66,13 @@ export function useEntrepreneurProfile(): UseEntrepreneurProfileReturn {
                     setSuccessMessage('¡Perfil actualizado exitosamente!');
                 }
                 setProfile(saved);
+                return true;
             } catch (err: unknown) {
                 if (getApiErrorStatus(err) === 409) {
                     setError(
                         'El nombre público ya está en uso por otro emprendedor. Prueba con uno diferente.',
                     );
-                    return;
+                    return false;
                 }
 
                 const msg =
@@ -79,12 +83,13 @@ export function useEntrepreneurProfile(): UseEntrepreneurProfileReturn {
                 } else {
                     setError(msg);
                 }
+                return false;
             } finally {
                 setSaving(false);
                 setTimeout(() => setSuccessMessage(null), 4000);
             }
         },
-        [profile, setProfile],
+        [profile, setProfile, loading, resource.error],
     );
 
     const uploadAvatarPhoto = useCallback(
@@ -155,6 +160,8 @@ export function useEntrepreneurProfile(): UseEntrepreneurProfileReturn {
                 ? 'Error al cargar el perfil. Verifica que el servidor esté activo.'
                 : null),
         successMessage,
+        loadError: resource.error,
+        retryProfile: resource.retry,
         isNewProfile,
         fetchProfile,
         submitProfile,

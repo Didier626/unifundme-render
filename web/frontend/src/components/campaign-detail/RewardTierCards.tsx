@@ -27,11 +27,11 @@ export function RewardTierCards({
 
   return (
     <div className="bg-white rounded-[28px] shadow-sm border border-gray-100 p-8 md:p-10 mb-8">
-      <h2 className="text-xl font-black text-[#1c2b1e] tracking-tight mb-2 flex items-center gap-3">
+      <h2 className="text-xl font-black text-[var(--neutral-900)] tracking-tight mb-2 flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
           <Gift size={20} strokeWidth={2.5} className="text-amber-500" />
         </div>
-        Niveles de Recompensa
+        Niveles de recompensa
       </h2>
       <p className="text-[13px] text-slate-400 font-medium mb-8 ml-[52px]">
         Selecciona un nivel para aportar y recibir tu recompensa
@@ -55,7 +55,7 @@ export function RewardTierCards({
                 ${isDisabled ? 'opacity-50 cursor-not-allowed' : 'hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.99]'}
                 ${
                   isSelected
-                    ? 'border-[#72B626] bg-[#f0f9e0]/50 shadow-lg shadow-[#72B626]/20/10 ring-1 ring-[#d4f0a0]'
+                    ? 'border-[var(--brand-green)] bg-[var(--brand-green-50)]/50 shadow-lg shadow-[var(--brand-green)]/20/10 ring-1 ring-[var(--brand-green-200)]'
                     : 'border-slate-100 bg-white hover:border-gray-100'
                 }
               `}
@@ -63,7 +63,7 @@ export function RewardTierCards({
             >
               {/* Selected checkmark */}
               {isSelected && (
-                <div className="absolute top-4 right-4 w-7 h-7 bg-[#72B626] rounded-full flex items-center justify-center shadow-lg shadow-[#72B626]/20/30 animate-[scale-in_0.2s_ease-out]">
+                <div className="absolute top-4 right-4 w-7 h-7 bg-[var(--brand-green)] rounded-full flex items-center justify-center shadow-lg shadow-[var(--brand-green)]/20/30 animate-[scale-in_0.2s_ease-out]">
                   <Check size={14} strokeWidth={3} className="text-white" />
                 </div>
               )}
@@ -72,7 +72,7 @@ export function RewardTierCards({
               {unavailable && (
                 <div className="absolute top-4 right-4 flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-lg">
                   <Lock size={11} strokeWidth={3} className="text-slate-400" />
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                  <span className="text-[10px] font-black text-slate-400 tracking-widest">
                     {unavailable}
                   </span>
                 </div>
@@ -82,12 +82,12 @@ export function RewardTierCards({
               <div className="flex items-baseline gap-2 mb-3">
                 <span
                   className={`text-2xl font-black tracking-tighter ${
-                    isSelected ? 'text-[#72B626]' : 'text-[#1c2b1e]'
+                    isSelected ? 'text-[var(--brand-green)]' : 'text-[var(--neutral-900)]'
                   }`}
                 >
                   {min.toLocaleString('es-BO')} – {max.toLocaleString('es-BO')}
                 </span>
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
+                <span className="text-[11px] font-bold text-slate-400 tracking-widest">
                   {tier.currency || 'BOB'}
                 </span>
               </div>
@@ -95,7 +95,7 @@ export function RewardTierCards({
               {/* Title */}
               <h3
                 className={`text-[15px] font-black mb-2 tracking-tight ${
-                  isSelected ? 'text-[#72B626]' : 'text-[#1c2b1e]'
+                  isSelected ? 'text-[var(--brand-green)]' : 'text-[var(--neutral-900)]'
                 }`}
               >
                 <Gift

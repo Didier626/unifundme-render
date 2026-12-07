@@ -77,14 +77,14 @@ const tableRow = email => [...container.querySelectorAll('tbody tr')].find(node 
 
 test('allowed reactivation is available while protected accounts have no state-changing actions', async () => {
   await mount();
-  assert.ok(tableRow('suspended@example').querySelector('[title="Reactivar Cuenta"]'));
+  assert.ok(tableRow('suspended@example').querySelector('[title="Reactivar cuenta"]'));
   assert.equal(tableRow('protected@example').querySelector('button'), null);
   await click(tableRow('suspended@example').querySelector('button'));
   assert.match(container.querySelector('[role="dialog"]').textContent, /nuevo inicio de sesión/);
 });
 
 test('a reason is required and blank reasons never reach the API', async () => {
-  await mount(); await click(container.querySelector('[title="Reactivar Cuenta"]'));
+  await mount(); await click(container.querySelector('[title="Reactivar cuenta"]'));
   await fill('#status-reason', '  '); await submit();
   assert.equal(changes.length, 0);
   assert.match(container.querySelector('[role="alert"]').textContent, /motivo/);
@@ -92,7 +92,7 @@ test('a reason is required and blank reasons never reach the API', async () => {
 });
 
 test('pending confirmation cannot be submitted twice and only the response changes the visible status', async () => {
-  await mount(); await click(container.querySelector('[title="Reactivar Cuenta"]'));
+  await mount(); await click(container.querySelector('[title="Reactivar cuenta"]'));
   await fill('#status-reason', '  Revisión completada  '); hold = true;
   await submit(); await submit();
   assert.equal(changes.length, 1);
@@ -107,7 +107,7 @@ test('pending confirmation cannot be submitted twice and only the response chang
 
 for (const status of [0, 422, 409]) {
   test(`failed confirmation (${status}) preserves the reason and the last confirmed status`, async () => {
-    await mount(); await click(container.querySelector('[title="Reactivar Cuenta"]'));
+    await mount(); await click(container.querySelector('[title="Reactivar cuenta"]'));
     await fill('#status-reason', 'Motivo conservado'); failure = status; await submit();
     assert.ok(container.querySelector('[role="alert"]'));
     assert.equal(container.querySelector('#status-reason').value, 'Motivo conservado');
@@ -120,7 +120,7 @@ for (const status of [0, 422, 409]) {
 
 test('suspension uses the same confirmed-state flow and preserves the active search', async () => {
   await mount(); await fill('input[type="text"]', 'active@');
-  await click(container.querySelector('[title="Suspender Cuenta"]'));
+  await click(container.querySelector('[title="Suspender cuenta"]'));
   await fill('#status-reason', 'Incumplimiento revisado'); await submit();
   assert.equal(changes[0].isActive, false);
   assert.match(tableRow('active@example').textContent, /Suspendido/);

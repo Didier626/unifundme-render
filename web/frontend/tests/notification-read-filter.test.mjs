@@ -63,7 +63,7 @@ axios.defaults.adapter = async config => {
   } else if (config.params?.category === 'financial') {
     fixture = { notifications: [{ ...notice('Auditoría', true), typeCode: 'FINANCIAL_MOVEMENT_VERIFIED', category: 'financial' }], total: 1, totalPages: 1 };
   }
-  return { data: { data: { ...fixture, unreadCount: 4, page: config.params?.page || 1, perPage: 12 } },
+  return { data: { data: { ...fixture, totalCount: 17, unreadCount: 4, page: config.params?.page || 1, perPage: 12 } },
     config, headers: {}, status: 200, statusText: 'OK' };
 };
 const { NotificationsPage } = await import('../src/pages/NotificationsPage.tsx');
@@ -102,6 +102,7 @@ test('read history and unread tabs send distinct filters and changing tabs reset
   assert.equal(requests.at(-1).searchParams.get('page'), '2');
 
   await click(button('Historial leídas'));
+  assert.equal(button('Todas').textContent.trim(), 'Todas (17)');
   assert.equal(requests.at(-1).searchParams.get('unread'), 'false');
   assert.equal(requests.at(-1).searchParams.get('page'), '1');
   assert.doesNotMatch(container.textContent, /Pendiente/);
@@ -114,6 +115,7 @@ test('read history and unread tabs send distinct filters and changing tabs reset
   assert.equal(button('Siguiente').disabled, true);
 
   await click(button('No leídas'));
+  assert.equal(button('Todas').textContent.trim(), 'Todas (17)');
   assert.equal(requests.at(-1).searchParams.get('unread'), 'true');
   assert.equal(requests.at(-1).searchParams.get('page'), '1');
   assert.match(container.textContent, /Pendiente/);
@@ -149,6 +151,7 @@ test('category changes request server pages, retain other filters and reset to p
   assert.equal(requests.at(-1).searchParams.get('q'), 'aporte');
   assert.equal(requests.at(-1).searchParams.get('category'), 'investment');
   await selectCategory('kyc');
+  assert.equal(button('Todas').textContent.trim(), 'Todas (17)');
   assert.equal(requests.at(-1).searchParams.get('category'), 'kyc');
   assert.equal(requests.at(-1).searchParams.get('unread'), 'false');
   assert.equal(requests.at(-1).searchParams.get('q'), 'aporte');
@@ -168,7 +171,7 @@ test('badges use the category supplied by the server and both API clients send i
   }
   await act(async () => root.render(createElement(MemoryRouter, null, createElement(NotificationsPage))));
   await selectCategory('financial');
-  assert.match(container.textContent, /Auditoría Financiera/);
+  assert.match(container.textContent, /Auditoría financiera/);
   const badge = [...container.querySelectorAll('span')].find(node => node.textContent === 'Auditoría');
   assert.ok(badge, 'The badge must use the server category, including normalized event codes.');
 });

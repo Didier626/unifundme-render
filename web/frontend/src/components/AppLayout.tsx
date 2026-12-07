@@ -10,7 +10,7 @@ interface AppLayoutProps {
 
 export function AppLayout({ children, showFooter = true, className = '' }: AppLayoutProps) {
   return (
-    <div className="min-h-screen flex flex-col bg-[#F9FAFB] text-gray-800" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+    <div className="min-h-screen flex flex-col bg-[var(--neutral-50)] text-gray-800" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
       <Navbar />
       <main className={`flex-1 ${className}`}>
         {children}

@@ -91,9 +91,9 @@ test('private entry without a session redirects before downloading the dashboard
 test('authenticated administration supports direct entry and refresh', async ({ page }) => {
   await session(page, 'admin');
   await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: 'Panel de Control', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Panel de control', exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Panel de Control', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Panel de control', exact: true })).toBeVisible();
 });
 
 test('a delayed page chunk displays an accessible loading state', async ({ page }) => {
@@ -125,7 +125,9 @@ test('a failed page chunk offers recovery and reloads the same URL successfully'
   await expect(page.getByRole('alert')).toContainText('No pudimos mostrar esta sección');
   fail = false;
   await page.getByRole('button', { name: 'Recargar página', exact: true }).click();
-  await expect(page.getByText('QA published', { exact: true })).toBeVisible();
+  // The restored query can also show the title in autocomplete suggestions.
+  await expect(page.getByRole('heading', { name: 'QA published', exact: true })).toBeVisible();
+  await expect(page.getByPlaceholder('Buscar campañas...', { exact: true })).toHaveValue('QA');
   await expect(page).toHaveURL(/\/explore\?q=QA$/);
 });
 
@@ -135,11 +137,11 @@ test('chart code is fetched when opening performance, including a direct tab ref
   await session(page, 'donor');
   const modules = requestedModules(page);
   await page.goto('/dashboard');
-  await expect(page.getByRole('button', { name: 'Rendimiento', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Resumen de aportes', exact: true })).toBeVisible();
   expect([...modules].some((module) => module.startsWith('node_modules/recharts/'))).toBe(false);
-  await page.getByRole('button', { name: 'Rendimiento', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Comienza tu viaje de donación' })).toBeVisible();
+  await page.getByRole('button', { name: 'Resumen de aportes', exact: true }).click();
+  await expect(page.getByText('Todavía no tienes aportes confirmados para mostrar en la gráfica.', { exact: true })).toBeVisible();
   expect([...modules].some((module) => module.startsWith('node_modules/recharts/'))).toBe(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Comienza tu viaje de donación' })).toBeVisible();
+  await expect(page.getByText('Todavía no tienes aportes confirmados para mostrar en la gráfica.', { exact: true })).toBeVisible();
 });

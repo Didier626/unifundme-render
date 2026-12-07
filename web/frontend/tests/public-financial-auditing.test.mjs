@@ -59,7 +59,7 @@ const finance = {
     { id: 'reward', amount: 600, investorDisplayName: 'Reward donor', rewardTitle: 'Gold reward', createdAt: '2026-11-19T18:00:00Z' },
   ],
   dailyProgress: [{ date: '2026-11-18T18:00:00Z', accumulatedAmount: 400 }, { date: '2026-11-19T18:00:00Z', accumulatedAmount: 1000 }],
-  fundingBreakdown: [{ rewardTitle: 'Aportes Directos', totalAmount: 400 }, { rewardTitle: 'Gold reward', totalAmount: 600 }],
+  fundingBreakdown: [{ rewardTitle: 'Aportes directos', totalAmount: 400 }, { rewardTitle: 'Gold reward', totalAmount: 600 }],
 };
 let root;
 let container;
@@ -96,13 +96,13 @@ test('the mounted component survives loading, data, no data and back to data', a
   await render({ loading: true });
   assert.match(container.textContent, /Cargando auditoría/);
   await render({ finance });
-  assert.match(container.textContent, /Total Recaudado/);
+  assert.match(container.textContent, /Total recaudado/);
   await render({ finance: null });
   assert.match(container.textContent, /No hay información financiera/);
   assert.doesNotMatch(container.textContent, /Cargando auditoría/);
   await render({ finance });
   await render({ finance, loading: true });
-  assert.doesNotMatch(container.textContent, /Total Recaudado/);
+  assert.doesNotMatch(container.textContent, /Total recaudado/);
   await render({ finance });
   assert.match(container.textContent, /Direct donor/);
 });
@@ -111,7 +111,7 @@ test('figures, 5% fee, net amount and chart series keep their existing calculati
   await render({ finance });
   for (const amount of ['Bs. 1.000', 'Bs. 50', 'Bs. 950', '50% de la meta']) assert.ok(container.textContent.includes(amount), amount);
   assert.deepEqual(series('AreaChart').map(point => point.accumulated), [400, 1000]);
-  assert.deepEqual(series('Pie').map(point => ({ name: point.name, value: point.value })), [{ name: 'Aportes Directos', value: 400 }, { name: 'Gold reward', value: 600 }]);
+  assert.deepEqual(series('Pie').map(point => ({ name: point.name, value: point.value })), [{ name: 'Aportes directos', value: 400 }, { name: 'Gold reward', value: 600 }]);
 });
 
 test('filters work and reset on campaign change without mixing donors or data', async () => {
@@ -132,7 +132,7 @@ test('filters work and reset on campaign change without mixing donors or data', 
 test('zero amounts and empty series are valid data and do not stay in loading', async () => {
   await render({ finance: { ...finance, currentAmount: 0, investorCount: 0, averageInvestment: 0, largestInvestment: 0, fundingPercentage: 0, recentInvestments: [], dailyProgress: [], fundingBreakdown: [] }, createdAt: '2026-11-18T18:00:00Z' });
   assert.match(container.textContent, /Bs. 0/);
-  assert.match(container.textContent, /Total Recaudado/);
+  assert.match(container.textContent, /Total recaudado/);
   assert.doesNotMatch(container.textContent, /Cargando auditoría/);
   assert.equal(series('AreaChart')[0].accumulated, 0);
 });
@@ -168,7 +168,7 @@ test('request failure exits loading, retry recovers and an empty response remain
   assert.match(container.textContent, /Cargando auditoría/);
   assert.equal(requests.length, 2);
   await resolve(requests.at(-1), finance);
-  assert.match(container.textContent, /Total Recaudado/);
+  assert.match(container.textContent, /Total recaudado/);
   await renderHarness('empty');
   await resolve(requests.at(-1), null);
   assert.match(container.textContent, /No hay información financiera/);

@@ -1,169 +1,111 @@
-import React, { useState } from 'react';
-import { logout } from '../../api/auth.api';
-import { NavLink, useNavigate } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  Users, 
-  LogOut, 
-  User, 
-  Rocket,
-  Menu,
-  UserCheck,
-  FileCheck,
-  Shield,
-  Receipt
-} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { ReactNode, KeyboardEvent } from 'react';
+import { useLogoutConfirmation } from '../../hooks/useLogoutConfirmation.ts';
+import { LogoutConfirmation } from '../LogoutConfirmation';
+import { lockBodyScroll } from '../../utils/lockBodyScroll.ts';
+import { NavLink } from 'react-router-dom';
+import { LayoutDashboard, Users, LogOut, User, Rocket, Menu, X, PanelLeftClose, PanelLeftOpen, UserCheck, FileCheck, Shield, Receipt, Settings, Bell } from 'lucide-react';
+import { administrativeRole } from '../../utils/administrativeAccount.ts';
 
-interface AdminLayoutProps {
-  children: React.ReactNode;
+const desktopSnapshot = () => typeof matchMedia === 'function' ? matchMedia('(min-width: 1024px)').matches : true;
+function subscribeDesktop(listener: () => void) {
+  if (typeof matchMedia !== 'function') return () => {};
+  const media = matchMedia('(min-width: 1024px)');
+  media.addEventListener('change', listener);
+  return () => media.removeEventListener('change', listener);
 }
 
-export function AdminLayout({ children }: AdminLayoutProps) {
-  const navigate = useNavigate();
-  const role = localStorage.getItem('adminAccessLevel');
+export function AdminLayout({ children }: { children: ReactNode }) {
+  const logoutConfirmation = useLogoutConfirmation();
+  const role = administrativeRole();
   const userEmail = localStorage.getItem('userEmail');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-
-  const handleLogout = async () => {
-    try { await logout(); } catch { /* La sesión local se limpia aunque el servidor no responda. */ }
-    navigate('/login');
-  };
-
-  const navItemClass = ({ isActive }: { isActive: boolean }) => `
-    flex items-center gap-3 px-3.5 py-2.5 text-[14px] font-medium transition-all duration-150 rounded-lg no-underline
-    ${isActive 
-      ? 'bg-white text-[#4a7f1a] font-semibold shadow-sm' 
-      : 'text-white hover:bg-white/10'
-    }
-  `;
-
-  return (
-    <div className="flex min-h-screen bg-[#f9fafb] text-gray-800" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-      {/* Sidebar */}
-      <aside 
-        className={`bg-[#72B626] flex flex-col transition-all duration-200 sticky top-0 h-screen shrink-0 z-50 ${
-          sidebarOpen ? 'w-64' : 'w-0 overflow-hidden md:w-16 md:px-2'
-        }`}
-      >
-        {/* Sidebar Header / Logo */}
-        <div className="h-14 flex items-center gap-3 px-4 border-b border-[#5e9620] bg-[#4a7f1a] overflow-hidden">
-          {sidebarOpen ? (
-            <div className="flex items-center gap-2">
-              <img src="/logo.jpeg" alt="Logo" className="w-8 h-8 rounded-md object-cover" />
-              <span className="text-white text-base font-bold tracking-tight whitespace-nowrap">
-                Unifundme <span className="text-green-200 font-normal text-xs">Admin</span>
-              </span>
-            </div>
-          ) : (
-            <img src="/logo.jpeg" alt="Logo" className="w-8 h-8 rounded-md object-cover mx-auto" />
-          )}
-        </div>
-
-        {/* Sidebar Nav */}
-        <nav className="flex flex-col gap-1.5 p-3 flex-1 overflow-y-auto">
-          {sidebarOpen && (
-            <div className="text-[10px] font-bold text-green-100 uppercase tracking-wider px-3 mt-3 mb-1">
-              Principal
-            </div>
-          )}
-          <NavLink to="/admin" className={navItemClass} end style={{ textDecoration: 'none' }}>
-            <LayoutDashboard size={18} />
-            {sidebarOpen && <span>Estadísticas</span>}
-          </NavLink>
-          
-          {sidebarOpen && (
-            <div className="text-[10px] font-bold text-green-100 uppercase tracking-wider px-3 mt-3 mb-1">
-              Gestión
-            </div>
-          )}
-          <NavLink to="/admin/users" className={navItemClass} style={{ textDecoration: 'none' }}>
-            <Users size={18} />
-            {sidebarOpen && <span>Gestión de Usuarios</span>}
-          </NavLink>
-          <NavLink to="/admin/campaigns" className={navItemClass} end style={{ textDecoration: 'none' }}>
-            <Rocket size={18} />
-            {sidebarOpen && <span>Gestión de Campañas</span>}
-          </NavLink>
-          <NavLink to="/admin/kyc" className={navItemClass} style={{ textDecoration: 'none' }}>
-            <UserCheck size={18} />
-            {sidebarOpen && <span>Verificaciones KYC</span>}
-          </NavLink>
-          
-          {sidebarOpen && (
-            <div className="text-[10px] font-bold text-green-100 uppercase tracking-wider px-3 mt-3 mb-1">
-              Auditoría
-            </div>
-          )}
-          <NavLink to="/admin/campaigns/review" className={navItemClass} style={{ textDecoration: 'none' }}>
-             <FileCheck size={18} />
-             {sidebarOpen && <span>Revisión de Campañas</span>}
-          </NavLink>
-          <NavLink to="/admin/expenses" className={navItemClass} style={{ textDecoration: 'none' }}>
-             <Receipt size={18} />
-             {sidebarOpen && <span>Auditoría de Gastos</span>}
-          </NavLink>
-
-          {role === 'super_admin' && (
-            <>
-              {sidebarOpen && (
-                <div className="text-[10px] font-bold text-green-100 uppercase tracking-wider px-3 mt-3 mb-1">
-                  Sistema
-                </div>
-              )}
-              <NavLink to="/superadmin" className={navItemClass} style={{ textDecoration: 'none' }}>
-                <Shield size={18} />
-                {sidebarOpen && <span>Gestión de Admins</span>}
-              </NavLink>
-            </>
-          )}
-        </nav>
-
-        {/* Sidebar Footer */}
-        <div className="p-3 border-t border-[#5e9620] bg-[#4a7f1a]">
-          <button
-            onClick={handleLogout}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-green-100 hover:text-white hover:bg-red-600 text-[14px] font-medium transition-all border-none bg-transparent cursor-pointer ${
-              !sidebarOpen && 'justify-center'
-            }`}
-            title="Cerrar Sesión"
-          >
-            <LogOut size={18} />
-            {sidebarOpen && <span>Cerrar Sesión</span>}
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Container */}
-      <div className="flex-1 flex flex-col min-w-0 bg-[#f9fafb]">
-        {/* Header */}
-        <header className="h-14 bg-white border-b border-gray-200 px-4 md:px-6 flex items-center justify-between sticky top-0 z-40">
-          <div className="flex items-center gap-4">
-            <button 
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-600 border-none bg-transparent cursor-pointer"
-            >
-              <Menu size={20} />
-            </button>
-          </div>
-          
-          <NavLink to="/profile" className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity" style={{ textDecoration: 'none', color: 'inherit' }}>
-             <div className="flex flex-col items-end">
-                <span className="text-[13px] font-semibold text-gray-800 leading-none">{userEmail}</span>
-                <span className="text-[10px] font-medium text-gray-500 mt-1">
-                   {role === 'super_admin' ? 'Super Administrador' : 'Administrador'}
-                </span>
-             </div>
-             <div className="w-9 h-9 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-gray-600">
-                <User size={18} />
-             </div>
-          </NavLink>
-        </header>
-
-        {/* Page content */}
-        <main className="p-6 md:p-8 flex-1 bg-[#f9fafb]">
-           {children}
-        </main>
+  const desktop = useSyncExternalStore(subscribeDesktop, desktopSnapshot, desktopSnapshot);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('adminSidebarCollapsed') === 'true');
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  const compact = desktop && collapsed;
+  const closeMobile = useCallback(() => {
+    setMobileOpen(false);
+    requestAnimationFrame(() => { if (opener.current?.isConnected) opener.current.focus(); });
+  }, []);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const media = matchMedia('(min-width: 1024px)');
+    const resize = () => { setMobileOpen(false); };
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
+  useEffect(() => {
+    if (!mobileOpen || desktop) return;
+    const unlockScroll = lockBodyScroll();
+    sidebar.current?.querySelector<HTMLButtonElement>('button')?.focus();
+    const escape = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') closeMobile(); };
+    document.addEventListener('keydown', escape);
+    return () => { unlockScroll(); document.removeEventListener('keydown', escape); };
+  }, [mobileOpen, desktop, closeMobile]);
+  function trapFocus(event: KeyboardEvent<HTMLElement>) {
+    if (desktop || !mobileOpen || event.key !== 'Tab') return;
+    const nodes = sidebar.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
+    if (!nodes?.length) return;
+    const first = nodes[0], last = nodes[nodes.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  }
+  const links = [
+    { to: '/admin', label: 'Estadísticas', icon: LayoutDashboard, end: true },
+    { to: '/admin/users', label: 'Gestión de usuarios', icon: Users },
+    { to: '/admin/campaigns', label: 'Gestión de campañas', icon: Rocket, end: true },
+    { to: '/admin/kyc', label: 'Verificaciones KYC', icon: UserCheck },
+    { to: '/admin/campaigns/review', label: 'Revisión de campañas', icon: FileCheck },
+    { to: '/admin/expenses', label: 'Auditoría de gastos', icon: Receipt },
+    ...(role === 'super_admin' ? [{ to: '/superadmin', label: 'Gestión de admins', icon: Shield }] : []),
+    { to: '/admin/profile', label: 'Mi perfil administrativo', icon: User },
+    { to: '/admin/account-settings', label: 'Configuración de cuenta', icon: Settings },
+    { to: '/admin/notifications', label: 'Notificaciones', icon: Bell },
+  ];
+  return <><LogoutConfirmation {...logoutConfirmation} /><div className="flex min-h-screen bg-[var(--neutral-50)] text-gray-800 font-sans">
+    {!desktop && mobileOpen && <div aria-hidden="true" onClick={closeMobile} className="fixed inset-0 z-40 bg-black/50" />}
+    <aside ref={sidebar} id="administrative-sidebar" aria-label="Menú administrativo" role={desktop ? undefined : 'dialog'}
+      aria-modal={!desktop && mobileOpen ? true : undefined} inert={!desktop && !mobileOpen} onKeyDown={trapFocus}
+      className={`fixed left-0 top-0 z-50 flex h-dvh shrink-0 flex-col bg-[var(--brand-green)] text-white transition-[width,transform] duration-200 lg:sticky ${desktop ? compact ? 'w-20' : 'w-64' : `w-72 max-w-[85vw] ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`} `}>
+      <div className={`flex min-h-16 shrink-0 items-center border-b border-white/20 p-2 ${compact ? 'flex-col gap-1' : 'justify-between gap-2'}`}>
+        <NavLink to={role === 'super_admin' ? '/superadmin' : '/admin'} aria-label="Inicio de administración" onClick={() => setMobileOpen(false)} className="flex min-w-0 items-center gap-2 rounded-lg p-1 text-white no-underline">
+          <img src="/logo-icon.png" alt="Unifundme" className="h-9 w-9 shrink-0 rounded-lg bg-white object-contain p-1" />
+          {!compact && <span className="text-sm font-bold text-white">Unifundme <span className="block text-xs font-normal text-white/80">Administración</span></span>}
+        </NavLink>
+        <button type="button" aria-label={desktop ? compact ? 'Ampliar menú administrativo' : 'Minimizar menú administrativo' : 'Cerrar menú administrativo'}
+          aria-expanded={desktop ? !collapsed : mobileOpen} aria-controls="administrative-navigation"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
+          onClick={() => { if (!desktop) closeMobile(); else { setCollapsed(!collapsed); localStorage.setItem('adminSidebarCollapsed', String(!collapsed)); } }}>
+          {desktop ? compact ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} /> : <X size={20} />}
+        </button>
       </div>
+      <nav id="administrative-navigation" aria-label="Navegación administrativa" className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+        {links.map(link => <NavLink key={link.to} to={link.to} end={link.end} aria-label={link.label} title={compact ? link.label : undefined} onClick={() => setMobileOpen(false)}
+          className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl text-sm no-underline ${compact ? 'justify-center px-2' : 'px-3'} ${isActive ? 'bg-white font-semibold text-[var(--brand-green)] shadow-sm' : 'text-white hover:bg-white/10'} `}>
+          <link.icon size={20} aria-hidden="true" className="h-5 w-5 shrink-0" /><span className={compact ? 'sr-only' : ''}>{link.label}</span>
+        </NavLink>)}
+      </nav>
+      <div className="shrink-0 border-t border-white/20 p-2">
+        <button type="button" aria-label="Cerrar sesión" title={compact ? 'Cerrar sesión' : undefined} onClick={event => logoutConfirmation.request(event.currentTarget)}
+          className={`flex min-h-11 w-full items-center gap-3 rounded-xl text-sm text-white hover:bg-[var(--brand-wine)] ${compact ? 'justify-center px-2' : 'px-3'}`}>
+          <LogOut size={20} className="shrink-0" /><span className={compact ? 'sr-only' : ''}>Cerrar sesión</span>
+        </button>
+      </div>
+    </aside>
+    <div className="flex min-w-0 flex-1 flex-col" inert={!desktop && mobileOpen}>
+      <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+        {!desktop && !mobileOpen ? <button ref={opener} type="button" aria-label="Abrir menú administrativo" aria-controls="administrative-sidebar" aria-expanded={mobileOpen}
+          onClick={() => setMobileOpen(true)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700"><Menu size={20} /></button>
+          : <span className="text-sm font-semibold text-slate-600">Administración</span>}
+        <NavLink to="/admin/profile" aria-label="Ver mi perfil administrativo" className="flex min-w-0 items-center gap-3 rounded-xl p-1 text-slate-800 no-underline">
+          <div className="min-w-0 text-right"><span className="block max-w-[180px] truncate text-xs sm:max-w-xs sm:text-sm font-semibold">{userEmail || 'Cuenta administrativa'}</span>
+            <span className="block text-xs text-slate-500">{role === 'super_admin' ? 'Super administrador' : 'Administrador'}</span></div>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100"><User size={18} /></span>
+        </NavLink>
+      </header>
+      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
     </div>
-  );
+  </div></>;
 }

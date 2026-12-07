@@ -109,7 +109,7 @@ test('retry clears the error while loading and commits a new successful response
     assert.equal(calls, 2);
 });
 
-test('a silent refresh preserves confirmed data on failure and cannot overwrite a newer request', async () => {
+test('a refresh reports failure, preserves confirmed data and cannot overwrite a newer request', async () => {
     const pending = deferred();
     let calls = 0;
     const fetch = (id) =>
@@ -122,7 +122,9 @@ test('a silent refresh preserves confirmed data on failure and cannot overwrite 
                 : pending.promise;
     await render(createElement(Resource, { id: 'first', fetch }));
     await act(async () => latest.refetch());
-    assert.equal(container.textContent, 'First');
+    assert.equal(container.textContent, 'Error');
+    assert.equal(latest.data.label, 'First');
+    assert.equal(latest.error.message, 'Offline');
     let refresh;
     await act(async () => {
         refresh = latest.refetch();
@@ -133,6 +135,7 @@ test('a silent refresh preserves confirmed data on failure and cannot overwrite 
         await refresh;
     });
     assert.equal(container.textContent, 'Second');
+    assert.equal(latest.error, null);
 });
 
 test('a late read cannot overwrite confirmed data supplied after a mutation', async () => {

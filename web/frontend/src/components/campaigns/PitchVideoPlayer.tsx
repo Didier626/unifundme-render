@@ -130,7 +130,7 @@ export function PitchVideoPlayer({ videoUrl, isActive }: PitchVideoPlayerProps) 
 
   if (!embedUrl) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-[#1c2b1e]">
+      <div className="w-full h-full flex items-center justify-center bg-[var(--neutral-900)]">
         <div className="text-center text-white/40 px-6">
           <Play size={48} strokeWidth={1} className="mx-auto mb-3 opacity-30" />
           <p className="text-sm font-medium">URL de video no válida</p>
@@ -143,8 +143,8 @@ export function PitchVideoPlayer({ videoUrl, isActive }: PitchVideoPlayerProps) 
     <div className="relative w-full h-full bg-black overflow-hidden">
       {/* Loading shimmer */}
       {!loaded && (
-        <div className="absolute inset-0 bg-gradient-to-b from-[#1c2b1e] to-black flex items-center justify-center">
-          <div className="w-16 h-16 rounded-full border-4 border-white/10 border-t-[#72B626] animate-spin" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[var(--neutral-900)] to-black flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full border-4 border-white/10 border-t-[var(--brand-green)] animate-spin" />
         </div>
       )}
 
@@ -164,22 +164,22 @@ export function PitchVideoPlayer({ videoUrl, isActive }: PitchVideoPlayerProps) 
         onClick={(e) => { e.stopPropagation(); setMuted(m => !m); }}
         className="absolute bottom-6 right-5 z-20 w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-90"
         style={{
-          background: 'rgba(0,0,0,0.55)',
+          background: 'color-mix(in srgb,var(--neutral-black) 55%,transparent)',
           backdropFilter: 'blur(8px)',
-          border: '1.5px solid rgba(255,255,255,0.18)',
+          border: '1.5px solid color-mix(in srgb,var(--neutral-white) 18%,transparent)',
         }}
         title={muted ? 'Activar sonido' : 'Silenciar'}
       >
         {muted
           ? <VolumeX size={18} className="text-white" strokeWidth={2.5} />
-          : <Volume2 size={18} className="text-[#d4f0a0]" strokeWidth={2.5} />
+          : <Volume2 size={18} className="text-[var(--brand-green-200)]" strokeWidth={2.5} />
         }
       </button>
 
       {/* Provider badge */}
       <div
-        className="absolute top-5 right-5 z-20 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest text-white"
-        style={{ background: 'rgba(0,0,0,0.50)', backdropFilter: 'blur(6px)' }}
+        className="absolute top-5 right-5 z-20 px-2.5 py-1 rounded-full text-[10px] font-black tracking-widest text-white"
+        style={{ background: 'color-mix(in srgb,var(--neutral-black) 50%,transparent)', backdropFilter: 'blur(6px)' }}
       >
         {provider === 'youtube' ? '▶ YouTube' : provider === 'tiktok' ? '♪ TikTok' : ''}
       </div>

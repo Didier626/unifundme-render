@@ -17,18 +17,18 @@ import {
 function GoogleIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" fill="none">
-      <path d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C12.955 4 4 12.955 4 24s8.955 20 20 20s20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" fill="#FFC107"/>
-      <path d="M6.306 14.691l6.571 4.819C14.655 15.108 19.001 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C16.318 4 9.656 8.337 6.306 14.691z" fill="#FF3D00"/>
-      <path d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" fill="#4CAF50"/>
-      <path d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" fill="#1976D2"/>
+      <path d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C12.955 4 4 12.955 4 24s8.955 20 20 20s20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" fill="var(--brand-wine-500)"/>
+      <path d="M6.306 14.691l6.571 4.819C14.655 15.108 19.001 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C16.318 4 9.656 8.337 6.306 14.691z" fill="var(--brand-wine-500)"/>
+      <path d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" fill="var(--brand-green-400)"/>
+      <path d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" fill="var(--brand-green-400)"/>
     </svg>
   );
 }
 
 // Brand colors
-const GREEN = '#72B626';
-const GREEN_DARK = '#4a7f1a';
-const UNI = '#8B1938';
+const GREEN = 'var(--brand-green)';
+const GREEN_DARK = 'var(--brand-green-700)';
+const UNI = 'var(--brand-wine)';
 
 const registerApi = axios.create({
   baseURL: '/api/v1',
@@ -94,10 +94,10 @@ export function RegisterPage() {
               <div className="grid grid-cols-2 gap-3">
                 <button type="button" onClick={() => setRole('investor')}
                   className="relative p-4 rounded-xl border-2 text-left cursor-pointer transition-all"
-                  style={{ borderColor: isInvestor ? GREEN : '#E5E7EB', background: isInvestor ? '#f5fce8' : '#fff' }}>
+                  style={{ borderColor: isInvestor ? GREEN : 'var(--neutral-200)', background: isInvestor ? 'var(--brand-lime-50)' : 'var(--neutral-white)' }}>
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-2.5"
-                    style={{ background: isInvestor ? GREEN : '#F3F4F6' }}>
-                    <DollarSign size={16} strokeWidth={2} style={{ color: isInvestor ? 'white' : '#6B7280' }} />
+                    style={{ background: isInvestor ? GREEN : 'var(--neutral-100)' }}>
+                    <DollarSign size={16} strokeWidth={2} style={{ color: isInvestor ? 'white' : 'var(--neutral-400)' }} />
                   </div>
                   <p className="text-[14px] font-semibold text-gray-900">Donador</p>
                   <p className="text-[12px] text-gray-500 mt-0.5">Donar fondos</p>
@@ -105,10 +105,10 @@ export function RegisterPage() {
                 </button>
                 <button type="button" onClick={() => setRole('entrepreneur')}
                   className="relative p-4 rounded-xl border-2 text-left cursor-pointer transition-all"
-                  style={{ borderColor: !isInvestor ? UNI : '#E5E7EB', background: !isInvestor ? '#fdf2f5' : '#fff' }}>
+                  style={{ borderColor: !isInvestor ? UNI : 'var(--neutral-200)', background: !isInvestor ? 'var(--neutral-100)' : 'var(--neutral-white)' }}>
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-2.5"
-                    style={{ background: !isInvestor ? UNI : '#F3F4F6' }}>
-                    <TrendingUp size={16} strokeWidth={2} style={{ color: !isInvestor ? 'white' : '#6B7280' }} />
+                    style={{ background: !isInvestor ? UNI : 'var(--neutral-100)' }}>
+                    <TrendingUp size={16} strokeWidth={2} style={{ color: !isInvestor ? 'white' : 'var(--neutral-400)' }} />
                   </div>
                   <p className="text-[14px] font-semibold text-gray-900">Emprendedor</p>
                   <p className="text-[12px] text-gray-500 mt-0.5">Buscar financiamiento</p>
@@ -126,8 +126,8 @@ export function RegisterPage() {
                   onChange={(e) => setEmail(e.target.value)} required autoComplete="email"
                   className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 bg-white text-[15px] text-gray-800 outline-none transition-all placeholder:text-gray-400"
                   style={{ ['--tw-ring-color' as string]: GREEN }}
-                  onFocus={e => { e.currentTarget.style.borderColor = GREEN; e.currentTarget.style.boxShadow = `0 0 0 3px ${GREEN}18`; }}
-                  onBlur={e => { e.currentTarget.style.borderColor = '#D1D5DB'; e.currentTarget.style.boxShadow = 'none'; }}
+                  onFocus={e => { e.currentTarget.style.borderColor = GREEN; e.currentTarget.style.boxShadow = `0 0 0 3px color-mix(in srgb, ${GREEN} 10%, transparent)`; }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'var(--neutral-300)'; e.currentTarget.style.boxShadow = 'none'; }}
                 />
               </div>
             </div>
@@ -140,8 +140,8 @@ export function RegisterPage() {
                 <input id="reg-password" type="password" placeholder="Mínimo 8 caracteres" value={password}
                   onChange={(e) => setPassword(e.target.value)} required autoComplete="new-password"
                   className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 bg-white text-[15px] text-gray-800 outline-none transition-all placeholder:text-gray-400"
-                  onFocus={e => { e.currentTarget.style.borderColor = GREEN; e.currentTarget.style.boxShadow = `0 0 0 3px ${GREEN}18`; }}
-                  onBlur={e => { e.currentTarget.style.borderColor = '#D1D5DB'; e.currentTarget.style.boxShadow = 'none'; }}
+                  onFocus={e => { e.currentTarget.style.borderColor = GREEN; e.currentTarget.style.boxShadow = `0 0 0 3px color-mix(in srgb, ${GREEN} 10%, transparent)`; }}
+                  onBlur={e => { e.currentTarget.style.borderColor = 'var(--neutral-300)'; e.currentTarget.style.boxShadow = 'none'; }}
                 />
               </div>
               <p className="text-[12px] text-gray-400 mt-0.5 ml-1">Debe incluir mayúsculas y números.</p>
@@ -168,8 +168,8 @@ export function RegisterPage() {
             href={`/api/v1/auth/google?role=${role}`}
             className="flex items-center justify-center gap-3 w-full py-3 rounded-xl border border-gray-300 bg-white text-[14px] font-semibold text-gray-700 mt-1 cursor-pointer transition-all no-underline"
             style={{ textDecoration: 'none' }}
-            onMouseEnter={e => (e.currentTarget.style.borderColor = '#9CA3AF')}
-            onMouseLeave={e => (e.currentTarget.style.borderColor = '#D1D5DB')}
+            onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--neutral-400)')}
+            onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--neutral-300)')}
           >
             <GoogleIcon />
             <span>Registrarse con Google como {role === 'entrepreneur' ? 'Emprendedor' : 'Donador'}</span>
@@ -184,15 +184,15 @@ export function RegisterPage() {
 
       {/* Columna derecha */}
       <div className="hidden lg:flex w-[55%] flex-col items-center justify-center p-16 relative overflow-hidden"
-        style={{ background: isInvestor ? '#f5fce8' : '#fdf2f5' }}>
+        style={{ background: isInvestor ? 'var(--brand-lime-50)' : 'var(--neutral-100)' }}>
         <div className="absolute inset-0 opacity-20"
           style={{
-            backgroundImage: `radial-gradient(circle, ${isInvestor ? GREEN : UNI}33 1px, transparent 1px)`,
+            backgroundImage: `radial-gradient(circle, color-mix(in srgb, ${isInvestor ? GREEN : UNI} 20%, transparent) 1px, transparent 1px)`,
             backgroundSize: '28px 28px',
           }} />
         <div className="w-full max-w-[380px] relative z-10">
           <span className="inline-block px-3 py-1 rounded-full text-[12px] font-semibold mb-5"
-            style={{ background: 'white', color: isInvestor ? GREEN_DARK : UNI, border: `1px solid ${isInvestor ? GREEN : UNI}30` }}>
+            style={{ background: 'white', color: isInvestor ? GREEN_DARK : UNI, border: `1px solid color-mix(in srgb, ${isInvestor ? GREEN : UNI} 19%, transparent)` }}>
             {isInvestor ? '✓ Historial de donaciones' : '✓ Sin comisiones ocultas'}
           </span>
           <h2 className="text-[28px] font-bold text-gray-900 leading-tight mb-3">

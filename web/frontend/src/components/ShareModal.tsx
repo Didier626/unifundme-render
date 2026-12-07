@@ -32,13 +32,21 @@ interface Props {
   onClose: () => void;
 }
 
-const GREEN = '#72B626';
+const GREEN = 'var(--brand-green)';
 
 export function ShareModal({ campaignId, campaignTitle, onClose }: Props) {
   const url = `${window.location.origin}/campaign/${campaignId}`;
   const text = `¡Apoya esta campaña en Unifundme: ${campaignTitle}!`;
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
+  const copied = copyStatus === 'copied';
+  const linkRef = useRef<HTMLInputElement>(null);
+  const copyPending = useRef(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => () => {
+    if (copiedTimer.current !== null) clearTimeout(copiedTimer.current);
+  }, []);
 
   // Close on Escape
   useEffect(() => {
@@ -52,20 +60,33 @@ export function ShareModal({ campaignId, campaignTitle, onClose }: Props) {
   }, [onClose]);
 
   const copyLink = async () => {
+    if (copyPending.current) return;
+    const input = linkRef.current;
+    if (!input) return;
+    copyPending.current = true;
+    if (copiedTimer.current !== null) clearTimeout(copiedTimer.current);
+    setCopyStatus('copying');
+    let didCopy = false;
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      didCopy = true;
     } catch {
-      // fallback for non-HTTPS or unsupported browsers
-      const el = document.createElement('textarea');
-      el.value = url;
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand('copy');
-      document.body.removeChild(el);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      // Use the visible link for fallback copying and manual selection.
+      if (linkRef.current === input && input.value === url) {
+        try {
+          input.focus();
+          input.select();
+          didCopy = document.execCommand('copy');
+        } catch {
+          didCopy = false;
+        }
+      }
+    }
+    copyPending.current = false;
+    if (linkRef.current !== input || input.value !== url) return;
+    setCopyStatus(didCopy ? 'copied' : 'error');
+    if (didCopy) {
+      copiedTimer.current = setTimeout(() => setCopyStatus('idle'), 2000);
     }
   };
 
@@ -73,32 +94,32 @@ export function ShareModal({ campaignId, campaignTitle, onClose }: Props) {
     {
       id: 'whatsapp',
       label: 'WhatsApp',
-      color: '#25D366',
-      bg: '#f0fdf4',
+      color: 'var(--brand-green-400)',
+      bg: 'var(--neutral-50)',
       Icon: WhatsAppIcon,
       href: `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`,
     },
     {
       id: 'facebook',
       label: 'Facebook',
-      color: '#1877F2',
-      bg: '#eff6ff',
+      color: 'var(--brand-green-400)',
+      bg: 'var(--neutral-100)',
       Icon: FacebookIcon,
       href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
     },
     {
       id: 'twitter',
       label: 'X / Twitter',
-      color: '#000000',
-      bg: '#f8fafc',
+      color: 'var(--neutral-black)',
+      bg: 'var(--neutral-50)',
       Icon: XIcon,
       href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
     },
     {
       id: 'linkedin',
       label: 'LinkedIn',
-      color: '#0A66C2',
-      bg: '#eff6ff',
+      color: 'var(--brand-green-500)',
+      bg: 'var(--neutral-100)',
       Icon: LinkedInIcon,
       href: `https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(url)}&title=${encodeURIComponent(campaignTitle)}&summary=${encodeURIComponent(text)}`,
     },
@@ -108,21 +129,25 @@ export function ShareModal({ campaignId, campaignTitle, onClose }: Props) {
     <div
       ref={overlayRef}
       className="fixed inset-0 z-[9990] flex items-end sm:items-center justify-center p-4"
-      style={{ backgroundColor: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)' }}
+      style={{ backgroundColor: 'color-mix(in srgb,var(--neutral-black) 55%,transparent)', backdropFilter: 'blur(4px)' }}
       onClick={(e) => { if (e.target === overlayRef.current) onClose(); }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Compartir campaña"
         className="w-full max-w-sm bg-white rounded-[28px] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-slate-100 shrink-0">
           <div>
-            <h3 className="text-[16px] font-black text-[#1c2b1e] tracking-tight">Compartir campaña</h3>
+            <h3 className="text-[16px] font-black text-[var(--neutral-900)] tracking-tight">Compartir campaña</h3>
             <p className="text-[12px] font-medium text-slate-400 mt-0.5 line-clamp-1">{campaignTitle}</p>
           </div>
           <button
             onClick={onClose}
+            aria-label="Cerrar"
             className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition-colors cursor-pointer border-none shrink-0"
           >
             <X size={16} strokeWidth={2.5} />
@@ -149,21 +174,35 @@ export function ShareModal({ campaignId, campaignTitle, onClose }: Props) {
 
           {/* Copy link */}
           <div className="px-6 pb-6 pt-4">
-            <p className="text-[11px] font-black uppercase tracking-widest text-slate-400 mb-2 ml-1">O copia el enlace</p>
+            <p className="text-[11px] font-black tracking-widest text-slate-400 mb-2 ml-1">O copia el enlace</p>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-slate-50 border-2 border-slate-100 rounded-2xl px-4 py-3">
-              <span className="flex-1 text-[12px] font-semibold text-slate-500 truncate text-center sm:text-left">{url}</span>
+              <input
+                ref={linkRef}
+                aria-label="Enlace de la campaña"
+                readOnly
+                value={url}
+                onFocus={(event) => event.currentTarget.select()}
+                className="flex-1 min-w-0 w-full bg-transparent text-[12px] font-semibold text-slate-500 text-center sm:text-left"
+              />
               <button
                 onClick={copyLink}
-                className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-black uppercase tracking-wider transition-all active:scale-95 cursor-pointer border-none shrink-0"
+                disabled={copyStatus === 'copying'}
+                aria-live="polite"
+                className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-black tracking-wider transition-all active:scale-95 cursor-pointer border-none shrink-0"
                 style={{
-                  backgroundColor: copied ? '#f0fdf4' : GREEN,
-                  color: copied ? GREEN : '#fff',
+                  backgroundColor: copied ? 'var(--neutral-50)' : GREEN,
+                  color: copied ? GREEN : 'var(--neutral-white)',
                 }}
               >
                 {copied ? <Check size={14} strokeWidth={3} /> : <Copy size={14} strokeWidth={2.5} />}
-                {copied ? '¡Copiado!' : 'Copiar'}
+                {copyStatus === 'copying' ? 'Copiando...' : copied ? '¡Copiado!' : 'Copiar'}
               </button>
             </div>
+            {copyStatus === 'error' && (
+              <p role="alert" className="mt-3 text-sm text-red-700">
+                No se pudo copiar el enlace automáticamente. Selecciona el enlace y cópialo manualmente, o vuelve a intentarlo.
+              </p>
+            )}
           </div>
         </div>
       </div>

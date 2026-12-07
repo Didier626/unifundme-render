@@ -81,8 +81,8 @@ test('confirmation displays the selected reward and invokes confirmation only wh
   const props = { campaign: { title: 'Campaña', campaignType: 'donation', currency: 'BOB' }, amount: 100, selectedTier: tier, loading: false, onConfirm: () => confirmed++, onCancel() {} };
   await render(ContributionConfirmModal, props);
   assert.match(container.textContent, /Recompensa elegida/);
-  assert.match(container.textContent, /Recompensa Incluida/);
-  await click([...container.querySelectorAll('button')].find(button => button.textContent.includes('Confirmar Aporte')));
+  assert.match(container.textContent, /Recompensa incluida/);
+  await click([...container.querySelectorAll('button')].find(button => button.textContent.includes('Confirmar aporte')));
   assert.equal(confirmed, 1);
   await render(ContributionConfirmModal, { ...props, loading: true });
   const processing = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Procesando'));
@@ -94,7 +94,7 @@ test('confirmation displays the selected reward and invokes confirmation only wh
 test('direct confirmation explicitly states that no reward is included', async () => {
   await render(ContributionConfirmModal, { campaign: { title: 'Campaña', campaignType: 'donation' }, amount: 100, selectedTier: null, loading: false, onConfirm() {}, onCancel() {} });
   assert.match(container.textContent, /Aporte directo sin recompensa/);
-  assert.doesNotMatch(container.textContent, /Recompensa Incluida/);
+  assert.doesNotMatch(container.textContent, /Recompensa incluida/);
 });
 
 test('the client sends the exact selected ID and surfaces a stale-availability rejection', async () => {

@@ -30,7 +30,7 @@ interface Props {
   createdAt?: string | Date | null;
 }
 
-const PIE_COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6b7280'];
+const PIE_COLORS = ['var(--brand-green)', 'var(--brand-lime)', 'var(--brand-wine)', 'var(--brand-green-300)', 'var(--brand-wine-300)', 'var(--neutral-500)', 'var(--brand-green-900)'];
 
 export function CampaignAnalyticsDashboard({ finance, startDate, createdAt }: Props) {
   if (!finance) {
@@ -39,7 +39,7 @@ export function CampaignAnalyticsDashboard({ finance, startDate, createdAt }: Pr
         <div className="w-12 h-12 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-300 animate-pulse mb-4">
           <TrendingUp size={24} />
         </div>
-        <p className="text-slate-400 text-xs font-black uppercase tracking-widest">Cargando Estadísticas Económicas...</p>
+        <p className="text-slate-400 text-xs font-black tracking-widest">Cargando estadísticas económicas...</p>
       </div>
     );
   }
@@ -115,7 +115,7 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
   // 3. Desglose de Fuentes de Financiamiento (Donut Chart)
   const pieData = useMemo(() => {
     if (fundingBreakdown.length === 0) {
-      return [{ name: 'Sin Aportes', value: 100, color: '#e2e8f0' }];
+      return [{ name: 'Sin aportes', value: 100, color: 'var(--neutral-200)' }];
     }
 
     // Filtrar los que tengan aportes para no saturar el gráfico
@@ -152,10 +152,10 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
             )}
           </div>
           <div>
-            <h4 className="text-[11px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">
-              Proyección de Éxito Inteligente
+            <h4 className="text-[11px] font-black text-slate-400 tracking-[0.2em] mb-1">
+              Proyección de éxito inteligente
             </h4>
-            <p className="text-[#1c2b1e] text-[16px] md:text-[18px] font-black tracking-tight leading-snug">
+            <p className="text-[var(--neutral-900)] text-[16px] md:text-[18px] font-black tracking-tight leading-snug">
               {projection.text}
             </p>
             {projection.status === 'active' && projection.dailyRate && (
@@ -169,13 +169,13 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
         <div className="shrink-0 w-full md:w-auto flex items-center justify-end relative z-10">
           {projection.status === 'active' && projection.days !== null && (
             <div className="bg-indigo-600/5 border border-indigo-100 rounded-2xl px-6 py-3.5 text-center">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Estimación</span>
+              <span className="text-[10px] font-black text-slate-400 tracking-widest block mb-1">Estimación</span>
               <span className="text-2xl font-black text-indigo-600 tracking-tight">~ {projection.days} días</span>
             </div>
           )}
           {projection.status === 'success' && (
             <div className="bg-emerald-600/5 border border-green-100 rounded-2xl px-6 py-3.5 text-center">
-              <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest block mb-1">Meta</span>
+              <span className="text-[10px] font-black text-emerald-600 tracking-widest block mb-1">Meta</span>
               <span className="text-2xl font-black text-emerald-600 tracking-tight">100% Alcanzado</span>
             </div>
           )}
@@ -188,53 +188,54 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
         <div className="lg:col-span-2 bg-white rounded-[32px] border border-slate-100 p-6 md:p-8 shadow-sm flex flex-col">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-green-50 text-[#72B626] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-green-50 text-[var(--brand-green)] flex items-center justify-center">
                 <TrendingUp size={20} strokeWidth={2.5} />
               </div>
               <div>
-                <h3 className="text-[14px] font-black text-[#1c2b1e] uppercase tracking-wider">Evolución de Recaudación</h3>
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Crecimiento acumulado día a día</p>
+                <h3 className="text-[14px] font-black text-[var(--neutral-900)] tracking-wider">Evolución de recaudación</h3>
+                <p className="text-[11px] font-bold text-slate-400 tracking-widest">Crecimiento acumulado día a día</p>
               </div>
             </div>
           </div>
 
           <div className="flex-1 min-h-[300px] w-full">
             <ResponsiveContainer width="100%" height={300}>
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorAccumulated" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="var(--brand-green-500)" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="var(--brand-green-500)" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--neutral-100)" />
                 <XAxis
                   dataKey="date"
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }}
+                  tick={{ fill: 'var(--neutral-400)', fontSize: 10, fontWeight: 700 }}
                 />
                 <YAxis
+                  width={90}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(val) => `Bs. ${val.toLocaleString('es-BO')}`}
-                  tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }}
+                  tick={{ fill: 'var(--neutral-400)', fontSize: 10, fontWeight: 700 }}
                 />
                 <RechartsTooltip
                   contentStyle={{
-                    backgroundColor: '#0f172a',
+                    backgroundColor: 'var(--neutral-900)',
                     border: 'none',
                     borderRadius: '16px',
-                    color: '#fff',
+                    color: 'var(--neutral-white)',
                     fontFamily: "'Plus Jakarta Sans', sans-serif"
                   }}
-                  formatter={(value) => [`Bs. ${(value ?? 0).toLocaleString('es-BO')}`, 'Total Acumulado']}
-                  labelStyle={{ fontWeight: 900, color: '#10b981', textTransform: 'uppercase', fontSize: 10, letterSpacing: '0.1em' }}
+                  formatter={(value) => [`Bs. ${(value ?? 0).toLocaleString('es-BO')}`, 'Total acumulado']}
+                  labelStyle={{ fontWeight: 900, color: 'var(--brand-green-500)', textTransform: 'none', fontSize: 10, letterSpacing: '0.1em' }}
                 />
                 <Area
                   type="monotone"
                   dataKey="accumulated"
-                  stroke="#10b981"
+                  stroke="var(--brand-green-500)"
                   strokeWidth={3}
                   fillOpacity={1}
                   fill="url(#colorAccumulated)"
@@ -252,9 +253,9 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
                 <PieIcon size={20} strokeWidth={2.5} />
               </div>
               <div>
-                <h3 className="text-[14px] font-black text-[#1c2b1e] uppercase tracking-wider">Desglose de Ingresos</h3>
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">
-                  Distribución por Recompensas
+                <h3 className="text-[14px] font-black text-[var(--neutral-900)] tracking-wider">Desglose de ingresos</h3>
+                <p className="text-[11px] font-bold text-slate-400 tracking-widest">
+                  Distribución por recompensas
                 </p>
               </div>
             </div>
@@ -278,10 +279,10 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
                 </Pie>
                 <RechartsTooltip
                   contentStyle={{
-                    backgroundColor: '#0f172a',
+                    backgroundColor: 'var(--neutral-900)',
                     border: 'none',
                     borderRadius: '12px',
-                    color: '#fff',
+                    color: 'var(--neutral-white)',
                     fontFamily: "'Plus Jakarta Sans', sans-serif"
                   }}
                   formatter={(value) => [
@@ -314,7 +315,7 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
       <div className="flex flex-col sm:flex-row justify-between items-center bg-slate-50 border border-slate-100 rounded-[24px] p-5 gap-4">
         <div className="flex items-center gap-3 text-slate-500">
           <ShieldCheck size={18} className="text-green-500" />
-          <span className="text-[11px] font-black uppercase tracking-wider">Metas Económicas Reguladas en Tiempo Real</span>
+          <span className="text-[11px] font-black tracking-wider">Metas económicas reguladas en tiempo real</span>
         </div>
         <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-4 py-2 shadow-sm text-[11px] font-bold text-slate-600">
           <Sparkles size={13} className="text-amber-500" />
