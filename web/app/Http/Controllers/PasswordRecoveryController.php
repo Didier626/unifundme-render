@@ -22,9 +22,17 @@ class PasswordRecoveryController extends Controller
         $this->normalizeEmail($request);
         $data = $request->validate(['email' => 'required|string|email|max:255']);
         $connection = config('password_recovery.connection');
+        $driver = config('queue.connections.'.$connection.'.driver');
+        $transport = config('mail.mailers.'.config('mail.default').'.transport');
         // All valid addresses take the same asynchronous path, including unknown,
         // inactive and Google-only accounts. Sync delivery would reveal failures.
-        abort_if(config('queue.connections.'.$connection.'.driver') === 'sync', 503, 'La recuperación no está disponible temporalmente. Intenta nuevamente.');
+        if (in_array($transport, ['log', 'array'], true)) {
+            return response()->json([
+                'code' => 'PASSWORD_RECOVERY_UNAVAILABLE',
+                'message' => 'El envío de correos no está habilitado. Contacta al administrador para activar la recuperación por correo.',
+            ], 503);
+        }
+        abort_unless(in_array($driver, ['database', 'redis', 'sqs', 'beanstalkd'], true), 503, 'La recuperación no está disponible temporalmente. Intenta nuevamente.');
         try {
             Bus::dispatch((new SendPasswordResetLink($data['email']))
                 ->onConnection($connection)->onQueue(config('password_recovery.queue')));

@@ -200,7 +200,7 @@ const choose = async (selector, file) =>
     Object.defineProperty(node, 'files', { configurable: true, value: [file] });
     node.dispatchEvent(new Event('change', { bubbles: true }));
   });
-async function prepare(mode, selectCategory = true) {
+async function prepare(mode, selectCategory = true, addDocument = true) {
   await mount(MyCampaignsPage);
   if (mode === 'edit') {
     await click(button('Vista previa de prueba'));
@@ -220,7 +220,7 @@ async function prepare(mode, selectCategory = true) {
     'input[placeholder="Ej. Cotización oficial del proveedor"]',
     'Justificación conservada',
   );
-  await click(button('Añadir documento'));
+  if (addDocument) await click(button('Añadir documento'));
   return { cover, document };
 }
 
@@ -262,6 +262,85 @@ const submit = () =>
       .querySelector('form')
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
   );
+
+for (const mode of ['create', 'edit']) {
+  test(`${mode}: saving a prepared document offers explicit incorporation and uploads it once`, async () => {
+    await prepare(mode, true, false);
+    await submit();
+    assert.equal(button('Sí, guardar'), undefined);
+    assert.ok(button('Añadir documento y continuar'));
+    assert.match(document.activeElement.textContent, /pendiente de añadir/);
+    assert.equal(mutations.length, 0);
+    const continueButton = button('Añadir documento y continuar');
+    await act(async () => {
+      continueButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      continueButton.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    const queued = container.querySelector('[aria-label="Documentos nuevos"]');
+    assert.equal(queued.querySelectorAll('[role="status"]').length, 1);
+    assert.match(queued.textContent, /support.pdf/);
+    assert.equal(container.querySelector('input[type="file"]:not(#cover-upload)').value, '');
+    await confirmTwice();
+    await act(async () => gate.resolve());
+    assert.equal(mutations.length, 1);
+    assert.equal(uploads.filter(upload => upload.kind === 'document').length, 1);
+  });
+}
+
+test('document validation focuses missing fields and retains the selected file until incorporated', async () => {
+  await prepare('edit', true, false);
+  const justification = 'input[placeholder="Ej. Cotización oficial del proveedor"]';
+  await fill(justification, '   ');
+  await submit();
+  assert.equal(document.activeElement, container.querySelector(justification));
+  assert.match(container.textContent, /Escribe una justificación/);
+  assert.equal(button('Sí, guardar'), undefined);
+  await fill(justification, '  Justificación corregida  ');
+  await click(button('Añadir documento'));
+  assert.match(container.querySelector('[aria-label="Documentos nuevos"]').textContent, /Justificación corregida/);
+  await click(button('Añadir documento'));
+  assert.equal(document.activeElement, container.querySelector('input[type="file"]:not(#cover-upload)'));
+  assert.equal(container.querySelectorAll('[aria-label="Documentos nuevos"] [role="status"]').length, 1);
+});
+
+test('review incorporates the prepared document and revalidates the current campaign fields', async () => {
+  const requests = [];
+  function Editor() {
+    return createElement(CampaignForm, {
+      initialData: campaign, saving: false, saveError: null,
+      onCancel() {},
+      async onSuccess() { assert.fail('Expected review instead of draft'); },
+      async onSubmitForReview(dto, cover, documents) {
+        requests.push({ dto, cover, documents });
+        return false;
+      },
+    });
+  }
+  await mount(Editor);
+  await choose('input[type="file"]:not(#cover-upload)', new File(['support'], 'review.pdf'));
+  await fill('input[placeholder="Ej. Cotización oficial del proveedor"]', 'Respaldo para revisión');
+  await click(button('Enviar a revisión'));
+  await fill('#title', 'Título actualizado antes de continuar');
+  await click(button('Añadir documento y continuar'));
+  await click(button('Sí, enviar'));
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].dto.title, 'Título actualizado antes de continuar');
+  assert.equal(requests[0].documents.length, 1);
+  assert.equal(requests[0].documents[0].file.name, 'review.pdf');
+});
+
+test('prepared document remains pending when incorporation is requested without its file', async () => {
+  await prepare('edit', true, false);
+  await act(async () => {
+    const file = container.querySelector('input[type="file"]:not(#cover-upload)');
+    Object.defineProperty(file, 'files', { configurable: true, value: [] });
+    file.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await submit();
+  assert.equal(document.activeElement, container.querySelector('input[type="file"]:not(#cover-upload)'));
+  assert.equal(container.querySelector('input[placeholder="Ej. Cotización oficial del proveedor"]').value, 'Justificación conservada');
+  assert.equal(button('Sí, guardar'), undefined);
+});
 for (const values of [
   { title: 'T'.repeat(200), description: 'D'.repeat(100000), shortDescription: 'S'.repeat(1000), goalAmount: 9999999999999.99 },
   { title: 'Título válido', description: 'D'.repeat(30), shortDescription: '', goalAmount: 1 },

@@ -26,6 +26,7 @@ class PasswordRecoveryTest extends TestCase
         parent::setUp();
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
         $this->seed();
+        config(['mail.default' => 'smtp']);
         Queue::fake([SendPasswordResetLink::class]);
         Notification::fake();
     }
@@ -87,6 +88,36 @@ class PasswordRecoveryTest extends TestCase
         }
         (new SendPasswordResetLink('unknown@example.test'))->handle();
         Notification::assertSentTimes(ResetPasswordLink::class, 1);
+    }
+
+    public function test_non_delivering_mailers_report_the_same_unavailability_for_known_and_unknown_accounts(): void
+    {
+        $user = $this->user();
+        foreach (['log', 'array'] as $mailer) {
+            config(['mail.default' => $mailer]);
+            $responses = [];
+            foreach ([$user->email, 'unknown@example.test'] as $email) {
+                $response = $this->postJson('/api/v1/auth/forgot-password', ['email' => $email])
+                    ->assertStatus(503)->assertJsonPath('code', 'PASSWORD_RECOVERY_UNAVAILABLE')
+                    ->assertDontSee($email);
+                $responses[] = $response->json();
+            }
+            $this->assertSame($responses[0], $responses[1]);
+            $this->travel(61)->seconds();
+        }
+        Queue::assertNothingPushed();
+        $this->assertDatabaseCount('password_reset_tokens', 0);
+    }
+
+    public function test_unsupported_queue_drivers_do_not_accept_recovery_requests(): void
+    {
+        foreach (['sync', 'null', 'missing'] as $connection) {
+            config(['password_recovery.connection' => $connection]);
+            $this->postJson('/api/v1/auth/forgot-password', ['email' => 'unknown@example.test'])
+                ->assertStatus(503);
+            $this->travel(61)->seconds();
+        }
+        Queue::assertNothingPushed();
     }
 
     public function test_reset_changes_credentials_consumes_the_token_and_revokes_only_that_accounts_sessions(): void

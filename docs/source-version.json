@@ -1,11 +1,11 @@
 {
-  "verified_on": "2026-12-07",
+  "verified_on": "2026-12-10",
   "source_repository": "https://github.com/elingeyesdev/t3-crowdfunding-inversion",
   "source_branch": "Develop",
-  "source_commit": "ad5297d29c63b26ca762b78b4ecc2635ae2770c1",
+  "source_commit": "576b93109d131d9313c752fca038c93b161d5208",
   "deployment_repository": "https://github.com/Didier626/unifundme-render",
   "deployment_branch": "main",
-  "previous_deployment_commit": "90a7b4583b270f50609c1063199e04946bf3e289",
+  "previous_deployment_commit": "c3e14d11617881e0fb791105ebc9f724d62e33bf",
   "scope": "web source snapshot plus preserved deployment configuration; no mobile changes",
   "excluded": [
     "web/backend/uploads/",
@@ -18,5 +18,13 @@
     "web/database/seed.sql",
     "web/database/seed_demo.sql"
   ],
-  "source_files_unchanged": 690
+  "source_files_unchanged": 700,
+  "validation": {
+    "php_tests": 359,
+    "php_assertions": 6142,
+    "frontend_tests": 603,
+    "frontend_build": "passed",
+    "new_migrations": 0,
+    "live_verification": "pending at commit creation"
+  }
 }

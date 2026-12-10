@@ -19,7 +19,15 @@ class EmailVerificationController extends Controller
             return Api::ok(['emailVerified' => true, 'message' => 'Tu correo ya está verificado.']);
         }
         $connection = config('email_verification.connection');
-        abort_if(config('queue.connections.'.$connection.'.driver') === 'sync', 503, 'La verificación no está disponible temporalmente.');
+        $driver = config('queue.connections.'.$connection.'.driver');
+        $transport = config('mail.mailers.'.config('mail.default').'.transport');
+        if (in_array($transport, ['log', 'array'], true)) {
+            return response()->json([
+                'code' => 'EMAIL_VERIFICATION_UNAVAILABLE',
+                'message' => 'El envío de correos no está habilitado. Contacta al administrador para activar la verificación por correo.',
+            ], 503);
+        }
+        abort_unless(in_array($driver, ['database', 'redis', 'sqs', 'beanstalkd'], true), 503, 'La verificación no está disponible temporalmente.');
         try {
             Bus::dispatch((new SendEmailVerification($user->id, $user->email))
                 ->onConnection($connection)->onQueue(config('email_verification.queue')));

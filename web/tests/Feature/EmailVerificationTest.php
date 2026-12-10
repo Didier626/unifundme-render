@@ -9,10 +9,12 @@ use App\Models\User;
 use App\Notifications\VerifyAccountEmail;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\ChannelManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
@@ -29,6 +31,7 @@ class EmailVerificationTest extends TestCase
         parent::setUp();
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
         $this->seed();
+        config(['mail.default' => 'smtp']);
         Queue::fake([SendEmailVerification::class]);
         Notification::fake();
         Event::fake([Verified::class]);
@@ -163,6 +166,28 @@ class EmailVerificationTest extends TestCase
         $this->assertFalse($user->fresh()->email_verified);
     }
 
+    public function test_log_and_array_mailers_do_not_claim_that_a_verification_email_will_be_delivered(): void
+    {
+        $user = $this->account();
+        foreach (['log', 'array'] as $mailer) {
+            config(['mail.default' => $mailer]);
+            $this->login($user)->postJson('/api/v1/auth/email/verification')
+                ->assertStatus(503)->assertJsonPath('code', 'EMAIL_VERIFICATION_UNAVAILABLE');
+            $this->assertFalse($user->fresh()->email_verified);
+            $this->travel(61)->seconds();
+        }
+        Queue::assertNothingPushed();
+    }
+
+    public function test_a_queue_that_discards_jobs_is_reported_as_unavailable(): void
+    {
+        config(['email_verification.connection' => 'null']);
+        $user = $this->account();
+        $this->login($user)->postJson('/api/v1/auth/email/verification')->assertStatus(503);
+        Queue::assertNothingPushed();
+        $this->assertFalse($user->fresh()->email_verified);
+    }
+
     public function test_google_keeps_or_restores_the_verified_address_for_an_existing_linked_account(): void
     {
         $user = $this->account();
@@ -184,5 +209,28 @@ class EmailVerificationTest extends TestCase
         parse_str(parse_url($mail->actionUrl, PHP_URL_QUERY), $query);
         $this->login($user)->postJson($query['verification'])->assertOk();
         $this->get('/verify-email')->assertOk()->assertHeader('Referrer-Policy', 'no-referrer')->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    public function test_queued_notification_renders_a_message_with_a_usable_confirmation_link(): void
+    {
+        config(['app.url' => 'https://trusted.example.test']);
+        $user = $this->account();
+        $this->login($user)->postJson('/api/v1/auth/email/verification')->assertStatus(202);
+        $this->assertFalse($user->fresh()->email_verified);
+
+        // Capture the real rendered notification without contacting an external mailbox.
+        config(['mail.default' => 'array']);
+        Notification::swap(new ChannelManager($this->app));
+        Queue::pushed(SendEmailVerification::class)->sole()->handle();
+
+        $message = Mail::mailer('array')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
+        $this->assertSame($user->email, $message->getTo()[0]->getAddress());
+        $this->assertSame('Verifica tu correo en UniFundMe', $message->getSubject());
+        $this->assertSame(1, preg_match('/href="([^"]+\/verify-email\?[^"]+)"/', $message->getHtmlBody(), $matches));
+        $url = html_entity_decode($matches[1], ENT_QUOTES);
+        $this->assertStringStartsWith('https://trusted.example.test/verify-email?', $url);
+        parse_str(parse_url($url, PHP_URL_QUERY), $query);
+        $this->postJson($query['verification'])->assertOk();
+        $this->assertTrue($user->fresh()->email_verified);
     }
 }

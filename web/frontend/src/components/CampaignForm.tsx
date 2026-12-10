@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { getCampaignDocuments } from '../api/campaign.api';
 import { useAsyncResource } from '../hooks/useAsyncResource.ts';
 import { getApiErrorMessage } from '../utils/apiError.ts';
@@ -122,6 +122,12 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
   const [docFile, setDocFile] = useState<File | null>(null);
   const [docJustification, setDocJustification] = useState('');
   const [docError, setDocError] = useState<string | null>(null);
+  const documentFileRef = useRef<HTMLInputElement | null>(null);
+  const documentJustificationRef = useRef<HTMLInputElement | null>(null);
+  const documentNoticeRef = useRef<HTMLDivElement | null>(null);
+  const documentAdditionPending = useRef(false);
+  const documentFieldId = useId();
+  const [pendingDocumentAction, setPendingDocumentAction] = useState<'draft' | 'review' | null>(null);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
   const selectedCategoryIds = useWatch({control, name: 'categoryIds'});
   const campaignContext: CampaignContext = {
@@ -146,6 +152,10 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
   useEffect(() => {
     if (displayedError) errorRef.current?.focus();
   }, [displayedError]);
+
+  useEffect(() => {
+    if (pendingDocumentAction) documentNoticeRef.current?.focus();
+  }, [pendingDocumentAction]);
 
   const [rewardData, setRewardData] = useState<CreateRewardTierDto>({
     title: '',
@@ -188,15 +198,31 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
     setShowRewardForm(false);
   };
 
-  const handleAddDocument = () => {
-    if (!docFile || !docJustification) {
-      alert('Debes seleccionar un archivo y proporcionar una justificación.');
-      return;
+  const validatePreparedDocument = () => {
+    if (!docFile) {
+      setDocError('Selecciona el archivo que quieres añadir.');
+      documentFileRef.current?.focus();
+      return false;
     }
-    setDocuments([...documents, { file: docFile, justification: docJustification }]);
+    if (!docJustification.trim()) {
+      setDocError('Escribe una justificación para añadir este documento.');
+      documentJustificationRef.current?.focus();
+      return false;
+    }
+    return true;
+  };
+
+  const handleAddDocument = () => {
+    if (busy || saveProgress || (docFile && documentAdditionPending.current)) return false;
+    if (!validatePreparedDocument() || !docFile) return false;
+    documentAdditionPending.current = true;
+    setDocuments(previous => [...previous, { file: docFile, justification: docJustification.trim() }]);
     setDocFile(null);
     setDocJustification('');
     setDocError(null);
+    setPendingDocumentAction(null);
+    if (documentFileRef.current) documentFileRef.current.value = '';
+    return true;
   };
 
   const removeDocument = (index: number) => {
@@ -240,17 +266,30 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
     };
   };
 
-  const requestAction = (action: 'draft' | 'review', data: FormValues) => {
+  const requestAction = (action: 'draft' | 'review', data: FormValues, addPreparedDocument = false) => {
     if (busy || submissionPending.current || saveProgress) return;
     if (documentsUnavailable) {
       setDocError('Espera a que se carguen los documentos guardados o reintenta su consulta antes de continuar.');
       return;
     }
-    if (documents.length === 0 && !hasSupportingDocument) {
+    const hasPreparedDocument = Boolean(docFile || docJustification);
+    if (hasPreparedDocument) {
+      if (!validatePreparedDocument()) return;
+      if (!addPreparedDocument) {
+        setDocError(null);
+        setPendingDocumentAction(action);
+        documentNoticeRef.current?.focus();
+        return;
+      }
+      if (!handleAddDocument()) return;
+    }
+    if (!hasPreparedDocument && documents.length === 0 && !hasSupportingDocument) {
       setDocError('Debes adjuntar al menos un documento de respaldo nuevo o conservar uno pendiente de revisión o aprobado para continuar.');
+      documentFileRef.current?.focus();
       return;
     }
     setDocError(null);
+    setPendingDocumentAction(null);
     setPendingFormData(data);
     setConfirmAction(action);
   };
@@ -703,8 +742,11 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
             <p className="text-[13px] text-slate-500 font-medium">
               Sube los documentos que certifican la veracidad de tu campaña (ej. cotizaciones, permisos, actas).
             </p>
+            <p id={documentFieldId + '-help'} className="mt-2 text-sm text-slate-600">
+              Selecciona un archivo, escribe su justificación y pulsa Añadir documento. Comprueba que aparezca en Documentos nuevos antes de guardar.
+            </p>
             {docError && (
-              <p className="text-[12px] font-bold text-[var(--brand-wine-500)] mt-2 flex items-center gap-1">
+              <p id={documentFieldId + '-error'} role="alert" className="text-[12px] font-bold text-[var(--brand-wine-500)] mt-2 flex items-center gap-1">
                 <AlertCircle size={13} /> {docError}
               </p>
             )}
@@ -739,13 +781,14 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
           <div className="space-y-4 mb-6" role="region" aria-label="Documentos nuevos">
             <h4 className="font-bold text-sm text-[var(--neutral-900)]">Documentos nuevos</h4>
             {documents.length === 0 ? (
-              <p className="text-[13px] text-slate-400">No hay documentos nuevos seleccionados.</p>
+              <p className="text-[13px] text-slate-500">No hay documentos nuevos seleccionados. Pulsa Añadir documento después de completar el archivo y la justificación.</p>
             ) : (
               documents.map((doc, idx) => (
                 <div key={idx} className="flex justify-between items-center bg-white p-4 rounded-xl border border-slate-200">
                   <div>
                     <p className="font-bold text-[14px]">{doc.file.name}</p>
                     <p className="text-[12px] text-slate-500">{doc.justification}</p>
+                    <p role="status" className="text-sm font-semibold text-green-800">Añadido. Se subirá al guardar la campaña.</p>
                   </div>
                   <button type="button" aria-label={`Quitar documento nuevo ${doc.file.name}`} onClick={() => removeDocument(idx)} className="text-red-500 hover:bg-red-50 p-2 rounded-lg">
                     <Trash2 size={16} />
@@ -756,18 +799,37 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
           </div>
 
           <div className="bg-white p-6 rounded-2xl border border-slate-200">
+            {(docFile || pendingDocumentAction) && <div ref={documentNoticeRef} tabIndex={-1} className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+              {docFile && <p role="status"><strong>{docFile.name}</strong> está pendiente de añadir a Documentos nuevos.</p>}
+              {pendingDocumentAction && (
+                <button type="button" disabled={busy || documentsUnavailable}
+                  onClick={event => { void handleSubmit(data => requestAction(pendingDocumentAction, data, true))(event); }}
+                  className="mt-3 rounded-lg bg-green-800 px-4 py-2 font-semibold text-white disabled:opacity-50">
+                  Añadir documento y continuar
+                </button>
+              )}
+            </div>}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className={`${labelClass} flex items-center gap-2`}>Archivo * <InfoHint text="Documento de respaldo: permisos, cotizaciones, evidencias, etc." /></label>
+                <label htmlFor={documentFieldId + '-file'} className={`${labelClass} flex items-center gap-2`}>Archivo * <InfoHint text="Documento de respaldo: permisos, cotizaciones, evidencias, etc." /></label>
                 <input
+                  id={documentFieldId + '-file'}
+                  ref={documentFileRef}
+                  aria-describedby={documentFieldId + '-help' + (docError ? ' ' + documentFieldId + '-error' : '')}
                   type="file"
                   className={inputClass}
-                  onChange={e => setDocFile(e.target.files?.[0] || null)}
+                  onChange={e => {
+                    documentAdditionPending.current = false;
+                    setDocFile(e.target.files?.[0] || null);
+                  }}
                 />
               </div>
               <div>
-                <label className={`${labelClass} flex items-center gap-2`}>Justificación * <InfoHint text="Describe por qué este documento valida tu campaña." /></label>
+                <label htmlFor={documentFieldId + '-justification'} className={`${labelClass} flex items-center gap-2`}>Justificación * <InfoHint text="Describe por qué este documento valida tu campaña." /></label>
                 <input
+                  id={documentFieldId + '-justification'}
+                  ref={documentJustificationRef}
+                  aria-describedby={documentFieldId + '-help' + (docError ? ' ' + documentFieldId + '-error' : '')}
                   type="text"
                   placeholder="Ej. Cotización oficial del proveedor"
                   className={inputClass}
@@ -779,7 +841,7 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
             <button
               type="button"
               onClick={handleAddDocument}
-              className="mt-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2 rounded-lg text-[13px] transition-colors"
+              className="mt-4 bg-green-800 hover:bg-green-900 text-white font-bold px-4 py-2 rounded-lg text-[13px] transition-colors"
             >
               Añadir documento
             </button>

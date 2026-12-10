@@ -1,11 +1,12 @@
 # UniFundMe — despliegue gratuito de prueba en Render
 
 Preparación inicial: 26/11/2026, base `d4184e59f2572df2df07c58b000bd749a0f43618`.
-Actualización preparada el 07/12/2026: base `ad5297d29c63b26ca762b78b4ecc2635ae2770c1`.
+Actualización del 07/12/2026: base `ad5297d29c63b26ca762b78b4ecc2635ae2770c1`.
+Actualización preparada el 10/12/2026: base `576b93109d131d9313c752fca038c93b161d5208`.
 Repositorio independiente: `Didier626/unifundme-render`, rama `main`.
 El estado y las verificaciones originales de esta guía describen la preparación
-inicial; consulta [el informe de actualización](actualizacion-api-20261207.md)
-para el estado vigente de esta entrega.
+inicial; consulta [el informe de actualización del 10 de diciembre](actualizacion-api-20261210.md)
+para el estado de la revisión actual. El informe del 7 de diciembre se conserva como antecedente.
 
 ## Alcance y estado
 

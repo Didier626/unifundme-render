@@ -14,6 +14,42 @@ test.beforeEach(async ({ page, baseURL }) => {
 
 for (const entry of ['/entrepreneur-campaigns', '/entrepreneur-profile']) {
   for (const mode of ['create', 'edit']) {
+    test(`${entry} ${mode}: pending document can be incorporated when saving`, async ({ page, request }) => {
+      await page.goto(entry);
+      if (mode === 'create') {
+        await page.getByRole('button', { name: entry === '/entrepreneur-profile' ? 'Nueva campaña' : 'Lanzar campaña', exact: true }).click();
+      } else {
+        if (entry === '/entrepreneur-profile') await page.getByText('QA draft', { exact: true }).click();
+        else await page.locator('article').filter({ has: page.getByText('QA draft', { exact: true }) })
+          .getByRole('button', { name: 'Vista previa', exact: true }).click();
+        await page.getByRole('dialog', { name: 'QA draft', exact: true })
+          .getByRole('button', { name: 'Editar', exact: true }).click();
+      }
+      const form = page.locator('form').filter({ has: page.locator('#title') });
+      const title = `Documento pendiente ${mode} ${entry}`;
+      await form.locator('#title').fill(title);
+      await form.locator('#description').fill('Campaña de prueba para comprobar la incorporación de un documento pendiente.');
+      const categories = form.getByRole('region', { name: 'Categorías de la campaña', exact: true });
+      const category = categories.locator('input[type="checkbox"]').first();
+      await expect(category).toBeAttached();
+      if (!await category.isChecked()) await category.locator('..').click();
+      await form.getByLabel('Archivo *', { exact: false }).setInputFiles({
+        name: 'pending.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+      });
+      await form.getByPlaceholder('Ej. Cotización oficial del proveedor').fill('Respaldo pendiente de incorporación');
+      await expect(form.getByRole('status').filter({ hasText: 'pendiente de añadir' })).toBeVisible();
+      await form.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
+      await form.getByRole('button', { name: 'Añadir documento y continuar', exact: true }).click();
+      await expect(form.getByRole('region', { name: 'Documentos nuevos', exact: true })).toContainText('Añadido.');
+      await page.getByRole('button', { name: 'Sí, guardar', exact: true }).click();
+      await expect(form).toHaveCount(0);
+      const listing = await data(await request.get('/api/v1/entrepreneurs/me/campaigns', { headers: headers('owner') }));
+      const saved = listing.data.find((campaign: { title: string }) => campaign.title === title);
+      expect(saved).toBeTruthy();
+      const documents = await data(await request.get(`/api/v1/entrepreneurs/me/campaigns/${saved.id}/documents`, { headers: headers('owner') }));
+      expect(documents.filter((doc: { original_name: string }) => doc.original_name === 'pending.pdf')).toHaveLength(1);
+    });
+
     test(`${entry} ${mode}: category recovery preserves the draft and files through a real save`, async ({ page, request }) => {
       const categories = await data(await request.get('/api/v1/categories'));
       if (mode === 'edit') {
@@ -263,7 +299,7 @@ for (const entry of ['/entrepreneur-campaigns', '/entrepreneur-profile'])
       });
       await sent;
       try {
-        await expect(page.getByRole('status')).toHaveText('Guardando campaña...');
+        await expect(page.getByRole('status').filter({ hasText: 'Guardando campaña...' })).toHaveText('Guardando campaña...');
         await expect(form.locator('#title')).toBeDisabled();
         await expect(form.getByRole('button', { name: 'Descartar', exact: true })).toBeDisabled();
         await form.evaluate((node) => node.requestSubmit());
