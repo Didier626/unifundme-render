@@ -60,7 +60,7 @@ export interface Message {
 // ─────────────────────────────────────────────────────────
 
 export async function getMyConversations(): Promise<Conversation[]> {
-  const { data } = await api.get('/chat/conversations');
+  const { data } = await api.get('/chat/conversations', { timeout: 15000 });
   return data.data;
 }
 
@@ -81,15 +81,16 @@ export async function getMessages(
   conversationId: string,
   limit = 50,
   beforeId?: string,
+  signal?: AbortSignal,
 ): Promise<Message[]> {
   const params: Record<string, unknown> = { limit };
   if (beforeId) params.beforeId = beforeId;
-  const { data } = await api.get(`/chat/conversations/${conversationId}/messages`, { params, timeout: 15000 });
+  const { data } = await api.get(`/chat/conversations/${conversationId}/messages`, { params, signal, timeout: 15000 });
   return data.data;
 }
 
-export async function markAsRead(conversationId: string): Promise<void> {
-  await api.post(`/chat/conversations/${conversationId}/read`);
+export async function markAsRead(conversationId: string, messageId?: string): Promise<void> {
+  await api.post(`/chat/conversations/${conversationId}/read`, { messageId }, { timeout: 15000 });
 }
 
 export async function sendChatMessage(conversationId: string, content: string): Promise<Message> {

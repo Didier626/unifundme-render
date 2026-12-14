@@ -1,11 +1,10 @@
 import type { CapitalOverview } from '../types/investor.types';
 import { Link } from 'react-router-dom';
-import { 
-  AlertTriangle, 
-  Wallet, 
-  HandCoins, 
-  Heart, 
-  ArrowRight,
+import {
+  AlertTriangle,
+  Wallet,
+  HandCoins,
+  Heart,
   ArrowUpCircle,
 } from 'lucide-react';
 
@@ -48,7 +47,7 @@ export function InvestorDashboardOverview({ data, onAddCapital }: Props) {
                 className="absolute -top-4 -right-1 sm:relative sm:top-auto sm:right-auto w-6 h-6 sm:w-auto sm:h-auto sm:px-4 sm:py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white text-[12px] font-black tracking-widest transition-all border-none cursor-pointer flex items-center justify-center gap-2 active:scale-95 shadow-sm rounded-full sm:rounded-xl"
                 title="Aumentar capital"
               >
-                <ArrowUpCircle className="w-3.5 h-3.5 sm:w-[15px] sm:h-[15px]" strokeWidth={3} />
+                <ArrowUpCircle className="w-3.5 h-3.5 sm:hidden" strokeWidth={3} aria-hidden="true" />
                 <span className="hidden sm:inline">Aumentar capital</span>
               </button>
             )}
@@ -118,7 +117,6 @@ export function InvestorDashboardOverview({ data, onAddCapital }: Props) {
           </div>
           <Link to="/profile" className="shrink-0 px-6 py-3 rounded-xl bg-[var(--brand-green)] hover:bg-[var(--brand-green)] text-white text-[13px] font-black tracking-widest transition-all border-none cursor-pointer flex items-center justify-center gap-2 active:scale-95 no-underline relative z-10">
             Configurar ahora
-            <ArrowRight size={16} strokeWidth={3} />
           </Link>
         </div>
       )}

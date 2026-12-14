@@ -3,9 +3,7 @@ import {
   Bell,
   BellRing,
   Check,
-  CheckCheck,
   ExternalLink,
-  Loader2,
   TrendingUp,
   MessageCircle,
   CheckCircle2,
@@ -15,7 +13,6 @@ import {
   Info,
   Trash2,
   FileText,
-  ChevronRight,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useNotificationActions } from '../hooks/useNotificationActions.ts';
@@ -233,10 +230,6 @@ export function NotificationBell() {
                   disabled={pending}
                   className="flex items-center gap-1 text-[11px] font-bold text-[var(--brand-green)] hover:text-[var(--brand-green-700)] transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {pending
-                    ? <Loader2 size={11} className="animate-spin" />
-                    : <CheckCheck size={12} strokeWidth={2.5} />
-                  }
                   Marcar todas
                 </button>
               )}
@@ -379,7 +372,7 @@ export function NotificationBell() {
               }}
               className="font-bold text-[var(--brand-green)] hover:text-[var(--brand-green-700)] transition-colors inline-flex items-center gap-1 cursor-pointer bg-transparent border-none text-[12px]"
             >
-              Ver todo el historial <ChevronRight size={14} />
+              Ver todo el historial
             </button>
           </div>
         </div>

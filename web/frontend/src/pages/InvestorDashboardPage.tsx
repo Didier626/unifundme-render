@@ -13,12 +13,7 @@ import { DonorReceiptsList } from '../components/donor-tracking/DonorReceiptsLis
 import { useInvestorDashboard } from '../hooks/useInvestorDashboard';
 import {
   Heart,
-  Gift,
-  TrendingUp,
-  ArrowRight,
   LayoutDashboard,
-  FileText,
-  Sparkles,
 } from 'lucide-react';
 import { hasInvestmentReward } from '../utils/rewardTracking';
 
@@ -109,7 +104,6 @@ export function InvestorDashboardPage() {
               className="inline-flex items-center justify-center bg-gradient-to-r from-[var(--brand-green)] to-[var(--neutral-900)] hover:from-[var(--neutral-900)] hover:to-[var(--neutral-900)] text-white font-black px-10 py-4 rounded-2xl transition-all active:scale-95 shadow-[0_8px_20px_color-mix(in_srgb,var(--brand-green-500)_30%,transparent)] no-underline cursor-pointer gap-3 relative z-10"
             >
               Completar perfil de donador
-              <ArrowRight size={20} strokeWidth={2.5} />
             </Link>
           </div>
         )}
@@ -131,7 +125,6 @@ export function InvestorDashboardPage() {
                   activeTab === 'contributions' ? 'text-[var(--brand-green)]' : 'text-gray-400 hover:text-gray-600'
                 }`}
               >
-                <Heart size={16} strokeWidth={activeTab === 'contributions' ? 2.5 : 2} />
                 <span>Mis aportes</span>
                 {investments.length > 0 && (
                   <span
@@ -156,7 +149,6 @@ export function InvestorDashboardPage() {
                   activeTab === 'rewards' ? 'text-[var(--brand-green)]' : 'text-gray-400 hover:text-gray-600'
                 }`}
               >
-                <Gift size={16} strokeWidth={activeTab === 'rewards' ? 2.5 : 2} />
                 <span>Recompensas</span>
                 {rewardCount > 0 && (
                   <span
@@ -181,7 +173,6 @@ export function InvestorDashboardPage() {
                   activeTab === 'updates' ? 'text-[var(--brand-green)]' : 'text-gray-400 hover:text-gray-600'
                 }`}
               >
-                <Sparkles size={16} strokeWidth={activeTab === 'updates' ? 2.5 : 2} />
                 <span>Novedades</span>
                 <span className="px-1.5 py-0.5 rounded-full bg-green-50 text-[var(--brand-green)] text-[9px] font-black">
                   Bitácora
@@ -198,7 +189,6 @@ export function InvestorDashboardPage() {
                   activeTab === 'receipts' ? 'text-[var(--brand-green)]' : 'text-gray-400 hover:text-gray-600'
                 }`}
               >
-                <FileText size={16} strokeWidth={activeTab === 'receipts' ? 2.5 : 2} />
                 <span>Comprobantes</span>
                 {completedReceiptCount > 0 && (
                   <span
@@ -223,7 +213,6 @@ export function InvestorDashboardPage() {
                   activeTab === 'analytics' ? 'text-[var(--brand-green)]' : 'text-gray-400 hover:text-gray-600'
                 }`}
               >
-                <TrendingUp size={16} strokeWidth={activeTab === 'analytics' ? 2.5 : 2} />
                 <span>Resumen de aportes</span>
                 {activeTab === 'analytics' && (
                   <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-[var(--brand-green)] rounded-full" />

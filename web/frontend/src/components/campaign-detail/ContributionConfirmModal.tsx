@@ -7,9 +7,7 @@ import {
   ShieldCheck,
   DollarSign,
   Gift,
-  ArrowRight,
   AlertTriangle,
-  Loader2,
   Heart,
 } from 'lucide-react';
 
@@ -262,17 +260,11 @@ export function ContributionConfirmModal({
                 : '0 8px 24px color-mix(in srgb,var(--brand-green-500) 30%,transparent)',
             }}
           >
-            {loading ? (
-              <>
-                <Loader2 size={16} strokeWidth={2.5} className="animate-spin" />
+            {loading ? (<>
                 Procesando...
-              </>
-            ) : (
-              <>
+              </>) : (<>
                 Confirmar aporte
-                <ArrowRight size={16} strokeWidth={2.5} />
-              </>
-            )}
+              </>)}
           </button>
         </div>
       </div>

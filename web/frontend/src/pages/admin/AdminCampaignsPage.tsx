@@ -1,26 +1,31 @@
+import { RefreshButton } from '../../components/RefreshButton';
 import { useAsyncResource } from '../../hooks/useAsyncResource.ts';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { CampaignStatus } from '../../types/campaign.types';
 import {
   CAMPAIGN_FILTERS,
   campaignStatusLabel,
   matchesCampaignGroup,
 } from '../../utils/campaignStatus';
-import { useState } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { RequestErrorNotice } from '../../components/RequestErrorNotice';
 import { getAllCampaigns, hardDeleteCampaign, getCampaignDetail } from '../../api/admin.api';
-import type { PendingCampaignDetail } from '../../types/admin.types';
 import { CampaignPreviewModal } from '../../components/CampaignPreviewModal';
+import { formatBudgetMoney } from '../../utils/fundingPlan';
 import { Rocket, Search, Trash2, Eye, AlertTriangle } from 'lucide-react';
 
 export function AdminCampaignsPage() {
   const [actionLoading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [selectedDetail, setSelectedDetail] = useState<PendingCampaignDetail | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalLoading, setModalLoading] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const previewCampaignId = searchParams.get('campaignId') ?? '';
+  const requestedMilestoneId = searchParams.get('milestoneId') ?? undefined;
+  const loadPreview = useCallback(() => getCampaignDetail(encodeURIComponent(previewCampaignId)), [previewCampaignId]);
+  const preview = useAsyncResource(loadPreview, !!previewCampaignId);
+  const selectedDetail = preview.data;
+  const modalLoading = preview.loading;
   
   // Dialog state
   const [deleteDialog, setDeleteDialog] = useState<{
@@ -35,18 +40,17 @@ export function AdminCampaignsPage() {
   const loading = resource.loading || actionLoading;
   const loadCampaigns = resource.refetch;
 
-  const handlePreviewClick = async (id: string) => {
-    try {
-      setModalLoading(true);
-      const detail = await getCampaignDetail(id);
-      setSelectedDetail(detail);
-      setIsModalOpen(true);
-    } catch (error) {
-      console.error('Error loading campaign detail:', error);
-      alert('No se pudo cargar el detalle de la campaña.');
-    } finally {
-      setModalLoading(false);
-    }
+  const handlePreviewClick = (id: string) => {
+    setSearchParams({ campaignId: id });
+  };
+
+  const closePreview = () => {
+    setSearchParams(current => {
+      const next = new URLSearchParams(current);
+      next.delete('campaignId');
+      next.delete('milestoneId');
+      return next;
+    }, { replace: true });
   };
 
   const handleDeleteClick = (id: string, title: string) => {
@@ -95,8 +99,7 @@ export function AdminCampaignsPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-              <Rocket className="text-[var(--brand-green)]" size={26} />
+            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
               Gestión de campañas
             </h1>
             <p className="text-gray-500 text-[14px]">
@@ -104,28 +107,29 @@ export function AdminCampaignsPage() {
             </p>
           </div>
           <div className="bg-white border border-gray-200 px-4 py-2.5 rounded-xl flex items-center gap-2.5 shadow-sm">
-            <Rocket size={16} className="text-[var(--brand-green)]" />
             <span className="text-xs font-semibold text-gray-500 tracking-wider">Total campañas:</span>
             <span className="text-sm font-bold text-gray-800">{campaigns.length}</span>
           </div>
         </div>
 
         {/* Filters */}
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col gap-3 md:flex-row md:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} aria-hidden="true" />
             <input 
               type="text" 
+              aria-label="Buscar campañas por título, creador o correo"
               placeholder="Buscar por título, creador o correo..."
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10 transition-all font-medium text-[13px]"
+              className="h-11 w-full pl-10 pr-4 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10 transition-all font-medium text-[13px]"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           
-          <div className="flex gap-2">
+          <div className="flex min-w-0 items-center gap-2 md:shrink-0">
             <select 
-              className="px-3.5 py-2 bg-gray-50 border border-gray-200 rounded-lg text-[13px] font-semibold text-gray-700 outline-none cursor-pointer focus:bg-white focus:border-[var(--brand-green)] transition-all"
+              aria-label="Filtrar campañas por estado"
+              className="h-11 min-w-0 flex-1 px-3.5 bg-gray-50 border border-gray-200 rounded-lg text-[13px] font-semibold text-gray-700 outline-none cursor-pointer focus:bg-white focus:border-[var(--brand-green)] transition-all md:flex-none"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
@@ -134,13 +138,7 @@ export function AdminCampaignsPage() {
               ))}
             </select>
 
-            <button 
-              onClick={loadCampaigns}
-              disabled={loading || resource.refreshing}
-              className="px-4 py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white font-semibold rounded-lg transition-all active:scale-95 cursor-pointer border-none text-[13px]"
-            >
-              Actualizar
-            </button>
+            <RefreshButton label="Actualizar" onClick={loadCampaigns} refreshing={loading || resource.refreshing} />
           </div>
         </div>
 
@@ -168,6 +166,7 @@ export function AdminCampaignsPage() {
                   {filteredCampaigns.map((campaign) => {
                     const goal = parseFloat(campaign.goal_amount || '0');
                     const current = parseFloat(campaign.current_amount || '0');
+                    const currency = campaign.currency?.trim().toUpperCase() || 'BOB';
                     const progress = goal > 0 ? Math.min(100, Math.round((current / goal) * 100)) : 0;
 
                     return (
@@ -197,10 +196,10 @@ export function AdminCampaignsPage() {
 
                         {/* Goal / Progress Info */}
                         <td className="px-6 py-4">
-                          <div className="flex flex-col gap-1.5 w-40">
-                            <div className="flex justify-between items-baseline text-xs">
-                              <span className="font-bold text-gray-900">${current.toLocaleString()}</span>
-                              <span className="text-[10px] text-gray-400">de ${goal.toLocaleString()}</span>
+                          <div className="flex flex-col gap-1.5 min-w-40">
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
+                              <span className="whitespace-nowrap font-bold text-gray-900">{formatBudgetMoney(current, currency)}</span>
+                              <span className="whitespace-nowrap text-[10px] text-gray-400">de {formatBudgetMoney(goal, currency)}</span>
                             </div>
                             {/* Simple Progress Bar */}
                             <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
@@ -256,14 +255,15 @@ export function AdminCampaignsPage() {
           )}
         </div>
 
+        {modalLoading && <p role="status" className="text-sm">Cargando la campaña…</p>}
+        {preview.error != null && <RequestErrorNotice error={preview.error} fallback="No se pudo cargar el detalle de la campaña." onRetry={preview.retry} />}
         {/* Campaign Preview Modal */}
         {selectedDetail && (
           <CampaignPreviewModal 
-            open={isModalOpen}
-            onClose={() => {
-              setIsModalOpen(false);
-              setSelectedDetail(null);
-            }}
+            key={requestedMilestoneId ?? selectedDetail.id}
+            open
+            onClose={closePreview}
+            requestedMilestoneId={requestedMilestoneId}
             isAdmin={false} // Make it read-only for general campaign monitoring
             adminView
             campaign={{

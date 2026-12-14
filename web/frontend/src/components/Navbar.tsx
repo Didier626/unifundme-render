@@ -2,7 +2,7 @@ import { useLogoutConfirmation } from '../hooks/useLogoutConfirmation.ts';
 import { LogoutConfirmation } from './LogoutConfirmation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, LogOut, User, MessageCircle, Settings, Bookmark, Mail, Users, ChevronDown, Layers } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { getMyConversations } from '../api/chat.api';
 import { logout } from '../api/auth.api';
@@ -11,21 +11,23 @@ import { administrativeRole } from '../utils/administrativeAccount.ts';
 
 interface NavbarProps {
   socket?: {on: (event: string, listener: () => void) => void; off: (event: string, listener: () => void) => void};
+  chatUnreadCount?: number;
 }
 
 const activityLinks = [
-  { to: '/saved-campaigns', label: 'Campañas guardadas', icon: Bookmark },
-  { to: '/shared-campaigns', label: 'Campañas compartidas conmigo', icon: Users },
-  { to: '/campaign-invitations', label: 'Invitaciones a equipos', icon: Mail },
+  { to: '/saved-campaigns', label: 'Campañas guardadas' },
+  { to: '/shared-campaigns', label: 'Campañas compartidas conmigo' },
+  { to: '/campaign-invitations', label: 'Invitaciones a equipos' },
 ];
 
-export function Navbar({ socket }: NavbarProps) {
+export function Navbar({ socket, chatUnreadCount }: NavbarProps) {
   const navigate = useNavigate();
   const logoutConfirmation = useLogoutConfirmation();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isActivityOpen, setIsActivityOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [polledUnreadCount, setUnreadCount] = useState(0);
+  const unreadCount = chatUnreadCount ?? polledUnreadCount;
   const activityRef = useRef<HTMLDivElement>(null);
   const compactRef = useRef<HTMLDivElement>(null);
   const activityButton = useRef<HTMLButtonElement>(null);
@@ -40,7 +42,7 @@ export function Navbar({ socket }: NavbarProps) {
   }, [navigate]);
 
   useEffect(() => {
-    if (!userEmail || isAdmin) return;
+    if (!userEmail || isAdmin || chatUnreadCount !== undefined) return;
 
     const fetchUnread = async () => {
       try {
@@ -57,10 +59,10 @@ export function Navbar({ socket }: NavbarProps) {
     fetchUnread();
     const interval = setInterval(fetchUnread, 10000);
     return () => clearInterval(interval);
-  }, [userEmail, isAdmin, handleLogout]);
+  }, [userEmail, isAdmin, handleLogout, chatUnreadCount]);
 
   useEffect(() => {
-    if (!socket) return;
+    if (!socket || chatUnreadCount !== undefined) return;
     const handleNewMessage = () => {
       getMyConversations()
         .then(convs => setUnreadCount(convs.reduce((sum, c) => sum + (c.unreadCount ?? 0), 0)))
@@ -70,7 +72,7 @@ export function Navbar({ socket }: NavbarProps) {
     return () => {
       socket.off('chat_message_received', handleNewMessage);
     };
-  }, [socket]);
+  }, [socket, chatUnreadCount]);
 
   useEffect(() => {
     if (!isActivityOpen && !isMenuOpen) return;
@@ -117,16 +119,16 @@ export function Navbar({ socket }: NavbarProps) {
       </Link>
       <div className="hidden min-w-0 items-center gap-1 whitespace-nowrap min-[1440px]:flex">
         {primaryLinks.map(link => <Link key={link.to} to={link.to} onClick={closeMenus} aria-current={isActive(link.to) ? 'page' : undefined} className={linkClass(link.to)}>
-          {link.to === '/chat' && <MessageCircle size={17} className="shrink-0" />}{link.label}{link.to === '/chat' && messageBadge}
+          {link.label}{link.to === '/chat' && messageBadge}
         </Link>)}
         {userEmail && !isAdmin && <div ref={activityRef} className="relative">
           <button ref={activityButton} type="button" aria-expanded={isActivityOpen} aria-controls="desktop-activity" onClick={() => setIsActivityOpen(!isActivityOpen)}
-            className={`${linkClass(activityLinks.some(link => isActive(link.to)) ? location.pathname : '')} whitespace-nowrap`}>
-            <Layers size={17} />Mi actividad<ChevronDown size={15} className={`transition-transform ${isActivityOpen ? 'rotate-180' : ''}`} />
+            className={`${linkClass(isActivityOpen || activityLinks.some(link => isActive(link.to)) ? location.pathname : '')} whitespace-nowrap`}>
+            Mi actividad
           </button>
           {isActivityOpen && <div id="desktop-activity" className="absolute right-0 top-full mt-2 w-80 space-y-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
             {activityLinks.map(link => <Link key={link.to} to={link.to} onClick={closeMenus} aria-current={isActive(link.to) ? 'page' : undefined} className={linkClass(link.to)}>
-              <link.icon size={18} className="shrink-0 text-green-700" /><span className="whitespace-normal">{link.label}</span>
+              <span className="whitespace-normal">{link.label}</span>
             </Link>)}
           </div>}
         </div>}
@@ -134,11 +136,11 @@ export function Navbar({ socket }: NavbarProps) {
       <div className="flex shrink-0 items-center gap-2">
         {userEmail && <>
           <Link to={profilePath} title={userEmail} className="hidden max-w-[180px] items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 min-[1600px]:flex">
-            <User size={16} className="shrink-0 text-green-700" /><span className="truncate text-xs text-slate-600">{userEmail}</span>
+            <span className="truncate text-xs text-slate-600">{userEmail}</span>
           </Link>
           <NotificationBell />
-          <Link to={isAdmin ? '/admin/account-settings' : '/account-settings'} className={`hidden whitespace-nowrap min-[1440px]:flex ${linkClass('/account-settings')}`}><Settings size={17} />Configuración</Link>
-          <button type="button" onClick={event => logoutConfirmation.request(event.currentTarget)} className="hidden min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 min-[1440px]:flex"><LogOut size={17} />Salir</button>
+          <Link to={isAdmin ? '/admin/account-settings' : '/account-settings'} className={`hidden whitespace-nowrap min-[1440px]:flex ${linkClass('/account-settings')}`}>Configuración</Link>
+          <button type="button" onClick={event => logoutConfirmation.request(event.currentTarget)} className="hidden min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 min-[1440px]:flex">Salir</button>
         </>}
         {!userEmail && <Link to="/login" className="hidden rounded-xl bg-[var(--brand-green)] px-4 py-2 text-sm font-semibold text-white min-[1440px]:inline-flex">Iniciar sesión</Link>}
         <button ref={menuButton} type="button" aria-label={isMenuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={isMenuOpen} aria-controls="compact-navigation"
@@ -151,20 +153,20 @@ export function Navbar({ socket }: NavbarProps) {
       <nav aria-label="Menú de navegación" className="mx-auto max-w-3xl space-y-4">
         <div className="grid gap-1 sm:grid-cols-2">
           {primaryLinks.map(link => <Link key={link.to} to={link.to} onClick={closeMenus} aria-current={isActive(link.to) ? 'page' : undefined} className={linkClass(link.to)}>
-            {link.to === '/chat' && <MessageCircle size={17} className="shrink-0" />}{link.label}{link.to === '/chat' && messageBadge}
+            {link.label}{link.to === '/chat' && messageBadge}
           </Link>)}
         </div>
         {userEmail && <>
           {!isAdmin && <section aria-label="Mi actividad" className="space-y-2 border-t border-slate-100 pt-4">
             <h2 className="px-3 text-xs font-semibold text-slate-400">Mi actividad</h2>
             <div className="grid gap-1 sm:grid-cols-2">{activityLinks.map(link => <Link key={link.to} to={link.to} onClick={closeMenus} aria-current={isActive(link.to) ? 'page' : undefined} className={linkClass(link.to)}>
-              <link.icon size={18} className="shrink-0 text-green-700" />{link.label}
+              {link.label}
             </Link>)}</div>
           </section>}
           <div className="space-y-2 border-t border-slate-100 pt-4">
             <p className="break-all px-3 text-xs text-slate-500">{userEmail}</p>
-            <Link to={isAdmin ? '/admin/account-settings' : '/account-settings'} onClick={closeMenus} className={linkClass('/account-settings')}><Settings size={17} />Configuración</Link>
-            <button type="button" onClick={() => { logoutConfirmation.request(menuButton.current); closeMenus(); }} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"><LogOut size={17} />Cerrar sesión</button>
+            <Link to={isAdmin ? '/admin/account-settings' : '/account-settings'} onClick={closeMenus} className={linkClass('/account-settings')}>Configuración</Link>
+            <button type="button" onClick={() => { logoutConfirmation.request(menuButton.current); closeMenus(); }} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">Cerrar sesión</button>
           </div>
         </>}
         {!userEmail && <Link to="/login" onClick={closeMenus} className="block rounded-xl bg-[var(--brand-green)] px-4 py-3 text-center text-sm font-semibold text-white">Iniciar sesión</Link>}

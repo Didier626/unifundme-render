@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Campaign;
 use App\Models\CampaignFinancialMovement;
 use App\Models\CampaignFinancialMovementHistory;
+use App\Models\CampaignWithdrawal;
 use App\Models\Investment;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
@@ -13,6 +14,29 @@ use Illuminate\Support\Facades\Storage;
 
 class FinancialMovementAudit
 {
+    public function recordWithdrawal(CampaignWithdrawal $withdrawal, ?string $actor, ?string $milestoneTitle = null): void
+    {
+        $movement = new CampaignFinancialMovement([
+            'campaign_id' => $withdrawal->campaign_id,
+            'created_by' => $withdrawal->created_by,
+            'source' => 'withdrawal',
+            'type' => 'transfer',
+            'concept' => $milestoneTitle ? 'Desembolso por hito' : 'Retiro simulado de campaña',
+            'category' => 'Desembolsos',
+            'amount' => bcdiv((string) $withdrawal->amount_cents, '100', 2),
+            'currency' => $withdrawal->currency,
+            'movement_date' => $withdrawal->created_at->toDateString(),
+            'reference_number' => $withdrawal->id,
+            'notes' => $milestoneTitle,
+            'status' => 'verified',
+            'version' => 1,
+            'created_at' => $withdrawal->created_at,
+        ]);
+        $movement->id = $withdrawal->id;
+        $movement->save();
+        $this->record($movement->fresh(), $actor, 'created', null);
+    }
+
     public function createManual(Campaign $campaign, string $actor, array $data, ?UploadedFile $receipt): CampaignFinancialMovement
     {
         $storedPath = null;

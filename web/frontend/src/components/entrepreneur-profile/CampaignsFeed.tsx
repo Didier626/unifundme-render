@@ -8,12 +8,10 @@ import {
   SlidersHorizontal,
   Clock,
   FolderOpen,
-  PlusCircle,
-  ChevronRight,
   TrendingUp,
   Users,
   Loader2,
-  AlertCircle
+  AlertCircle,
 } from 'lucide-react';
 
 type ModalType = 'profile' | 'personal' | 'company' | 'address' | 'banking' | 'avatar' | 'new-campaign' | null;
@@ -82,7 +80,6 @@ export function CampaignsFeed({ openModal, hasBanking, campaigns, loading, loadE
                 className="mt-4 lg:mt-5 max-w-full text-left bg-[var(--neutral-900)] hover:bg-[var(--brand-green)] text-white border-none rounded-md lg:rounded-xl px-4 lg:px-6 py-2.5 lg:py-3 text-[12px] lg:text-[14px] font-black cursor-pointer transition-all active:scale-95 shadow-lg shadow-[var(--neutral-900)]/20/10 flex items-center gap-2 group/btn"
               >
                 Vincular cuenta bancaria
-                <ChevronRight size={16} className="shrink-0 group-hover/btn:translate-x-1 transition-transform" strokeWidth={3} />
               </button>
             </div>
           </div>
@@ -131,7 +128,6 @@ export function CampaignsFeed({ openModal, hasBanking, campaigns, loading, loadE
             onClick={() => openModal('new-campaign')}
             className="bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] text-white border-none rounded-md lg:rounded-xl px-4 py-2.5 lg:py-3 text-[12px] font-black cursor-pointer transition-all active:scale-95 flex items-center justify-center gap-2 shadow-lg shadow-[var(--neutral-900)]/20/10"
           >
-            <PlusCircle size={16} strokeWidth={3} />
             Nueva campaña
           </button>
         </div>

@@ -72,6 +72,9 @@ export interface CampaignMilestone {
   progressPercentage: number;
   sortOrder: number;
   evidenceUrls?: MilestoneEvidence[];
+  disbursementCents?: number | null;
+  disbursementEvidence?: string | null;
+  disbursementOrder?: number | null;
   updates?: CampaignUpdate[];
   createdAt: string;
   updatedAt: string;
@@ -122,7 +125,7 @@ export interface CreateFundingPlanItemDto {
 export type MovementType = 'income' | 'expense';
 
 export interface CampaignFinancialMovement {
-  source?: 'manual' | 'investment' | 'refund' | 'legacy';
+  source?: 'manual' | 'investment' | 'refund' | 'withdrawal' | 'legacy';
   investmentId?: string | null;
   hasBeenReviewed?: boolean;
   reviewedAt?: string | null;
@@ -131,7 +134,7 @@ export interface CampaignFinancialMovement {
   id: string;
   campaignId: string;
   createdBy?: string;
-  type: MovementType;
+  type: MovementType | 'transfer';
   concept: string;
   category: string;
   amount: number;
@@ -190,7 +193,16 @@ export interface CreateCampaignDto {
   categoryIds?: string[];
   rewards?: CreateRewardTierDto[];
   fundingPlan?: CreateFundingPlanItemDto[];
+  disbursementPlan?: DisbursementPlanItem[];
   videoUrl?: string | null;
+}
+
+export interface DisbursementPlanItem {
+  id?: string;
+  title: string;
+  purpose: string;
+  expectedEvidence: string;
+  amountCents: number;
 }
 
 

@@ -10,6 +10,7 @@ use App\Models\RewardTier;
 use App\Services\CampaignTeamPermissions;
 use App\Services\Notifier;
 use App\Support\Api;
+use App\Support\CampaignTypes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -42,27 +43,40 @@ class RewardController extends Controller
         }
         $required = $reward?->exists ? 'sometimes' : 'required';
         $data = $r->validate(['title' => "$required|string|max:255", 'description' => 'nullable|string|max:5000', 'amount' => 'sometimes|numeric|min:0', 'minPercentage' => "$required|numeric|min:0|max:100", 'maxPercentage' => "$required|numeric|min:0|max:100", 'currency' => 'sometimes|in:BOB,USD', 'maxClaims' => 'nullable|integer|min:1', 'estimatedDelivery' => 'nullable|date', 'includesShipping' => 'sometimes|boolean', 'shippingDetails' => 'nullable|string|max:5000', 'imageUrl' => 'nullable|string|max:2048', 'expiresAt' => 'nullable|date', 'items' => 'sometimes|array', 'sortOrder' => 'sometimes|integer|min:0', 'isActive' => 'sometimes|boolean']);
-        abort_if(($data['minPercentage'] ?? $reward?->min_percentage ?? 0) > ($data['maxPercentage'] ?? $reward?->max_percentage ?? 100), 422, 'El porcentaje mínimo debe ser menor o igual al máximo.');
-        if (isset($data['maxClaims'])) {
-            abort_if($data['maxClaims'] < ($reward?->current_claims ?? 0), 422, 'El cupo es menor al número de recompensas reclamadas.');
-        }
-        if ($reward?->exists) {
-            $reward->update(Api::snake($data));
+        return DB::transaction(function () use ($r, $campaign, $reward, $data) {
+            $campaign = Campaign::whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+            $this->editable($r, $campaign);
+            $reward = $reward?->exists ? $campaign->rewards()->whereKey($reward->id)->lockForUpdate()->firstOrFail() : null;
+            abort_if(($data['minPercentage'] ?? $reward?->min_percentage ?? 0) > ($data['maxPercentage'] ?? $reward?->max_percentage ?? 100), 422, 'El porcentaje mínimo debe ser menor o igual al máximo.');
+            if (isset($data['maxClaims'])) {
+                abort_if($data['maxClaims'] < ($reward?->current_claims ?? 0), 422, 'El cupo es menor al número de recompensas reclamadas.');
+            }
+            $attrs = Api::snake($data);
+            $creating = $reward === null;
+            if ($creating) {
+                $reward = $campaign->rewards()->create($attrs + ['currency' => $campaign->currency]);
+            } else {
+                $reward->update($attrs);
+            }
+            CampaignTypes::requireRewards($campaign);
 
-            return Api::ok($reward->fresh());
-        }
-
-        return Api::ok($campaign->rewards()->create(Api::snake($data)), 201);
+            return Api::ok($creating ? $reward : $reward->fresh(), $creating ? 201 : 200);
+        }, 3);
     }
 
     public function destroy(Request $r, Campaign $campaign, RewardTier $reward)
     {
         $this->editable($r, $campaign);
-        abort_unless($reward->campaign_id === $campaign->id, 404);
-        abort_if($reward->current_claims > 0, 422, 'La recompensa ya ha sido reclamada.');
-        $reward->delete();
+        return DB::transaction(function () use ($r, $campaign, $reward) {
+            $campaign = Campaign::whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+            $this->editable($r, $campaign);
+            $reward = $campaign->rewards()->whereKey($reward->id)->lockForUpdate()->firstOrFail();
+            abort_if($reward->current_claims > 0, 422, 'La recompensa ya ha sido reclamada.');
+            $reward->delete();
+            CampaignTypes::requireRewards($campaign);
 
-        return Api::ok();
+            return Api::ok();
+        }, 3);
     }
 
     public function claims(Request $r, Campaign $campaign)

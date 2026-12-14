@@ -1,3 +1,5 @@
+import { PaginationArrow } from '../../components/PaginationArrow';
+import { RefreshButton } from '../../components/RefreshButton';
 import { useAsyncResource } from '../../hooks/useAsyncResource.ts';
 import { useCallback } from 'react';
 import type { CampaignStatus } from '../../types/campaign.types';
@@ -7,8 +9,6 @@ import { campaignTypeLabel } from '../../utils/campaignType.ts';
 import {
   Search,
   Eye,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   CheckCircle2,
   ShieldAlert,
@@ -243,26 +243,20 @@ export const CampaignReviewPage: React.FC = () => {
         </div>
 
         {/* Filters & Search Bar */}
-        <div className="bg-white p-4 rounded-lg border border-gray-200 flex flex-col md:flex-row gap-3 shadow-sm">
-          <form onSubmit={handleSearch} className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+        <div className="bg-white p-4 rounded-lg border border-gray-200 flex items-center gap-3 shadow-sm">
+          <form onSubmit={handleSearch} className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} aria-hidden="true" />
             <input
               type="text"
+              aria-label="Buscar campañas en revisión por título o emprendedor"
               placeholder="Buscar por título o emprendedor..."
-              className="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-indigo-500 transition-all font-medium text-[13px]"
+              className="h-11 w-full pl-9 pr-4 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-indigo-500 transition-all font-medium text-[13px]"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </form>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={loadCampaigns}
-              className="px-4 py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white font-semibold rounded-lg transition-all active:scale-95 cursor-pointer border-none text-[13px]"
-            >
-              Actualizar
-            </button>
-          </div>
+          <RefreshButton label="Actualizar" onClick={loadCampaigns} refreshing={loading || resource.refreshing} />
         </div>
 
         {/* Campaigns Table */}
@@ -440,13 +434,7 @@ export const CampaignReviewPage: React.FC = () => {
                 <span className="text-gray-900">{total}</span>
               </p>
               <div className="flex items-center gap-2.5">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="w-8 h-8 flex items-center justify-center bg-white border border-gray-200 rounded text-gray-400 hover:text-indigo-600 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
-                >
-                  <ChevronLeft size={16} />
-                </button>
+                <PaginationArrow direction="previous" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} />
                 <div className="flex gap-1">
                   {[...Array(totalPages)].map((_, i) => (
                     <button
@@ -462,13 +450,7 @@ export const CampaignReviewPage: React.FC = () => {
                     </button>
                   ))}
                 </div>
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="w-8 h-8 flex items-center justify-center bg-white border border-gray-200 rounded text-gray-400 hover:text-indigo-600 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
-                >
-                  <ChevronRight size={16} />
-                </button>
+                <PaginationArrow direction="next" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} />
               </div>
             </div>
           )}

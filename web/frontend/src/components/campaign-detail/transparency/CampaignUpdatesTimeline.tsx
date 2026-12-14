@@ -1,4 +1,4 @@
-import { Calendar, Sparkles, Clock, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Calendar, Sparkles, Clock, AlertTriangle } from 'lucide-react';
 import type { PublicCampaignUpdate } from '../../../api/public-campaigns.api';
 import { getImageUrl } from '../../../utils/image.utils';
 
@@ -34,7 +34,7 @@ export function CampaignUpdatesTimeline({
         <AlertTriangle size={28} className="text-red-500 mx-auto mb-3" />
         <p className="text-sm text-red-700">{error}</p>
         {onRetry && <button type="button" onClick={onRetry} className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 text-[var(--brand-green-700)] font-bold border-none cursor-pointer">
-          <RefreshCw size={16} /> Reintentar
+           Reintentar
         </button>}
       </div>
     );

@@ -1,11 +1,7 @@
 import type { RewardTier } from '../../api/public-campaigns.api';
 import { rewardAmountRange, rewardUnavailableReason } from '../../utils/rewardSelection';
 import {
-  Check,
   Gift,
-  Calendar,
-  Users,
-  Lock,
 } from 'lucide-react';
 
 interface RewardTierCardsProps {
@@ -50,6 +46,7 @@ export function RewardTierCards({
               type="button"
               onClick={() => !isDisabled && onSelect(tier.id)}
               disabled={isDisabled}
+              aria-pressed={isSelected}
               className={`
                 relative w-full text-left rounded-[20px] p-6 border-2 transition-all duration-300 cursor-pointer
                 ${isDisabled ? 'opacity-50 cursor-not-allowed' : 'hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.99]'}
@@ -61,23 +58,12 @@ export function RewardTierCards({
               `}
               style={{ outline: 'none' }}
             >
-              {/* Selected checkmark */}
-              {isSelected && (
-                <div className="absolute top-4 right-4 w-7 h-7 bg-[var(--brand-green)] rounded-full flex items-center justify-center shadow-lg shadow-[var(--brand-green)]/20/30 animate-[scale-in_0.2s_ease-out]">
-                  <Check size={14} strokeWidth={3} className="text-white" />
-                </div>
-              )}
-
               {/* Sold out badge */}
-              {unavailable && (
-                <div className="absolute top-4 right-4 flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-lg">
-                  <Lock size={11} strokeWidth={3} className="text-slate-400" />
+              {unavailable && (<div className="absolute top-4 right-4 flex items-center gap-1.5 bg-slate-100 px-3 py-1.5 rounded-lg">
                   <span className="text-[10px] font-black text-slate-400 tracking-widest">
                     {unavailable}
                   </span>
-                </div>
-              )}
-
+                </div>)}
               {/* Amount badge */}
               <div className="flex items-baseline gap-2 mb-3">
                 <span
@@ -91,31 +77,21 @@ export function RewardTierCards({
                   {tier.currency || 'BOB'}
                 </span>
               </div>
-
               {/* Title */}
               <h3
                 className={`text-[15px] font-black mb-2 tracking-tight ${
                   isSelected ? 'text-[var(--brand-green)]' : 'text-[var(--neutral-900)]'
                 }`}
               >
-                <Gift
-                  size={14}
-                  strokeWidth={2.5}
-                  className="inline mr-2 opacity-50"
-                />
                 {tier.title}
               </h3>
-
               {/* Description */}
               <p className="text-[13px] text-slate-500 leading-relaxed mb-4 pr-8">
                 {tier.description}
               </p>
-
               {/* Footer: delivery + claims */}
               <div className="flex items-center gap-4 text-[11px] font-bold text-slate-400">
-                {tier.estimatedDelivery && (
-                  <div className="flex items-center gap-1.5">
-                    <Calendar size={12} strokeWidth={2.5} />
+                {tier.estimatedDelivery && (<div className="flex items-center gap-1.5">
                     <span>
                       Entrega:{' '}
                       {new Date(tier.estimatedDelivery).toLocaleDateString(
@@ -123,22 +99,15 @@ export function RewardTierCards({
                         { month: 'short', year: 'numeric' },
                       )}
                     </span>
-                  </div>
-                )}
-                {tier.maxClaims !== null && (
-                  <div className="flex items-center gap-1.5">
-                    <Users size={12} strokeWidth={2.5} />
+                  </div>)}
+                {tier.maxClaims !== null && (<div className="flex items-center gap-1.5">
                     <span>
                       {tier.currentClaims}/{tier.maxClaims} reclamadas
                     </span>
-                  </div>
-                )}
-                {tier.maxClaims === null && (
-                  <div className="flex items-center gap-1.5">
-                    <Users size={12} strokeWidth={2.5} />
+                  </div>)}
+                {tier.maxClaims === null && (<div className="flex items-center gap-1.5">
                     <span>Ilimitada</span>
-                  </div>
-                )}
+                  </div>)}
               </div>
             </button>
           );

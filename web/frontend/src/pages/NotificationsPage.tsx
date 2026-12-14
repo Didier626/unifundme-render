@@ -1,3 +1,5 @@
+import { PaginationArrow } from '../components/PaginationArrow';
+import { RefreshButton } from '../components/RefreshButton';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
@@ -14,9 +16,7 @@ import {
   type NotificationPreferences,
 } from '../api/notifications.api';
 import {
-  Bell,
   BellRing,
-  CheckCheck,
   Trash2,
   Filter,
   Search,
@@ -30,10 +30,7 @@ import {
   FileText,
   Info,
   Sliders,
-  RefreshCw,
   Clock,
-  ChevronLeft,
-  ChevronRight,
   X,
   Check,
 } from 'lucide-react';
@@ -292,37 +289,19 @@ export function NotificationsPage({ administrative = false }: { administrative?:
         {/* Header Section */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-gray-200">
           <div>
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-[var(--brand-green-50)] flex items-center justify-center text-[var(--brand-green)]">
-                <Bell size={22} strokeWidth={2.5} />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Centro de notificaciones</h1>
-                <p className="text-sm text-gray-500">
-                  Consulta tus avisos, alertas de proyectos e historial de actividad.
-                </p>
-              </div>
-            </div>
+            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Centro de notificaciones</h1>
+            <p className="text-sm text-gray-500">
+              Consulta tus avisos, alertas de proyectos e historial de actividad.
+            </p>
           </div>
 
           <div className="flex items-center gap-2.5 self-start md:self-auto">
-            <button
-              onClick={() => {
-                setRefreshing(true);
-                fetchNotifications();
-              }}
-              disabled={refreshing}
-              className="p-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 transition-colors cursor-pointer"
-              title="Actualizar notificaciones"
-            >
-              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
-            </button>
+            <RefreshButton label="Actualizar notificaciones" onClick={() => { setRefreshing(true); void fetchNotifications(); }} refreshing={refreshing} />
 
             <button
               onClick={handleOpenPreferences}
               className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition-colors cursor-pointer"
             >
-              <Sliders size={15} />
               <span>Preferencias</span>
             </button>
 
@@ -332,7 +311,6 @@ export function NotificationsPage({ administrative = false }: { administrative?:
                 disabled={pending || loading || loadError !== null}
                 className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-xs font-bold text-white transition-colors cursor-pointer shadow-sm border-none"
               >
-                <CheckCheck size={15} strokeWidth={2.5} />
                 <span>Marcar todas leídas</span>
               </button>
             )}
@@ -397,7 +375,6 @@ export function NotificationsPage({ administrative = false }: { administrative?:
                 disabled={pending || loading || loadError !== null}
                 className="text-xs font-semibold text-gray-400 hover:text-rose-600 transition-colors flex items-center gap-1 self-end sm:self-auto cursor-pointer bg-transparent border-none"
               >
-                <Trash2 size={14} />
                 Limpiar leídas
               </button>
             )}
@@ -415,7 +392,7 @@ export function NotificationsPage({ administrative = false }: { administrative?:
                   setSearchTerm(e.target.value);
                   setPage(1);
                 }}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:border-[var(--brand-green)] transition-colors shadow-xs"
+                className="h-11 w-full pl-10 pr-4 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:border-[var(--brand-green)] transition-colors shadow-xs"
               />
             </div>
 
@@ -428,7 +405,7 @@ export function NotificationsPage({ administrative = false }: { administrative?:
                   setPage(1);
                 }}
                 aria-label="Filtrar por categoría"
-                className="w-full sm:w-auto px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none focus:border-[var(--brand-green)] transition-colors shadow-xs cursor-pointer"
+                className="h-11 w-full sm:w-auto px-3.5 rounded-xl border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none focus:border-[var(--brand-green)] transition-colors shadow-xs cursor-pointer"
               >
                 <option value="all">Todas las categorías</option>
                 <option value="campaign">Campañas y proyectos</option>
@@ -546,25 +523,13 @@ export function NotificationsPage({ administrative = false }: { administrative?:
         {/* Pagination controls */}
         {hasCurrentData && !loading && totalPages > 1 && (
           <div className="mt-8 flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-gray-200">
-            <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page <= 1}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
-            >
-              <ChevronLeft size={15} /> Anterior
-            </button>
+            <PaginationArrow direction="previous" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1} />
 
             <span className="text-xs font-bold text-gray-500">
               Página {page} de {totalPages}
             </span>
 
-            <button
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white"
-            >
-              Siguiente <ChevronRight size={15} />
-            </button>
+            <PaginationArrow direction="next" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages} />
           </div>
         )}
       </main>

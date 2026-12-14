@@ -95,7 +95,8 @@ class AiCampaignChatTest extends TestCase
             $messages = $request['messages'];
 
             return $request->url() === 'https://api.deepseek.com/chat/completions'
-                && $request['model'] === 'deepseek-chat'
+                && $request['model'] === 'deepseek-flash'
+                && $request['thinking'] === ['type' => 'disabled']
                 && str_contains($messages[0]['content'], str_repeat('T', 200))
                 && str_contains($messages[0]['content'], '9999999999999.99')
                 && str_contains($messages[0]['content'], 'Agricultura')
@@ -154,5 +155,68 @@ class AiCampaignChatTest extends TestCase
             ->postJson('/api/v1/ai-campaign/chat', $payload)
             ->assertUnprocessable()
             ->assertJsonValidationErrors('campaignContext');
+    }
+
+    public function test_support_reports_missing_configuration_as_an_error_without_a_synthetic_reply(): void
+    {
+        Http::preventStrayRequests();
+        foreach ([null, '', '   ', 'tu_api_key_aqui'] as $key) {
+            config(['services.deepseek.key' => $key]);
+            $this->postJson('/api/v1/ai-support/chat', ['messages' => [['role' => 'user', 'content' => '¿Dónde veo mis aportes?']]])
+                ->assertStatus(503)->assertJsonPath('code', 'ai_not_configured')->assertJsonMissingPath('reply');
+        }
+    }
+
+    public function test_support_uses_the_configured_model_and_returns_only_the_provider_reply(): void
+    {
+        config(['services.deepseek.key' => 'test-key', 'services.deepseek.support_model' => 'deepseek-v4-pro']);
+        Http::fake(['https://api.deepseek.com/chat/completions' => Http::response([
+            'choices' => [['finish_reason' => 'stop', 'message' => ['content' => 'Abre Mi panel y selecciona Mis aportes.']]],
+        ])]);
+        $this->postJson('/api/v1/ai-support/chat', ['messages' => [['role' => 'user', 'content' => '¿Dónde veo mis aportes?']]])
+            ->assertOk()->assertJsonPath('reply', 'Abre Mi panel y selecciona Mis aportes.');
+        Http::assertSent(fn ($request) => $request['model'] === 'deepseek-v4-pro' && $request['thinking'] === ['type' => 'disabled']);
+    }
+
+    public function test_both_assistants_preserve_provider_rate_limits_and_allow_a_later_retry(): void
+    {
+        config(['services.deepseek.key' => 'test-key']);
+        $this->asUser($this->account());
+        Http::fakeSequence()
+            ->push(['error' => 'private provider details'], 429, ['Retry-After' => '120'])
+            ->push(['choices' => [['message' => ['content' => 'Respuesta tras el reintento.']]]])
+            ->push(['error' => 'private provider details'], 429, ['Retry-After' => '120'])
+            ->push(['choices' => [['message' => ['content' => 'Respuesta tras el reintento.']]]]);
+        foreach (['ai-support', 'ai-campaign'] as $assistant) {
+            $this->postJson('/api/v1/'.$assistant.'/chat', $this->payload())->assertStatus(429)
+                ->assertHeader('Retry-After', '120')->assertJsonPath('code', 'ai_rate_limited')->assertJsonMissingPath('reply');
+            $this->postJson('/api/v1/'.$assistant.'/chat', $this->payload())->assertOk()
+                ->assertJsonPath('reply', 'Respuesta tras el reintento.');
+        }
+    }
+
+    public function test_both_assistants_reject_provider_errors_empty_and_incomplete_replies(): void
+    {
+        config(['services.deepseek.key' => 'test-key']);
+        $this->asUser($this->account());
+        foreach (['ai-support', 'ai-campaign'] as $assistant) {
+            foreach ([401, 402, 500] as $status) {
+                Http::fake(['*' => Http::response(['error' => 'private provider details'], $status)]);
+                $this->postJson('/api/v1/'.$assistant.'/chat', $this->payload())->assertStatus(502)
+                    ->assertJsonPath('code', 'ai_unavailable')->assertJsonMissingPath('reply')->assertDontSee('private provider details');
+            }
+            foreach ([
+                ['choices' => [['message' => ['content' => '   ']]]],
+                ['choices' => [['finish_reason' => 'length', 'message' => ['content' => 'Respuesta cortada']]]],
+                ['choices' => [['message' => ['content' => ['unexpected' => 'object']]]]],
+            ] as $body) {
+                Http::fake(['*' => Http::response($body)]);
+                $this->postJson('/api/v1/'.$assistant.'/chat', $this->payload())->assertStatus(502)
+                    ->assertJsonPath('code', 'ai_unavailable')->assertJsonMissingPath('reply');
+            }
+            Http::fake(['*' => Http::failedConnection()]);
+            $this->postJson('/api/v1/'.$assistant.'/chat', $this->payload())->assertStatus(502)
+                ->assertJsonPath('code', 'ai_unavailable')->assertJsonMissingPath('reply');
+        }
     }
 }

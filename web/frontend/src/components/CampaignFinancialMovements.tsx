@@ -1,4 +1,6 @@
-import { useCallback, useId, useRef, useState } from 'react';
+import { RefreshButton } from './RefreshButton';
+import { PaginationArrow } from './PaginationArrow';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   addCampaignFinancialMovement, deleteCampaignFinancialMovement, getCampaignFinancialMovements,
   getFinancialMovementHistory, updateCampaignFinancialMovement, uploadMovementReceipt,
@@ -24,11 +26,13 @@ function canDelete(movement: CampaignFinancialMovement) {
     && !movement.reviewedAt && !movement.reviewedBy && movement.reviewNotes == null;
 }
 
-export function CampaignFinancialMovements({ campaignId, onChanged }: { campaignId: string; onChanged?: () => Promise<void> }) {
+export function CampaignFinancialMovements({ campaignId, onChanged, refreshKey = 0 }: { campaignId: string; onChanged?: () => Promise<void>; refreshKey?: number }) {
   const [page, setPage] = useState(1);
   const [type, setType] = useState('');
   const load = useCallback(() => getCampaignFinancialMovements(campaignId, { page, limit: 10, type }), [campaignId, page, type]);
   const resource = useAsyncResource(load);
+  const { refetch } = resource;
+  useEffect(() => { if (refreshKey > 0) void refetch(); }, [refreshKey, refetch]);
   const [editor, setEditor] = useState<CampaignFinancialMovement | 'new' | null>(null);
   const [history, setHistory] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,13 +72,12 @@ export function CampaignFinancialMovements({ campaignId, onChanged }: { campaign
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h3 className="font-bold text-slate-900">Movimientos de ejecución financiera</h3>
       <div className="flex gap-2">
-        <button type="button" className={buttonClass} disabled={busy || editor !== null || resource.refreshing || resource.loading}
-          onClick={() => void resource.refetch()}>Actualizar movimientos</button>
+        <RefreshButton label="Actualizar movimientos" onClick={() => void resource.refetch()} disabled={busy || editor !== null} refreshing={resource.refreshing || resource.loading} />
         <button type="button" className={buttonClass} disabled={busy || editor !== null}
           onClick={() => { setConfirmation(''); setFailure(null); setEditor('new'); }}>Registrar movimiento</button>
       </div>
     </header>
-    <p className="text-sm text-slate-600">Los aportes y reembolsos automáticos se consultan aquí. Los movimientos manuales registran la ejecución del proyecto y quedan sujetos a revisión.</p>
+    <p className="text-sm text-slate-600">Consulta aportes, reembolsos, retiros y desembolsos automáticos. Registra aquí los gastos e ingresos del proyecto para su revisión.</p>
     {confirmation && <p role="status" className="rounded-xl bg-green-50 p-3 text-green-900">{confirmation}</p>}
     {failure !== null && <RequestErrorNotice error={failure} fallback="No se pudo retirar el movimiento. Puedes reintentar." />}
     {editor !== null && <MovementEditor key={editor === 'new' ? 'new' : editor.id} campaignId={campaignId}
@@ -84,16 +87,16 @@ export function CampaignFinancialMovements({ campaignId, onChanged }: { campaign
     <label className="block text-sm">Tipo de movimiento
       <select className={inputClass} value={type} disabled={busy || editor !== null}
         onChange={event => { setType(event.target.value); setPage(1); setHistory(null); }}>
-        <option value="">Todos</option><option value="income">Ingresos</option><option value="expense">Gastos</option>
+        <option value="">Todos</option><option value="income">Ingresos</option><option value="expense">Gastos</option><option value="transfer">Transferencias</option>
       </select>
     </label>
     {resource.error != null && <RequestErrorNotice error={resource.error} fallback="No se pudieron cargar los movimientos."
       stale={resource.data !== null} onRetry={resource.retry} retrying={resource.loading || resource.refreshing} />}
     {resource.loading ? <p role="status">Cargando movimientos…</p> : resource.data && <>
-      {resource.data.data.length === 0 && <p>No hay movimientos con este filtro.</p>}
+      {resource.data.data.length === 0 && <p className="text-sm leading-snug text-slate-600">No hay movimientos con este filtro.</p>}
       {resource.data.data.map(movement => <article key={movement.id} aria-label={movement.concept} className="space-y-3 rounded-xl border border-slate-200 p-4">
         <h4 className="font-bold">{movement.concept}</h4>
-        <p>{movement.type === 'income' ? 'Ingreso' : 'Gasto'} · {movement.currency} {movement.amount.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {movement.movementDate.slice(0, 10)}</p>
+        <p>{{ income: 'Ingreso', expense: 'Gasto', transfer: 'Transferencia simulada' }[movement.type]} · {movement.currency} {movement.amount.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {movement.movementDate.slice(0, 10)}</p>
         <p>{movement.category} · {statuses[movement.status] ?? 'Estado sin identificar'}</p>
         {movement.referenceNumber && <p>Referencia {movement.referenceNumber}</p>}
         {movement.notes && <p className="whitespace-pre-wrap">{movement.notes}</p>}
@@ -109,11 +112,15 @@ export function CampaignFinancialMovements({ campaignId, onChanged }: { campaign
         </div>
         {history === movement.id && <MovementHistory key={movement.id} campaignId={campaignId} movementId={movement.id} />}
       </article>)}
-      <nav aria-label="Páginas de movimientos" className="flex items-center gap-3">
-        <button type="button" className={buttonClass} disabled={page <= 1 || busy || editor !== null} onClick={() => setPage(page - 1)}>Anterior</button>
-        <span>Página {page} de {resource.data.meta.totalPages}</span>
-        <button type="button" className={buttonClass} disabled={page >= resource.data.meta.totalPages || busy || editor !== null} onClick={() => setPage(page + 1)}>Siguiente</button>
-      </nav>
+      {resource.data.meta.totalPages > 1 ? (
+        <nav aria-label="Páginas de movimientos" className="flex items-center gap-2 text-xs text-slate-600">
+          <PaginationArrow direction="previous" disabled={page <= 1 || busy || editor !== null} onClick={() => setPage(page - 1)} />
+          <span>Página {page} de {resource.data.meta.totalPages}</span>
+          <PaginationArrow direction="next" disabled={page >= resource.data.meta.totalPages || busy || editor !== null} onClick={() => setPage(page + 1)} />
+        </nav>
+      ) : resource.data.data.length > 0 && (
+        <p className="text-xs text-slate-600">Página {page} de {resource.data.meta.totalPages}</p>
+      )}
     </>}
   </section>;
 }
@@ -132,7 +139,7 @@ function MovementEditor({ campaignId, movement, onBusy, onCancel, onConfirmed, o
 }) {
   const [clientId] = useState(() => crypto.randomUUID());
   const notesId = useId();
-  const [type, setType] = useState<MovementType>(movement?.type ?? 'expense');
+  const [type, setType] = useState<MovementType>(movement?.type === 'income' ? 'income' : 'expense');
   const [concept, setConcept] = useState(movement?.concept ?? '');
   const [category, setCategory] = useState(movement?.category ?? '');
   const [amount, setAmount] = useState(movement ? String(movement.amount) : '');

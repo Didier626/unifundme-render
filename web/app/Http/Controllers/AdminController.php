@@ -91,6 +91,9 @@ class AdminController extends Controller
                 'suspended' => ['published'],
             ];
             abort_unless(in_array($next, $transitions[$old] ?? []), 422, 'Transición administrativa inválida.');
+            if ($next === 'approved') {
+                CampaignTypes::requireRewards($c);
+            }
             if (in_array($next, ['approved', 'published'], true)) {
                 $publication->validate($c);
             }
@@ -166,7 +169,7 @@ class AdminController extends Controller
         ]);
 
         return DB::transaction(function () use ($data) {
-            $user = User::create(['email' => $data['email'], 'password_hash' => Hash::make($data['password'])]);
+            $user = User::create(['email' => $data['email'], 'password_hash' => Hash::make($data['password']), 'must_change_password' => true]);
             $level = $data['accessLevel'] ?? 'admin';
             $user->assignRole($level);
 

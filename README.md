@@ -1,29 +1,7 @@
-# UniFundMe — despliegue de pruebas
+# UniFundMe — copia de pruebas de Render
 
-Copia independiente para https://github.com/Didier626/unifundme-render, rama `main`.
-Código web/API basado en `Develop` del proyecto compartido, commit
-`576b93109d131d9313c752fca038c93b161d5208` (revisado el 10/12/2026).
+Espejo Didier626/unifundme-render, main. Actualización preparada desde Develop 0d4248d9ce0b62fb24277fe4d24243cea5fbee33. Se conservan render.yaml, Dockerfile, arranque, HTTPS, APP_KEY y configuración de base de datos. No se ejecutan datos demo ni reseteos.
 
-Incluye Laravel, frontend React y configuración Docker/Render. La aplicación móvil
-se desarrolla en el repositorio original y consume la URL HTTPS de esta API.
-Las fuentes web conservan los bytes de esa referencia; se mantienen Dockerfile,
-render.yaml y scripts de despliegue de la revisión anterior. No se copian archivos
-de entorno, credenciales, dependencias instaladas ni archivos subidos por usuarios.
+Incluye compatibilidad S3 para fotos/portadas y adjuntos públicos. Su persistencia requiere configurar el bucket; no está activada por preparar este código. Documentos privados/KYC necesitan una solución privada separada.
 
-Consulta [la guía de despliegue](docs/despliegue-render.md) y el
-[informe de actualización](docs/actualizacion-api-20261210.md).
-Las credenciales se introducen exclusivamente en el panel de Render.
-
-PROBADO localmente: 359 pruebas PHP con SQLite, 603 pruebas frontend y compilación
-React. Al crear este commit quedan pendientes la construcción Docker en Render,
-la comprobación del estado Live y las verificaciones contra la URL desplegada.
-Esta revisión no incorpora migraciones nuevas ni ejecuta el comando de datos demo.
-El arranque mantiene la siembra idempotente de roles y categorías del proyecto.
-Los aportes siguen usando saldo simulado.
-
-La configuración actual utiliza almacenamiento local temporal: los archivos
-subidos pueden perderse al reiniciar o desplegar. La base PostgreSQL es un recurso
-separado. No se ejecutan resets, migrate:fresh ni reconstrucciones de datos.
-
-Los cambios del proyecto compartido deben incorporarse de forma revisada.
-Esta copia no se actualiza automáticamente desde el repositorio principal.
+Consulta [el informe de actualización](docs/actualizacion-render-s3-20261213.md) y [la configuración de imágenes](web/docs/imagenes-publicas-s3-20261213.md). El despliegue y la verificación real de persistencia están pendientes.

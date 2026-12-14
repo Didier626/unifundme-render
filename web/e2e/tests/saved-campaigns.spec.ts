@@ -21,8 +21,17 @@ test('catalog save persists in detail, list and another browser session; removal
   await page.goto('/explore');
   const save = page.getByRole('button', { name: 'Guardar campaña', exact: true }).first();
   await expect(save).toBeEnabled();
+  await expect(save).toHaveText('');
+  await expect(save.locator('svg')).toBeVisible();
+  const share = save.locator('xpath=../..').getByRole('button', { name: 'Compartir campaña', exact: true });
+  const [bookmarkBox, shareBox] = await Promise.all([save.boundingBox(), share.boundingBox()]);
+  expect(Math.abs(bookmarkBox!.x - shareBox!.x)).toBeLessThan(1);
+  expect(bookmarkBox!.y + bookmarkBox!.height).toBeLessThan(shareBox!.y);
   await save.click();
-  await expect(page.getByRole('button', { name: 'Quitar de guardadas', exact: true })).toHaveCount(1);
+  await expect(page).toHaveURL(/\/explore$/);
+  const saved = page.getByRole('button', { name: 'Quitar de guardadas', exact: true });
+  await expect(saved).toHaveCount(1);
+  await expect(saved).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/saved-campaigns');
   const article = page.locator('main article');
   await expect(article).toHaveCount(1);

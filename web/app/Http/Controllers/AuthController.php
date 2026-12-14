@@ -59,8 +59,15 @@ class AuthController extends Controller
             abort_unless((int) $current->status_version === (int) $user->status_version && $current->password_hash === $user->password_hash,
                 401, 'La cuenta cambió durante el inicio de sesión. Intenta nuevamente.');
 
-            return ['accessToken' => $current->createToken('web', ['*'], now()->addDay())->plainTextToken, 'tokenType' => 'Bearer', 'expiresIn' => '24h', 'user' => $current->apiData()];
+            return $this->issueSession($current);
         }, 3);
+    }
+
+    private function issueSession(User $user): array
+    {
+        $abilities = $user->must_change_password ? [User::PASSWORD_SETUP_ABILITY] : ['*'];
+
+        return ['accessToken' => $user->createToken('web', $abilities, now()->addDay())->plainTextToken, 'tokenType' => 'Bearer', 'expiresIn' => '24h', 'user' => $user->apiData()];
     }
 
     public function me(Request $r)
@@ -121,13 +128,16 @@ class AuthController extends Controller
                 throw ValidationException::withMessages(['newPassword' => 'La nueva contraseña debe ser diferente de la actual.']);
             }
 
-            $user->update(['password_hash' => Hash::make($data['newPassword']), 'remember_token' => Str::random(60)]);
-            $user->tokens()->whereKeyNot($current->getKey())->delete();
-            // Other browser sessions must also authenticate again. The current
-            // bearer session is retained above with its original expiration.
+            $wasTemporary = $user->must_change_password;
+            $user->update(['password_hash' => Hash::make($data['newPassword']), 'remember_token' => Str::random(60), 'must_change_password' => false]);
+            $tokens = $user->tokens();
+            if (! $wasTemporary) {
+                $tokens->whereKeyNot($current->getKey());
+            }
+            $tokens->delete();
             DB::table('sessions')->where('user_id', $user->id)->delete();
 
-            return Api::ok(['otherSessionsRevoked' => true]);
+            return Api::ok(['otherSessionsRevoked' => true, ...($wasTemporary ? $this->issueSession($user) : [])]);
         });
     }
 

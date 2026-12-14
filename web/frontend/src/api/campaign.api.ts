@@ -39,6 +39,64 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+export interface CampaignWithdrawalSummary {
+  currency: string;
+  raisedCents: number;
+  availableCents: number;
+  reservedCents: number;
+  eligible: boolean;
+  readyToFinalize: boolean;
+  withdrawals: { id: string; amountCents: number; currency: string; createdAt: string }[];
+}
+
+type DisbursementExpense = { id: string; concept: string; amount: number; currency: string; receiptUrl: string };
+
+export interface CampaignDisbursementContext {
+  currency: string;
+  canRequest: boolean;
+  nextStageId: string | null;
+  previousIncomplete: boolean;
+  expenses: DisbursementExpense[];
+  stages: {
+    id: string;
+    title: string;
+    description: string;
+    disbursementCents: number;
+    disbursementEvidence: string;
+    disbursementOrder: number;
+    request: { status: 'pending' | 'approved' | 'rejected'; revision: number; evidence: string | null; reviewNotes: string | null; expenseId: string | null } | null;
+    receipt: Omit<DisbursementExpense, 'id'> | null;
+  }[];
+}
+
+export async function getCampaignDisbursements(campaignId: string, admin: boolean) {
+  const base = admin ? '/admin' : '/entrepreneurs/me';
+  const { data } = await api.get<ApiSuccessResponse<CampaignDisbursementContext>>(`${base}/campaigns/${campaignId}/disbursements`);
+  return data.data;
+}
+
+export async function requestCampaignDisbursement(campaignId: string, milestoneId: string, evidence: string, expenseId: string) {
+  await api.post(`/entrepreneurs/me/campaigns/${campaignId}/disbursements/${milestoneId}`, { evidence: evidence || null, expenseId: expenseId || null });
+}
+
+export async function reviewCampaignDisbursement(campaignId: string, milestoneId: string, decision: 'approve' | 'reject', revision: number, notes: string) {
+  await api.patch(`/admin/campaigns/${campaignId}/disbursements/${milestoneId}`, { decision, revision, notes: notes || null });
+}
+
+export async function getCampaignWithdrawals(campaignId: string) {
+  const { data } = await api.get<ApiSuccessResponse<CampaignWithdrawalSummary>>(
+    `/entrepreneurs/me/campaigns/${campaignId}/withdrawals`,
+  );
+  return data.data;
+}
+
+export async function withdrawCampaignFunds(campaignId: string, request: { requestId: string; amountCents: number }) {
+  const { data } = await api.post<ApiSuccessResponse<CampaignWithdrawalSummary>>(
+    `/entrepreneurs/me/campaigns/${campaignId}/withdrawals`, request,
+  );
+  return data.data;
+}
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('accessToken');
   if (token) {

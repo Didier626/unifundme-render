@@ -41,8 +41,8 @@ const render = props => renderToStaticMarkup(createElement(MemoryRouter, null, c
 
 test('results include the author, campaign link, global campaign options and pagination', () => {
   const html = render({});
-  for (const text of ['Avance del proyecto', 'Public Author', 'Proyecto de otra página', 'Siguiente', 'Anterior', 'Página 1 de 3', 'href="/campaign/first"']) assert.ok(html.includes(text));
-  assert.match(html, /disabled=""[^>]*>Anterior/);
+  for (const text of ['Avance del proyecto', 'Public Author', 'Proyecto de otra página', 'Siguiente', 'Anterior', 'Página 1 de 3', 'href="/campaign/first?tab=actualizaciones&amp;section=bitacora"']) assert.ok(html.includes(text));
+  assert.match(html, /<button\b(?=[^>]*aria-label="Anterior")(?=[^>]*disabled="")[^>]*>/);
   assert.doesNotMatch(html, /Sin novedades publicadas/);
 });
 
@@ -64,7 +64,7 @@ test('loading hides prior results and a successful empty result has its own mess
 
 test('the final page disables next and a removed project has an explicit option', () => {
   const last = render({ page: 3, meta: { ...meta, currentPage: 3 } });
-  assert.match(last, /disabled=""[^>]*>Siguiente/);
+  assert.match(last, /<button\b(?=[^>]*aria-label="Siguiente")(?=[^>]*disabled="")[^>]*>/);
   const unavailable = render({ selectedCampaignId: 'removed', campaigns: [] });
   assert.match(unavailable, /Proyecto no disponible/);
 });

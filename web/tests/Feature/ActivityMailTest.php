@@ -75,7 +75,7 @@ class ActivityMailTest extends TestCase
                 $this->assertSame(0, ActivityEmailDelivery::where('user_id', $blocked->id)->count());
                 $enabled = $this->user();
                 $this->assertNotNull($this->notify($enabled, $code));
-                $this->assertSame(1, ActivityEmailDelivery::where('user_id', $enabled->id)->count());
+                $this->assertSame(NotificationPreferences::supportsEmail($code) ? 1 : 0, ActivityEmailDelivery::where('user_id', $enabled->id)->count());
             }
         }
         $blocked = $this->user(['categories' => ['kyc_reviewed' => false]]);

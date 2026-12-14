@@ -28,6 +28,7 @@ export interface SystemCampaign {
   status: string;
   goal_amount: string;
   current_amount: string;
+  currency?: string | null;
   created_at: string;
   creator_email: string;
   creator_name: string;
@@ -112,7 +113,7 @@ export interface CampaignHistoryItem {
 
 export interface FinancialMovementAuditItem {
   id: string;
-  source: 'manual' | 'investment' | 'refund' | 'legacy';
+  source: 'manual' | 'investment' | 'refund' | 'withdrawal' | 'legacy';
   investmentId: string | null;
   version: number;
   hasBeenReviewed: boolean;
@@ -127,7 +128,7 @@ export interface FinancialMovementAuditItem {
   createdBy: string;
   creatorEmail: string;
   creatorName: string;
-  type: 'income' | 'expense';
+  type: 'income' | 'expense' | 'transfer';
   concept: string;
   category: string;
   amount: number;

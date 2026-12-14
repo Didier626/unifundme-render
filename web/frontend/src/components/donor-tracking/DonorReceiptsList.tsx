@@ -2,11 +2,9 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FileText,
-  Download,
   CheckCircle2,
   Search,
   Receipt,
-  Loader2,
   AlertCircle,
 } from 'lucide-react';
 import type { InvestmentHistoryItem } from '../../api/investor.api';
@@ -188,11 +186,6 @@ export function DonorReceiptsList({ investments, loading }: Props) {
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-lime-50)] hover:bg-[var(--brand-green)] text-[var(--brand-green-700)] hover:text-white font-black text-[11px] tracking-wider transition-all border-none cursor-pointer shadow-sm active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Descargar en PDF"
                       >
-                        {downloadingId === inv.id ? (
-                          <Loader2 size={13} className="animate-spin" />
-                        ) : (
-                          <Download size={13} strokeWidth={2.5} />
-                        )}
                         <span>Descargar PDF</span>
                       </button>
                     </td>

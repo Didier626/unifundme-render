@@ -124,8 +124,7 @@ export function SuperAdminDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* Form Container */}
         <div className="lg:col-span-1 bg-white border border-gray-200 rounded-lg p-6 shadow-sm relative overflow-hidden border-t-4 border-t-[var(--brand-green)]">
-           <h2 className="text-[16px] font-bold text-gray-800 tracking-tight mb-6 flex items-center gap-2 relative z-10">
-              <ShieldCheck className="text-[var(--brand-green)]" size={20} />
+           <h2 className="text-[16px] font-bold text-gray-800 tracking-tight mb-6 relative z-10">
               Acceso institucional
            </h2>
 
@@ -162,13 +161,15 @@ export function SuperAdminDashboardPage() {
               </div>
             </div>
             <div className="flex flex-col">
-              <label className={labelClass}>Contraseña temporal</label>
+              <label htmlFor="admin-temporary-password" className={labelClass}>Contraseña temporal</label>
               <div className="relative group">
                  <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400">
                     <Lock size={16} />
                  </div>
                  <input
+                   id="admin-temporary-password"
                    type="password"
+                   aria-describedby="admin-temporary-password-hint"
                    disabled={actionsBlocked}
                    required
                    minLength={8}
@@ -178,6 +179,9 @@ export function SuperAdminDashboardPage() {
                    placeholder="••••••••"
                  />
               </div>
+              <p id="admin-temporary-password-hint" className="mt-2 text-sm text-slate-600">
+                El administrador deberá cambiarla en su primer acceso.
+              </p>
             </div>
             
             <button 
@@ -185,17 +189,7 @@ export function SuperAdminDashboardPage() {
                 className="w-full bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white font-semibold py-2.5 rounded-lg transition-all active:scale-95 disabled:opacity-50 border-none cursor-pointer flex items-center justify-center gap-2 mt-4"
                 disabled={actionsBlocked}
             >
-              {isSubmitting ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Elevando privilegios...
-                </>
-              ) : (
-                <>
-                  <ShieldCheck size={18} />
-                  Crear administrador
-                </>
-              )}
+              {isSubmitting ? 'Elevando privilegios...' : 'Crear administrador'}
             </button>
           </form>
         </div>
@@ -242,7 +236,6 @@ export function SuperAdminDashboardPage() {
                              disabled={actionsBlocked}
                              onClick={() => handleDelete(a.id, a.email)}
                            >
-                             <ShieldAlert size={14} />
                              {deletingId === a.id ? 'Revocando...' : 'Revocar'}
                            </button>
                         )}

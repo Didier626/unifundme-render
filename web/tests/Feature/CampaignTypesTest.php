@@ -56,12 +56,18 @@ class CampaignTypesTest extends TestCase
         return Campaign::create(['creator_id' => $owner->id, 'category_id' => Category::first()->id, 'title' => 'Historical type', 'slug' => (string) Str::uuid(), 'campaign_type' => $type, 'status' => $status, 'goal_amount' => 100, 'end_date' => now()->addDays(30)])->fresh();
     }
 
+    private function reward(): array
+    {
+        return ['title' => 'Acceso anticipado', 'description' => 'Acceso a la primera versión.', 'minPercentage' => 0, 'maxPercentage' => 100];
+    }
+
     public function test_supported_types_round_trip_through_create_edit_review_publish_and_catalog(): void
     {
         $owner = $this->user('entrepreneur');
         $admin = $this->user('admin');
         foreach (CampaignTypes::SUPPORTED as $type) {
-            $id = $this->login($owner)->postJson('/api/v1/entrepreneurs/me/campaigns', [...$this->payload(), 'campaignType' => $type])->assertCreated()->assertJsonPath('data.campaignType', $type)->json('data.id');
+            $rewards = $type === 'reward' ? [$this->reward()] : [];
+            $id = $this->login($owner)->postJson('/api/v1/entrepreneurs/me/campaigns', [...$this->payload(), 'campaignType' => $type, 'rewards' => $rewards])->assertCreated()->assertJsonPath('data.campaignType', $type)->json('data.id');
             $base = '/api/v1/entrepreneurs/me/campaigns/'.$id;
             $this->patchJson($base, ['title' => 'Título actualizado sin conversión'])->assertOk()->assertJsonPath('data.campaignType', $type);
             $this->postJson($base.'/submit-for-review')->assertOk();
@@ -70,6 +76,50 @@ class CampaignTypesTest extends TestCase
             $this->getJson('/api/v1/campaigns/public?campaignType='.$type)->assertOk()->assertJsonCount(1, 'data.data')->assertJsonPath('data.data.0.campaignType', $type);
         }
         $this->login($owner)->postJson('/api/v1/entrepreneurs/me/campaigns', $this->payload())->assertCreated()->assertJsonPath('data.campaignType', 'donation');
+    }
+
+    public function test_reward_campaigns_require_at_least_one_available_reward_when_saved_or_reviewed(): void
+    {
+        $owner = $this->user('entrepreneur');
+        $this->login($owner);
+        $base = '/api/v1/entrepreneurs/me/campaigns';
+        $payload = [...$this->payload(), 'campaignType' => 'reward'];
+        foreach ([$payload, [...$payload, 'rewards' => []], [...$payload, 'rewards' => [[...$this->reward(), 'maxPercentage' => 0]]]] as $invalid) {
+            $this->postJson($base, $invalid)->assertUnprocessable()->assertJsonValidationErrors('rewards');
+        }
+        $this->assertDatabaseCount('campaigns', 0);
+        $this->assertSame(0, $owner->entrepreneur->fresh()->total_campaigns);
+
+        $donation = $this->postJson($base, [...$this->payload(), 'rewards' => [$this->reward()]])->assertCreated()->json('data.id');
+        $this->patchJson($base.'/'.$donation, ['rewards' => []])->assertOk();
+        $this->patchJson($base.'/'.$donation, ['campaignType' => 'reward'])->assertUnprocessable()->assertJsonValidationErrors('rewards');
+        $this->assertSame('donation', Campaign::findOrFail($donation)->campaign_type);
+
+        $draft = $this->campaign($owner, 'reward', 'draft');
+        $this->postJson($base.'/'.$draft->id.'/submit-for-review')->assertUnprocessable()->assertJsonValidationErrors('rewards');
+        $pending = $this->campaign($owner, 'reward', 'pending_review');
+        $this->login($this->user('admin'))->patchJson('/api/v1/admin/campaigns/'.$pending->id.'/status', ['status' => 'approved'])
+            ->assertUnprocessable()->assertJsonValidationErrors('rewards');
+        $this->assertSame('draft', $draft->fresh()->status);
+        $this->assertSame('pending_review', $pending->fresh()->status);
+    }
+
+    public function test_last_available_reward_cannot_be_removed_or_disabled_before_approval(): void
+    {
+        $owner = $this->user('entrepreneur');
+        $this->login($owner);
+        $campaign = $this->campaign($owner, 'reward', 'draft');
+        $base = '/api/v1/campaigns/'.$campaign->id.'/rewards';
+        $tier = $this->postJson($base, $this->reward())->assertCreated()->json('data.id');
+
+        $this->patchJson('/api/v1/entrepreneurs/me/campaigns/'.$campaign->id, ['rewards' => []])->assertUnprocessable()->assertJsonValidationErrors('rewards');
+        $this->patchJson($base.'/'.$tier, ['isActive' => false])->assertUnprocessable()->assertJsonValidationErrors('rewards');
+        $this->deleteJson($base.'/'.$tier)->assertUnprocessable()->assertJsonValidationErrors('rewards');
+        $this->assertTrue($campaign->rewards()->findOrFail($tier)->is_active);
+
+        $this->postJson($base, [...$this->reward(), 'title' => 'Otra recompensa'])->assertCreated();
+        $this->deleteJson($base.'/'.$tier)->assertOk();
+        $this->assertSame(1, $campaign->rewards()->count());
     }
 
     public function test_creation_rejects_equity_unknown_types_and_incorrect_field_aliases_without_writes(): void

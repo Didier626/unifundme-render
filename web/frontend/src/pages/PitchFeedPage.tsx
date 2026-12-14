@@ -8,13 +8,10 @@ import { PitchVideoPlayer } from '../components/campaigns/PitchVideoPlayer';
 import { getImageUrl } from '../utils/image.utils';
 import axios from 'axios';
 import {
-  Rocket,
   TrendingUp,
   Users,
-  ArrowRight,
   Loader2,
   AlertCircle,
-  RefreshCw,
   Play,
 } from 'lucide-react';
 
@@ -155,15 +152,13 @@ function PitchCard({ campaign, isActive }: PitchCardProps) {
         {/* CTA Button */}
         <button
           onClick={() => navigate(`/campaign/${campaign.id}`)}
-          className="w-full flex items-center justify-center gap-2.5 py-4 rounded-xl font-bold text-[15px] tracking-wider transition-all active:scale-95 hover:brightness-110 border-none cursor-pointer"
+          className="w-full py-4 rounded-xl text-center font-bold text-[15px] tracking-wider transition-all active:scale-95 hover:brightness-110 border-none cursor-pointer"
           style={{
             background: GREEN,
             color: 'var(--neutral-white)',
           }}
         >
-          <Rocket size={18} strokeWidth={2} />
           Ver campaña y donar
-          <ArrowRight size={18} strokeWidth={2} />
         </button>
       </div>
 
@@ -269,7 +264,6 @@ export function PitchFeedPage() {
             className="flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-[13px] tracking-widest text-white transition-all active:scale-95 border-none cursor-pointer"
             style={{ background: GREEN }}
           >
-            <RefreshCw size={15} strokeWidth={2} />
             Reintentar
           </button>
         </div>

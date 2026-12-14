@@ -1,14 +1,12 @@
 import { DONOR_PROFILE_TYPES } from '../../utils/donorProfile.ts';
 import { useRef } from 'react';
 import type { InvestorProfile } from '../../types/investor.types';
-import { 
-  MapPin, 
+import {
+  MapPin,
   AtSign,
-  Camera, 
-  Pencil, 
   CheckCircle2,
   TrendingUp,
-  Shield
+  Shield,
 } from 'lucide-react';
 
 interface Props {
@@ -64,7 +62,7 @@ export function ProfileHeader({ profile, onEdit, uploadAvatar, uploadCover }: Pr
         )}
 
         <button onClick={() => coverInputRef.current?.click()} className="absolute bottom-6 right-8 bg-white/10 backdrop-blur-md hover:bg-white/20 text-white border border-white/20 px-4 py-2 rounded-xl text-[12px] font-bold transition-all active:scale-95 flex items-center gap-2 z-20 cursor-pointer">
-          <Camera size={14} strokeWidth={2.5} /> Actualizar portada
+           Actualizar portada
         </button>
       </div>
 
@@ -96,7 +94,6 @@ export function ProfileHeader({ profile, onEdit, uploadAvatar, uploadCover }: Pr
               onClick={() => avatarInputRef.current?.click()}
               className="absolute inset-0 z-20 bg-[var(--neutral-900)]/60 text-white opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 rounded-[48px] cursor-pointer border-none"
             >
-              <Camera size={24} strokeWidth={2.5} />
               <span className="text-[10px] font-black">Cambiar</span>
             </button>
 
@@ -153,7 +150,6 @@ export function ProfileHeader({ profile, onEdit, uploadAvatar, uploadCover }: Pr
               onClick={() => onEdit('profile')}
               className="flex-1 md:flex-none bg-white hover:bg-[var(--brand-green-50)] text-slate-600 font-bold px-6 py-3 rounded-xl border border-gray-100 shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer text-[13px]"
             >
-              <Pencil size={16} strokeWidth={2.5} />
               Editar perfil
             </button>
           </div>

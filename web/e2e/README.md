@@ -10,10 +10,12 @@ npm run test:e2e
 ```
 
 La suite usa Playwright Test para interfaz Chromium y API HTTP real de Laravel.
-`ai-support-chat.spec.ts` supera las 15 consultas del asistente de soporte
-contra la validación real de Laravel, conserva el historial visible y comprueba
-reintentos, reinicio y respuestas tardías. El entorno de pruebas mantiene la
-clave de IA vacía: no contacta DeepSeek ni verifica la calidad de sus respuestas.
+`ai-support-chat.spec.ts` comprueba conversaciones largas, reintentos, reinicio y
+respuestas tardías con respuestas controladas. También consulta Laravel sin clave
+de IA para comprobar la indisponibilidad real. `AiCampaignChatTest` valida en PHP
+los contratos de ambos asistentes y sus llamadas al proveedor simulado. El entorno
+de pruebas mantiene la clave de IA vacía y las respuestas de prueba están interceptadas.
+La verificación de respuestas reales requiere una clave configurada en el entorno local.
 `kyc-review-saving.spec.ts` comprueba aprobaciones y rechazos KYC con errores
 de red y servidor, conservación del motivo, reintentos y bloqueo de envíos
 duplicados. También verifica decisiones previas de otro administrador y

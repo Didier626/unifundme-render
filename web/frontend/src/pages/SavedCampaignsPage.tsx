@@ -1,3 +1,4 @@
+import { PaginationArrow } from '../components/PaginationArrow';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getSavedCampaigns, type SavedCampaignEntry } from '../api/saved-campaigns.api';
@@ -68,9 +69,9 @@ function SavedCampaignList() {
           </article>)}
         </div>
         {result.meta.totalPages > 1 && <nav aria-label="Paginación de campañas guardadas" className="mt-8 flex items-center justify-center gap-4">
-          <button type="button" disabled={page <= 1 || resource.refreshing} onClick={() => setPage(page - 1)} className="rounded-lg border bg-white px-4 py-2 disabled:opacity-50">Anterior</button>
+          <PaginationArrow direction="previous" disabled={page <= 1 || resource.refreshing} onClick={() => setPage(page - 1)} />
           <span>Página {page} de {result.meta.totalPages}</span>
-          <button type="button" disabled={page >= result.meta.totalPages || resource.refreshing} onClick={() => setPage(page + 1)} className="rounded-lg border bg-white px-4 py-2 disabled:opacity-50">Siguiente</button>
+          <PaginationArrow direction="next" disabled={page >= result.meta.totalPages || resource.refreshing} onClick={() => setPage(page + 1)} />
         </nav>}
       </>}
     </main>

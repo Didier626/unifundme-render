@@ -40,7 +40,11 @@ class ChatSynchronizationTest extends TestCase
         $this->asToken($receiverToken)->getJson('/api/v1/chat/conversations')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.unreadCount', 1)->assertJsonPath('data.0.messageCount', 2)->assertJsonPath('data.0.lastMessage.content', 'Missed while offline');
         $history = $this->getJson('/api/v1/chat/conversations/'.$id.'/messages')->assertOk()->assertJsonCount(2, 'data')->json('data');
         $this->assertSame([$first, $second], array_column($history, 'id'));
-        $this->postJson('/api/v1/chat/conversations/'.$id.'/read')->assertOk();
+        $this->postJson('/api/v1/chat/conversations/'.$id.'/read', ['messageId' => $first])->assertOk();
+        $this->getJson('/api/v1/chat/conversations')->assertJsonPath('data.0.unreadCount', 1);
+        $this->postJson('/api/v1/chat/conversations/'.$id.'/read', ['messageId' => $second])->assertOk();
+        $this->postJson('/api/v1/chat/conversations/'.$id.'/read', ['messageId' => $first])->assertOk();
+        $this->postJson('/api/v1/chat/conversations/'.$id.'/read', ['messageId' => (string) Str::uuid()])->assertNotFound();
         $this->getJson('/api/v1/chat/conversations')->assertJsonPath('data.0.unreadCount', 0);
         $this->assertDatabaseCount('messages', 2);
         Event::assertDispatched(ChatMessageSent::class, function ($event) use ($sender, $receiver, $second) {

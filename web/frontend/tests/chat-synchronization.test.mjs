@@ -8,7 +8,7 @@ import { act, createElement } from 'react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import axios from 'axios';
 
-const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
+const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost', pretendToBeVisual: true });
 for (const name of ['window', 'document', 'navigator', 'HTMLElement', 'Node', 'MouseEvent', 'Event']) {
   Object.defineProperty(globalThis, name, { value: dom.window[name], configurable: true });
 }
@@ -24,7 +24,10 @@ class FakeEcho {
     echo = this;
     this.channels = new Map();
     this.events = new Map();
-    this.connector = { pusher: { connection: { bind: (name, callback) => this.events.set(name, callback) } } };
+    this.connector = { pusher: { connection: {
+      bind: (name, callback) => this.events.set(name, callback),
+      unbind: name => this.events.delete(name),
+    } } };
   }
   private(name) {
     if (!this.channels.has(name)) this.channels.set(name, {
@@ -36,8 +39,9 @@ class FakeEcho {
   }
   leave(name) { this.channels.delete(name); }
   disconnect() { this.disposed = true; }
-  connect() { this.events.get('connected')?.(); this.private('users.receiver').ready?.(); }
-  offline() { this.events.get('disconnected')?.(); }
+  transportConnected() { this.events.get('state_change')?.({ current: 'connected' }); }
+  connect() { this.transportConnected(); this.private('users.receiver').ready?.(); }
+  offline() { this.events.get('state_change')?.({ current: 'connecting' }); }
   emit(message) { this.private('users.receiver').message?.({ message }); }
 }
 globalThis.__FakeChatEcho = FakeEcho;
@@ -62,7 +66,7 @@ registerHooks({
   },
 });
 const sender = { id: 'sender', fullName: 'Persona remitente', firstName: 'Persona', lastName: 'Remitente', email: 'sender@example.test', avatar: null };
-let store, reads, listCalls, messageCalls, holdList, heldList, failList, failMessages;
+let store, reads, listCalls, messageCalls, holdList, heldList, failList, failMessages, sendGate;
 const originalAdapter = axios.defaults.adapter;
 function persist(id, content, conversationId = 'new-chat', senderId = 'sender') {
   if (!store.has(conversationId)) store.set(conversationId, { messages: [], unread: 0 });
@@ -90,6 +94,7 @@ axios.defaults.adapter = async config => {
     const chat = store.get(id);
     if (config.url.endsWith('/read')) { chat.unread = 0; reads++; data = null; }
     else if (config.method === 'post') {
+      if (sendGate) await sendGate;
       data = persist('m999', JSON.parse(config.data).content, id, 'receiver');
       echo.emit(data);
     }
@@ -108,20 +113,26 @@ let container, root;
 beforeEach(() => {
   store = new Map(); reads = 0; listCalls = 0; messageCalls = 0;
   holdList = false; heldList = null; failList = false; failMessages = false;
+  sendGate = null;
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
 });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); assert.equal(echo.disposed, true); });
 after(() => { axios.defaults.adapter = originalAdapter; dom.window.close(); delete globalThis.__FakeChatEcho; });
 const click = async node => { assert.ok(node); await act(async () => node.dispatchEvent(new MouseEvent('click', { bubbles: true }))); };
-async function mount(t, path = '/chat') {
+async function mount(t, path = '/chat', subscribed = true) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   await act(async () => root.render(createElement(MemoryRouter, { initialEntries: [path] }, createElement(Routes, null,
     createElement(Route, { path: '/chat/:conversationId?', element: createElement(ChatPage) })))));
-  await act(async () => echo.connect());
+  if (subscribed) await act(async () => echo.connect());
 }
 const rows = () => [...container.querySelectorAll('li')];
 const bubbles = () => [...container.querySelectorAll('.whitespace-pre-wrap')].map(node => node.textContent);
 const incoming = async message => act(async () => echo.emit(message));
+const fillDraft = text => act(async () => {
+  const textarea = container.querySelector('textarea');
+  Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(textarea, text);
+  textarea.dispatchEvent(new Event('input', { bubbles: true }));
+});
 
 test('a first message from another session adds the new chat with its actual unread count', async t => {
   await mount(t);
@@ -171,15 +182,28 @@ test('a burst of socket messages in the same render retains every message exactl
 
 test('sending with both a socket echo and HTTP acknowledgement renders one message without unread increments', async t => {
   persist('m1', 'Inicial'); await mount(t, '/chat/new-chat');
-  const textarea = container.querySelector('textarea');
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype, 'value').set.call(textarea, 'Mi respuesta');
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-  });
+  await fillDraft('Mi respuesta');
   await click(container.querySelector('button[aria-label="Enviar mensaje"]'));
   assert.deepEqual(bubbles(), ['Inicial', 'Mi respuesta']);
   assert.equal(store.get('new-chat').messages.length, 2);
   assert.equal(store.get('new-chat').unread, 0);
+});
+
+test('acknowledging an in-flight message preserves text entered after submission', async t => {
+  persist('m1', 'Inicial', 'pending-chat');
+  let finishSend;
+  sendGate = new Promise(resolve => { finishSend = resolve; });
+  await mount(t, '/chat/pending-chat');
+  await fillDraft('Primer mensaje');
+  const send = container.querySelector('button[aria-label="Enviar mensaje"]');
+  await click(send);
+  assert.equal(send.disabled, true);
+  await fillDraft('Siguiente borrador');
+  await act(async () => finishSend());
+  assert.deepEqual(bubbles(), ['Inicial', 'Primer mensaje']);
+  assert.equal(container.querySelector('textarea').value, 'Siguiente borrador');
+  assert.equal(send.disabled, false);
+  await fillDraft('');
 });
 
 test('reconnection recovers unknown conversations and more than one page of missed active messages', async t => {
@@ -188,14 +212,51 @@ test('reconnection recovers unknown conversations and more than one page of miss
   await act(async () => echo.offline());
   for (let i = 2; i <= 62; i++) persist('m'+i, 'Perdido '+i);
   persist('m63', 'Chat creado sin conexión', 'offline-chat');
-  await act(async () => echo.connect());
+  await act(async () => {
+    echo.connect();
+    echo.emit(store.get('new-chat').messages.at(-1));
+  });
   assert.equal(rows().length, 2);
-  assert.equal(bubbles().length, 62);
-  assert.equal(new Set(bubbles()).size, 62);
+  assert.deepEqual(bubbles(), ['Antes de desconectar', ...Array.from({ length: 61 }, (_, i) => `Perdido ${i + 2}`)]);
   assert.ok(messageCalls >= 3);
   assert.match(rows()[0].textContent, /Chat creado sin conexión/);
   assert.equal(store.get('offline-chat').unread, 1);
   assert.equal(store.get('new-chat').unread, 0);
+});
+
+test('polling discovers conversations and recovers history until the private channel is subscribed', async t => {
+  persist('m1', 'Anterior');
+  await mount(t, '/chat/new-chat', false);
+  await act(async () => echo.transportConnected());
+  for (let i = 2; i <= 53; i++) persist(`m${i}`, `Por consulta ${i}`);
+  persist('m54', 'Conversación nueva', 'offline-chat');
+  await act(async () => t.mock.timers.tick(5000));
+  assert.deepEqual(bubbles(), ['Anterior', ...Array.from({ length: 52 }, (_, i) => `Por consulta ${i + 2}`)]);
+  assert.match(rows()[0].textContent, /Conversación nueva/);
+  assert.equal(store.get('new-chat').unread, 0);
+  assert.equal(store.get('offline-chat').unread, 1);
+
+  const alreadyVisible = store.get('new-chat').messages.at(-1);
+  await act(async () => { echo.connect(); echo.emit(alreadyVisible); });
+  assert.equal(bubbles().length, 53);
+  const calls = { listCalls, messageCalls };
+  await act(async () => t.mock.timers.tick(5000));
+  assert.deepEqual({ listCalls, messageCalls }, calls);
+});
+
+test('polling retries a temporary API failure without clearing the open history', async t => {
+  persist('m1', 'Conservado');
+  await mount(t, '/chat/new-chat');
+  await act(async () => echo.offline());
+  persist('m2', 'Recuperado');
+  failMessages = true;
+  await act(async () => t.mock.timers.tick(5000));
+  assert.deepEqual(bubbles(), ['Conservado']);
+  assert.match(container.textContent, /No se pudieron recuperar los mensajes/);
+  failMessages = false;
+  await act(async () => t.mock.timers.tick(5000));
+  assert.deepEqual(bubbles(), ['Conservado', 'Recuperado']);
+  assert.equal(container.querySelector('[role="alert"]'), null);
 });
 
 test('events during an in-flight list request trigger a fresh snapshot instead of losing the second message', async t => {

@@ -35,7 +35,7 @@ registerHooks({
 });
 const originalAdapter=axios.defaults.adapter;
 HTMLElement.prototype.scrollIntoView=()=>{};
-let root,container,calls,status,gate,reply;
+let root,container,calls,status,gate,reply,errorCode;
 const deferred=()=>{let resolve;const promise=new Promise(yes=>resolve=yes);return {promise,resolve};};
 axios.defaults.adapter=async config=>{
   const body=JSON.parse(config.data);calls.push({body,config});
@@ -43,13 +43,13 @@ axios.defaults.adapter=async config=>{
   for(const row of body.messages){assert.deepEqual(Object.keys(row).sort(),['content','role']);assert.ok(['user','assistant'].includes(row.role));assert.ok(Array.from(row.content).length<=8000);}
   if(gate)await gate.promise;
   if(status==='timeout')throw new axios.AxiosError('Synthetic timeout','ECONNABORTED',config);
-  if(status!==null)throw new axios.AxiosError('Synthetic failure','ERR_BAD_RESPONSE',config,null,status?{status,data:{message:'INTERNAL DETAILS'}}:undefined);
+  if(status!==null)throw new axios.AxiosError('Synthetic failure','ERR_BAD_RESPONSE',config,null,status?{status,data:{message:'INTERNAL DETAILS',code:errorCode}}:undefined);
   return {config,status:200,statusText:'OK',headers:{},data:{reply:reply===undefined?'Respuesta '+calls.length:reply}};
 };
 const {AISupportChat}=await import('../src/components/AISupportChat.tsx');
 const {buildSupportContext}=await import('../src/utils/supportChat.ts');
 beforeEach(async()=>{
-  calls=[];status=null;gate=null;reply=undefined;container=document.createElement('div');document.body.append(container);root=createRoot(container);
+  calls=[];status=null;gate=null;reply=undefined;errorCode=undefined;container=document.createElement('div');document.body.append(container);root=createRoot(container);
   await act(async()=>root.render(createElement(AISupportChat)));await click(container.querySelector('[title="Soporte IA"]'));
 });
 afterEach(async()=>{await act(async()=>root.unmount());container.remove();});
@@ -102,6 +102,15 @@ test('an invalid response retains the question and permits recovery',async()=>{
   reply='';await send('Pregunta sin respuesta');assert.ok(container.querySelector('[role="alert"]'));assert.doesNotMatch(container.textContent,/Invalid support response/);
   assert.equal(calls[0].config.timeout,100000);assert.equal(container.querySelector('input').maxLength,8000);
   reply='Respuesta válida';await click(button('Reintentar pregunta'));assert.match(log(),/Respuesta válida/);assert.equal(container.querySelector('[role="alert"]'),null);
+});
+test('missing provider configuration is shown as unavailability instead of a model response',async()=>{
+  status=503;errorCode='ai_not_configured';await send('Consulta sin proveedor');
+  assert.match(container.querySelector('[role="alert"]').textContent,/no está habilitado/);
+  assert.doesNotMatch(log(),/DEEPSEEK_API_KEY|INTERNAL DETAILS/);
+  assert.doesNotMatch(container.textContent,/En línea/);
+  status=null;await click(button('Reintentar pregunta'));
+  assert.equal(container.querySelector('[role="alert"]'),null);
+  assert.equal(log().split('Consulta sin proveedor').length-1,1);
 });
 test('context text respects the character limit without mutating visible messages or splitting Unicode characters',()=>{
   const history=[{role:'assistant',content:'🦙'.repeat(8001)},{role:'user',content:'Hola'}];const result=buildSupportContext(history);

@@ -84,7 +84,7 @@ afterEach(async () => {
 });
 after(() => dom.window.close());
 const render = async props => act(async () => root.render(createElement(PublicFinancialAuditing, { campaignId: 'first', finance: null, ...props })));
-const button = label => [...container.querySelectorAll('button')].find(node => node.textContent.trim() === label);
+const button = label => [...container.querySelectorAll('button')].find(node => (node.getAttribute('aria-label') || node.textContent).trim() === label);
 const click = async label => act(async () => {
   const node = button(label);
   assert.ok(node, `Missing button: ${label}`);
@@ -107,9 +107,9 @@ test('the mounted component survives loading, data, no data and back to data', a
   assert.match(container.textContent, /Direct donor/);
 });
 
-test('figures, 5% fee, net amount and chart series keep their existing calculations', async () => {
+test('public figures and chart series preserve the amounts returned by the API', async () => {
   await render({ finance });
-  for (const amount of ['Bs. 1.000', 'Bs. 50', 'Bs. 950', '50% de la meta']) assert.ok(container.textContent.includes(amount), amount);
+  for (const amount of ['Bs. 1.000', 'Bs. 500', 'Bs. 600', '50% de la meta']) assert.ok(container.textContent.includes(amount), amount);
   assert.deepEqual(series('AreaChart').map(point => point.accumulated), [400, 1000]);
   assert.deepEqual(series('Pie').map(point => ({ name: point.name, value: point.value })), [{ name: 'Aportes directos', value: 400 }, { name: 'Gold reward', value: 600 }]);
 });

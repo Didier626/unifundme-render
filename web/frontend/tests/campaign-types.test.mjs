@@ -67,14 +67,14 @@ afterEach(async () => { await act(async () => root.unmount()); container.remove(
 after(() => { axios.defaults.adapter = originalAdapter; dom.window.close(); });
 const mount = async (Component, props = {}) => act(async () => root.render(createElement(MemoryRouter, null, createElement(Component, props))));
 const click = async button => { assert.ok(button); await act(async () => button.dispatchEvent(new MouseEvent('click', { bubbles: true }))); };
-const button = text => [...container.querySelectorAll('button')].find(node => node.textContent.trim() === text);
+const button = text => [...container.querySelectorAll('button')].find(node => (node.getAttribute('aria-label') || node.textContent).trim() === text);
 const fill = async (selector, value) => act(async () => {
   const input = container.querySelector(selector);
   const prototype = input.tagName === 'TEXTAREA' ? dom.window.HTMLTextAreaElement.prototype : dom.window.HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(prototype, 'value').set.call(input, value);
   input.dispatchEvent(new Event('input', { bubbles: true }));
 });
-const initial = type => ({ id: 'campaign', campaignType: type, title: 'Campaña válida', description: 'Descripción suficientemente completa para guardar esta campaña de prueba sin cambios en su modalidad.', shortDescription: 'Eslogan de prueba válido', goalAmount: 1000, categoryIds: ['category'], endDate: '2099-12-31T16:00:00Z', rewardTiers: [] });
+const initial = type => ({ id: 'campaign', campaignType: type, title: 'Campaña válida', description: 'Descripción suficientemente completa para guardar esta campaña de prueba sin cambios en su modalidad.', shortDescription: 'Eslogan de prueba válido', goalAmount: 1000, categoryIds: ['category'], endDate: '2099-12-31T16:00:00Z', rewardTiers: type === 'reward' ? [{ id: 'reward-fixture', title: 'Agradecimiento', description: 'Reconocimiento de prueba', minPercentage: 0, maxPercentage: 100 }] : [] });
 
 test('labels distinguish supported, historical, unknown and missing types', () => {
   assert.equal(campaignTypeLabel('donation'), 'Donación');

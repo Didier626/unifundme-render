@@ -17,10 +17,13 @@ class User extends Authenticatable
 
     protected $hidden = ['password_hash', 'remember_token', 'oauth_provider_id'];
 
+    public const PASSWORD_SETUP_ABILITY = 'password:setup';
+
     protected function casts(): array
     {
         return [
             'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
             'status_version' => 'integer',
             'email_verified' => 'boolean',
             'phone_verified' => 'boolean',

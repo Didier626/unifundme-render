@@ -142,7 +142,6 @@ export function AICampaignAssistant({ campaignContext }: Props) {
           onClick={() => setOpen(value => !value)}
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-green-200 bg-white px-4 py-2.5 text-sm font-bold text-[var(--brand-green-700)] transition-colors hover:bg-green-50"
         >
-          <Sparkles size={15} />
           {open ? 'Cerrar asistente' : 'Abrir asistente'}
         </button>
       </div>

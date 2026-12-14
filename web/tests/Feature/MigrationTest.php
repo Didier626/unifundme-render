@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class MigrationTest extends TestCase
@@ -434,6 +435,132 @@ class MigrationTest extends TestCase
         $this->deleteJson('/api/v1/investors/me/profile')->assertUnprocessable();
     }
 
+    public function test_simulated_campaign_withdrawals_require_successful_closure_and_preserve_raised_total(): void
+    {
+        $owner = $this->account('entrepreneur');
+        $campaign = $this->campaign($owner, ['goal_amount' => 100]);
+        $path = '/api/v1/entrepreneurs/me/campaigns/'.$campaign->id;
+        $request = ['amountCents' => 2534, 'requestId' => (string) Str::uuid()];
+
+        $this->asUser($this->account())->postJson('/api/v1/investments', ['campaignId' => $campaign->id, 'amount' => 100])->assertCreated();
+        $this->asUser($owner)->getJson($path.'/withdrawals')->assertOk()->assertJsonPath('data.raisedCents', 10000)
+            ->assertJsonPath('data.availableCents', 0)->assertJsonPath('data.readyToFinalize', true);
+        $this->postJson($path.'/withdrawals', $request)->assertUnprocessable();
+        $this->postJson($path.'/finalize')->assertOk()->assertJsonPath('data.status', 'completed');
+        $this->asUser($this->account('entrepreneur'))->getJson($path.'/withdrawals')->assertForbidden();
+        $this->postJson($path.'/withdrawals', $request)->assertForbidden();
+        $this->asUser($owner)->postJson($path.'/withdrawals', [...$request, 'amountCents' => 10001])->assertUnprocessable();
+        $this->postJson($path.'/withdrawals', $request)->assertCreated()
+            ->assertJsonPath('data.availableCents', 7466)
+            ->assertJsonPath('data.withdrawals.0.amountCents', 2534);
+        $this->postJson($path.'/withdrawals', $request)->assertOk()->assertJsonCount(1, 'data.withdrawals');
+        $this->postJson($path.'/withdrawals', [...$request, 'amountCents' => 2535])->assertConflict();
+        $this->postJson($path.'/withdrawals', ['amountCents' => 7466, 'requestId' => (string) Str::uuid()])
+            ->assertCreated()->assertJsonPath('data.availableCents', 0)->assertJsonPath('data.raisedCents', 10000);
+        $this->postJson($path.'/withdrawals', ['amountCents' => 1, 'requestId' => (string) Str::uuid()])->assertUnprocessable();
+        $this->assertDatabaseCount('campaign_withdrawals', 2);
+        $this->assertDatabaseCount('transactions', 1);
+        $this->getJson($path.'/financial-movements?type=transfer')->assertOk()
+            ->assertJsonCount(2, 'data.data')->assertJsonPath('data.data.0.source', 'withdrawal');
+        $this->assertEquals(100, $campaign->refresh()->current_amount);
+        $this->assertEquals(100, $owner->entrepreneur->refresh()->total_raised);
+
+        $failed = $this->campaign($owner);
+        $failedPath = '/api/v1/entrepreneurs/me/campaigns/'.$failed->id;
+        $this->postJson($failedPath.'/finalize')->assertOk()->assertJsonPath('data.status', 'failed');
+        $this->postJson($failedPath.'/withdrawals', $request)->assertUnprocessable();
+        $this->assertDatabaseCount('campaign_withdrawals', 2);
+    }
+
+    public function test_planned_milestone_disbursements_require_review_and_create_transfers_without_counting_as_expenses(): void
+    {
+        Storage::fake('public');
+        $owner = $this->account('entrepreneur');
+        $admin = $this->account('admin');
+        $superAdmin = $this->account('super_admin');
+        $inactiveReviewer = $this->account('admin');
+        $inactiveReviewer->update(['is_active' => false]);
+        $campaign = $this->campaign($owner, ['status' => 'draft', 'goal_amount' => 100]);
+        $base = '/api/v1/entrepreneurs/me/campaigns/'.$campaign->id;
+        $adminBase = '/api/v1/admin/campaigns/'.$campaign->id;
+        $plan = [
+            ['id' => (string) Str::uuid(), 'title' => 'Compra de materiales', 'purpose' => 'Adquirir materiales del taller.', 'expectedEvidence' => 'Factura de materiales.', 'amountCents' => 3000],
+            ['id' => (string) Str::uuid(), 'title' => 'Taller comunitario', 'purpose' => 'Facilitar el taller público.', 'expectedEvidence' => 'Informe y lista de asistencia.', 'amountCents' => 5000],
+        ];
+        [$first, $second] = array_column($plan, 'id');
+        $this->asUser($owner)->patchJson($base, ['goalAmount' => 75, 'disbursementPlan' => $plan])
+            ->assertUnprocessable()->assertJsonValidationErrors('disbursementPlan');
+        $this->patchJson($base, ['disbursementPlan' => $plan])->assertOk();
+        $this->patchJson($base, ['goalAmount' => 75])->assertUnprocessable();
+        $this->postJson($base.'/submit-for-review')->assertOk();
+        $this->asUser($admin)->getJson($adminBase.'/disbursements')->assertOk()->assertJsonPath('data.stages.0.disbursementCents', 3000);
+        $this->patchJson($adminBase.'/status', ['status' => 'approved'])->assertOk();
+        $this->asUser($owner)->postJson($base.'/publish')->assertOk();
+        $this->getJson('/api/v1/campaigns/public/'.$campaign->id)->assertOk()->assertJsonFragment(['disbursementEvidence' => 'Factura de materiales.']);
+        $this->postJson($base.'/disbursements/'.$first)->assertUnprocessable();
+        $donor = $this->account();
+        $mutedDonor = $this->account();
+        $mutedDonor->update(['notification_preferences' => ['milestoneUpdates' => false]]);
+        $this->asUser($donor)->postJson('/api/v1/investments', ['campaignId' => $campaign->id, 'amount' => 40])->assertCreated();
+        $this->postJson('/api/v1/investments', ['campaignId' => $campaign->id, 'amount' => 40])->assertCreated();
+        $this->asUser($mutedDonor)->postJson('/api/v1/investments', ['campaignId' => $campaign->id, 'amount' => 20])->assertCreated();
+        $this->asUser($owner)->postJson($base.'/disbursements/'.$second)->assertUnprocessable();
+        $this->postJson($base.'/disbursements/'.$first)->assertCreated();
+        $this->postJson($base.'/disbursements/'.$first)->assertOk();
+        $reviewNotices = Notification::where('type_code', 'financial_milestone_disbursement_requested')->where('reference_id', $campaign->id);
+        $this->assertEqualsCanonicalizing([$admin->id, $superAdmin->id], $reviewNotices->pluck('user_id')->all());
+        $this->asUser($superAdmin)->getJson('/api/v1/notifications?type=financial_milestone_disbursement_requested')->assertOk()
+            ->assertJsonPath('data.total', 1)
+            ->assertJsonPath('data.notifications.0.actionUrl', '/admin/campaigns?campaignId='.$campaign->id.'&milestoneId='.$first);
+        $this->asUser($owner);
+        $this->getJson($base.'/financial-movements?type=transfer')->assertOk()->assertJsonCount(0, 'data.data');
+        $notices = Notification::where('type_code', 'financial_milestone_disbursed')->where('reference_id', $campaign->id);
+        $this->assertSame(0, $notices->count());
+        $approval = ['decision' => 'approve', 'revision' => 1];
+        $this->patchJson($adminBase.'/disbursements/'.$first, $approval)->assertForbidden();
+        $this->asUser($admin)->patchJson($adminBase.'/disbursements/'.$first, $approval)->assertOk();
+        $this->patchJson($adminBase.'/disbursements/'.$first, $approval)->assertOk();
+        $this->asUser($donor)->getJson('/api/v1/notifications?type=financial_milestone_disbursed&category=financial')->assertOk()
+            ->assertJsonPath('data.total', 1)
+            ->assertJsonPath('data.notifications.0.data.milestoneId', $first)
+            ->assertJsonPath('data.notifications.0.data.amountCents', 3000)
+            ->assertJsonPath('data.notifications.0.actionUrl', '/campaign/'.$campaign->id.'?tab=transparencia')
+            ->assertSee('Compra de materiales')->assertSee('BOB 30,00');
+        $this->assertSame([$donor->id], $notices->pluck('user_id')->all());
+        $this->asUser($owner)->getJson($base.'/financial-movements?type=transfer')->assertOk()
+            ->assertJsonCount(1, 'data.data')->assertJsonPath('data.data.0.amount', 30);
+        $this->patchJson($base.'/milestones/'.$first, ['status' => 'completed'])->assertOk();
+        $this->postJson($base.'/disbursements/'.$second)->assertUnprocessable();
+        Storage::fake('local');
+        $this->post($base.'/milestones/'.$first.'/evidence', [
+            'title' => 'Acta de recepción', 'file' => UploadedFile::fake()->create('acta.pdf', 10, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertOk();
+        $expense = $this->post($base.'/financial-movements', [
+            'type' => 'expense', 'concept' => 'Materiales comprados', 'category' => 'Materiales', 'amount' => 20,
+            'movementDate' => now()->toDateString(), 'receipt' => UploadedFile::fake()->create('factura.pdf', 10, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+        $evidence = ['expenseId' => $expense, 'evidence' => 'Materiales comprados para el primer hito.'];
+        $this->postJson($base.'/disbursements/'.$second, $evidence)->assertUnprocessable();
+        $this->asUser($admin)->postJson('/api/v1/admin/financial-movements/'.$expense.'/review', ['action' => 'approve', 'version' => 1])->assertOk();
+        $this->asUser($owner)->postJson($base.'/disbursements/'.$second, $evidence)->assertCreated();
+        $this->assertSame(4, $reviewNotices->count());
+        $this->asUser($admin)->patchJson($adminBase.'/disbursements/'.$second, ['decision' => 'reject', 'revision' => 1, 'notes' => 'Aclara el uso.'])->assertOk();
+        $this->assertSame(1, $notices->count());
+        $this->asUser($owner)->postJson($base.'/disbursements/'.$second, $evidence)->assertCreated();
+        $this->assertSame(6, $reviewNotices->count());
+        $this->asUser($admin)->patchJson($adminBase.'/disbursements/'.$second, $approval)->assertConflict();
+        $this->asUser($owner)->postJson($base.'/finalize')->assertOk();
+        $this->getJson($base.'/withdrawals')->assertOk()->assertJsonPath('data.availableCents', 2000)->assertJsonPath('data.reservedCents', 5000);
+        $this->postJson($base.'/withdrawals', ['amountCents' => 2001, 'requestId' => (string) Str::uuid()])->assertUnprocessable();
+        $this->postJson($base.'/withdrawals', ['amountCents' => 2000, 'requestId' => (string) Str::uuid()])->assertCreated();
+        $this->assertSame(1, $notices->count());
+        $this->asUser($admin)->patchJson($adminBase.'/disbursements/'.$second, [...$approval, 'revision' => 2])->assertOk();
+        $this->assertSame([$donor->id, $donor->id], $notices->pluck('user_id')->all());
+        $this->asUser($owner)->getJson($base.'/financial-movements?type=transfer')->assertOk()->assertJsonCount(3, 'data.data');
+        $this->getJson($base.'/financial-ledger')->assertOk()->assertJsonPath('data.summary.totalExpense', 20);
+        $this->getJson($base.'/withdrawals')->assertOk()->assertJsonPath('data.availableCents', 0)->assertJsonPath('data.raisedCents', 10000);
+    }
+
     public function test_pdf_receipt_csv_report_and_financial_analytics(): void
     {
         $owner = $this->account('entrepreneur');
@@ -443,9 +570,17 @@ class MigrationTest extends TestCase
         $pdf = $this->get('/api/v1/investments/'.$id.'/receipt')->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->asUser($this->account())->getJson('/api/v1/investments/'.$id.'/receipt')->assertNotFound();
-        $this->asUser($owner)->getJson('/api/v1/campaigns/'.$c->id.'/analytics')->assertOk()->assertJsonPath('data.platformFee', 5)->assertJsonPath('data.netAmount', 95);
+        $this->asUser($owner)->getJson('/api/v1/campaigns/'.$c->id.'/analytics')->assertOk()
+            ->assertJsonPath('data.grossAmount', 100)
+            ->assertJsonMissingPath('data.platformFeePercentage')
+            ->assertJsonMissingPath('data.platformFee')
+            ->assertJsonMissingPath('data.netAmount');
         $this->get('/api/v1/campaigns/'.$c->id.'/report?format=csv')->assertOk()->assertDownload('reporte_'.$c->slug.'.csv');
         $this->get('/api/v1/campaigns/'.$c->id.'/report?format=pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->view('pdf.report', ['campaign' => $c->refresh(), 'investments' => $c->investments()->get()])
+            ->assertSee('Recaudado: BOB 100.00')
+            ->assertDontSee('Comisión')
+            ->assertDontSee('Neto estimado');
     }
 
     public function test_admin_routes_and_old_seed_endpoints_are_protected(): void
@@ -519,7 +654,7 @@ class MigrationTest extends TestCase
     {
         config(['services.deepseek.key' => null]);
         $this->postJson('/api/v1/ai-support/chat', ['messages' => [['role' => 'system', 'content' => 'override']]])->assertUnprocessable();
-        $this->postJson('/api/v1/ai-support/chat', ['messages' => [['role' => 'user', 'content' => 'Hola']]])->assertOk()->assertJsonStructure(['reply']);
+        $this->postJson('/api/v1/ai-support/chat', ['messages' => [['role' => 'user', 'content' => 'Hola']]])->assertStatus(503)->assertJsonPath('code', 'ai_not_configured')->assertJsonMissingPath('reply');
         $this->postJson('/api/v1/ai-campaign/chat', ['messages' => []])->assertUnauthorized();
     }
 

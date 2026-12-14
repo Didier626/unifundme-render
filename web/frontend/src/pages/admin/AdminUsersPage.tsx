@@ -1,19 +1,20 @@
+import { PaginationArrow } from '../../components/PaginationArrow';
+import { RefreshButton } from '../../components/RefreshButton';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { RequestErrorNotice } from '../../components/RequestErrorNotice';
 import { getAllUsers, updateUserStatus, getUserStatusHistory } from '../../api/admin.api';
 import type { SystemUser, UserStatusHistoryPage } from '../../types/admin.types';
-import { 
-  Users, 
-  Search, 
-  Trash2, 
-  Mail, 
+import {
+  Users,
+  Search,
+  Trash2,
+  Mail,
   Calendar,
   CheckCircle,
   XCircle,
   AlertTriangle,
-  RotateCcw,
-  History
+  History,
 } from 'lucide-react';
 
 export function AdminUsersPage() {
@@ -107,8 +108,7 @@ export function AdminUsersPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-              <Users className="text-[var(--brand-green)]" size={26} />
+            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
               Gestión de usuarios
             </h1>
             <p className="text-gray-500 text-[14px]">
@@ -116,31 +116,25 @@ export function AdminUsersPage() {
             </p>
           </div>
           <div className="bg-white border border-gray-200 px-4 py-2.5 rounded-xl flex items-center gap-2.5 shadow-sm">
-            <Users size={16} className="text-[var(--brand-green)]" />
             <span className="text-xs font-semibold text-gray-500 tracking-wider">Total usuarios:</span>
             <span className="text-sm font-bold text-gray-800">{hasLoaded ? users.length : '—'}</span>
           </div>
         </div>
 
         {/* Search Bar */}
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex items-center gap-3">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} aria-hidden="true" />
             <input 
               type="text" 
+              aria-label="Buscar usuarios por correo electrónico"
               placeholder="Buscar usuario por correo electrónico..."
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10 transition-all font-medium text-[13px]"
+              className="h-11 w-full pl-10 pr-4 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10 transition-all font-medium text-[13px]"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <button 
-            onClick={loadUsers}
-            disabled={loading || actionLoading !== null || dialog !== null}
-            className="px-4 py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white font-semibold rounded-lg transition-all active:scale-95 cursor-pointer border-none text-[13px]"
-          >
-            Actualizar lista
-          </button>
+          <RefreshButton label="Actualizar lista" onClick={loadUsers} refreshing={loading} disabled={actionLoading !== null || dialog !== null} />
         </div>
 
         {/* Users Table */}
@@ -215,15 +209,15 @@ export function AdminUsersPage() {
                             className="px-3 py-1.5 bg-white border border-gray-200 text-gray-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 rounded-lg transition-all active:scale-95 shadow-sm inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                             title="Suspender cuenta"
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={14} className="md:hidden" aria-hidden="true" />
                             <span className="text-[11px] font-bold tracking-wider hidden md:inline">Suspender</span>
                           </button>
                         ) : user.can_reactivate ? (
-                          <button title="Reactivar cuenta" disabled={actionLoading !== null || loading || loadError !== null} onClick={() => handleStatusClick(user, true)} className="inline-flex items-center gap-1.5 rounded-lg border border-green-200 px-3 py-1.5 text-green-700 disabled:opacity-50"><RotateCcw size={14} /><span className="text-[11px] font-bold">Reactivar</span></button>
+                          <button title="Reactivar cuenta" disabled={actionLoading !== null || loading || loadError !== null} onClick={() => handleStatusClick(user, true)} className="inline-flex items-center gap-1.5 rounded-lg border border-green-200 px-3 py-1.5 text-green-700 disabled:opacity-50"><span className="text-[11px] font-bold">Reactivar</span></button>
                         ) : (
                           <span className="text-[11px] font-semibold text-gray-400 italic">Sin acciones autorizadas</span>
                         )}
-                        {user.can_view_history && <button title="Ver historial de estado" disabled={actionLoading !== null || loading || loadError !== null} onClick={() => setHistoryUser(user)} className="ml-3 inline-flex items-center gap-1 text-xs text-gray-600 disabled:opacity-50"><History size={14} />Historial</button>}
+                        {user.can_view_history && <button title="Ver historial de estado" disabled={actionLoading !== null || loading || loadError !== null} onClick={() => setHistoryUser(user)} className="ml-3 inline-flex items-center gap-1 text-xs text-gray-600 disabled:opacity-50">Historial</button>}
                       </td>
                     </tr>
                   ))}
@@ -331,9 +325,9 @@ function StatusHistoryDialog({ user, onClose }: { user: SystemUser; onClose: () 
       </div>
       <footer className="shrink-0 space-y-4 border-t border-slate-200 bg-white p-5 sm:p-6">
         {data && <nav aria-label="Páginas del historial de estado" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 text-xs">
-          <button type="button" className="action-button text-xs" disabled={loading || page <= 1} onClick={() => { setLoading(true); setError(null); setData(null); setPage(value => value - 1); }}>Anterior</button>
+          <PaginationArrow direction="previous" disabled={loading || page <= 1} onClick={() => { setLoading(true); setError(null); setData(null); setPage(value => value - 1); }} />
           <span className="text-slate-600">Página {data.page} de {data.totalPages}</span>
-          <button type="button" className="action-button text-xs" disabled={loading || page >= data.totalPages} onClick={() => { setLoading(true); setError(null); setData(null); setPage(value => value + 1); }}>Siguiente</button>
+          <PaginationArrow direction="next" disabled={loading || page >= data.totalPages} onClick={() => { setLoading(true); setError(null); setData(null); setPage(value => value + 1); }} />
         </nav>}
         <div className="flex justify-end"><button type="button" autoFocus onClick={onClose} className="action-button action-button-primary">Cerrar historial</button></div>
       </footer>

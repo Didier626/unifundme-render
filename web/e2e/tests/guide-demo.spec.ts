@@ -45,6 +45,8 @@ test('guide demo exposes pitch, related campaigns, stories, budget, milestones a
   await page.getByRole('button', { name: /^Hitos y avances/ }).click();
   await expect(page.getByText('DEMO - Preparación del espacio', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('DEMO - Adquisición de materiales', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Bitácora', exact: true }).click();
+  await expect(page.getByText('DEMO - Avance para el manual', { exact: true })).toBeVisible();
   await page.goto('/donatok');
   await expect(page.locator('iframe').first()).toHaveAttribute('src', /youtube.*YE7VzlLtp-4/);
   if (liveVideo) {

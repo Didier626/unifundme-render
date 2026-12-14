@@ -8,7 +8,6 @@ import {
   Globe,
   Scale,
   Pencil,
-  ChevronRight,
   ShieldCheck,
   ShieldAlert,
 } from 'lucide-react';
@@ -65,7 +64,6 @@ export function ProfileSidebar({profile, openModal, userEmail}: Props) {
               onClick={() => openModal(nextStep.modal as ModalType)}
             >
               Siguiente: {nextStep.label}
-              <ChevronRight size={14} className="group-hover/btn:translate-x-1 transition-transform" strokeWidth={3} />
             </button>
           )}
         </div>
@@ -235,7 +233,6 @@ export function ProfileSidebar({profile, openModal, userEmail}: Props) {
               onClick={() => openModal('kyc')}
               className="w-full mt-2 py-3.5 bg-[var(--brand-wine-400)] hover:bg-[var(--brand-wine-500)] text-white font-black rounded-xl transition-all text-[12px] shadow-lg shadow-amber-500/20 active:scale-95 border-none cursor-pointer flex items-center justify-center gap-2"
             >
-              <ShieldAlert size={16} strokeWidth={3} />
               Iniciar verificación
             </button>
           </div>

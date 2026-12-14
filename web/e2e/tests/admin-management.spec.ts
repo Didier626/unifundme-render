@@ -73,8 +73,41 @@ test('creation refresh errors remain visible and retry does not create the accou
     return failRefresh?route.fulfill({status:500,json:{message:'INTERNAL DETAILS'}}):route.continue();
   });
   await page.goto('/superadmin');await page.locator('input[type="email"]').fill('created-admin@example.test');await page.locator('input[type="password"]').fill('Password123');
+  await expect(page.getByRole('heading', { name: 'Acceso institucional' }).locator('svg')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Crear administrador', exact: true }).locator('svg')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Minimizar menú administrativo' }).locator('svg')).toBeVisible();
+  const logout = page.getByRole('button', { name: 'Cerrar sesión', exact: true });
+  await expect(logout.locator('svg')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Minimizar menú administrativo' }).click();
+  await expect(logout.locator('svg')).toBeVisible();
+  await page.getByRole('button', { name: 'Ampliar menú administrativo' }).click();
   await page.getByRole('button',{name:'Crear administrador',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Administrador creado con éxito'})).toBeVisible();await expect(page.getByRole('alert')).toBeVisible();
   failRefresh=false;await page.getByRole('alert').getByRole('button',{name:'Reintentar',exact:true}).click();await expect(page.getByRole('table').getByText('created-admin@example.test',{exact:true})).toBeVisible();
   expect(creates).toBe(1);expect((await data(await request.get(endpoint,{headers:headers('superadmin')}))).filter((row:{email:string})=>row.email==='created-admin@example.test')).toHaveLength(1);
+});
+
+test('a new administrator must change the temporary password before opening the panel', async ({ browser, baseURL, request }) => {
+  const email = 'first-access-admin@example.test';
+  await data(await request.post(endpoint, { headers: headers('superadmin'), data: { email, password: 'Temporary123' } }), 201);
+  const context = await browser.newContext({ baseURL });
+  try {
+    const admin = await context.newPage();
+    await admin.goto('/login');
+    await admin.getByLabel('Correo electrónico').fill(email);
+    await admin.getByLabel('Contraseña', { exact: true }).fill('Temporary123');
+    await admin.getByRole('button', { name: 'Ingresar' }).click();
+    await expect(admin.getByRole('heading', { name: 'Cambia tu contraseña temporal' })).toBeVisible();
+    await admin.goto('/admin/campaigns');
+    await expect(admin.getByRole('heading', { name: 'Cambia tu contraseña temporal' })).toBeVisible();
+    await expect(admin.getByRole('heading', { name: 'Gestión de campañas' })).toHaveCount(0);
+    await admin.getByLabel('Contraseña temporal', { exact: true }).fill('Temporary123');
+    await admin.getByLabel('Nueva contraseña', { exact: true }).fill('Permanent456');
+    await admin.getByLabel('Confirmar nueva contraseña', { exact: true }).fill('Permanent456');
+    await admin.getByRole('button', { name: 'Cambiar contraseña y continuar' }).click();
+    await expect(admin).toHaveURL(/\/admin$/);
+    await expect(admin.getByText('Módulos de gestión administrativa')).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });

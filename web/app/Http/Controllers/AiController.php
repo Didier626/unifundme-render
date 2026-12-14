@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Campaign;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class AiController extends Controller
 {
@@ -37,29 +38,46 @@ class AiController extends Controller
         $key = config('services.deepseek.key');
         $normalizedKey = is_string($key) ? trim($key) : '';
         $key = $normalizedKey;
-        if ($campaign && ($normalizedKey === '' || $normalizedKey === 'tu_api_key_aqui')) {
+        if ($normalizedKey === '' || $normalizedKey === 'tu_api_key_aqui') {
             return response()->json([
                 'code' => 'ai_not_configured',
-                'message' => 'El asistente de campañas no está disponible porque el servicio de IA no está configurado.',
+                'message' => 'El asistente no está habilitado en este entorno.',
             ], 503);
-        }
-        if ($normalizedKey === '' || $normalizedKey === 'tu_api_key_aqui') {
-            return response()->json(['reply' => 'El asistente de IA no está configurado en este entorno. Configura DEEPSEEK_API_KEY para activarlo.']);
         }
         $system = $campaign ? 'Eres CampaignAI, asistente de crowdfunding de UniFundMe en Bolivia. Ayuda a redactar campañas, estructurar recompensas por porcentajes y analizar recaudación. Responde en español con ejemplos concretos, máximo 400 palabras.' : 'Eres el asistente de soporte de UniFundMe, plataforma de crowdfunding de Bolivia. Responde en español en 3 o 4 oraciones sobre campañas, KYC, aportes y DonaTok. No inventes datos; sugiere contactar soporte cuando no sepas.';
         if ($campaign && ! empty($data['campaignContext'])) {
             $system .= "\nDatos de campaña proporcionados por el usuario: ".json_encode($data['campaignContext'], JSON_UNESCAPED_UNICODE);
         }
         try {
-            $response = Http::withToken($key)->timeout(90)->post('https://api.deepseek.com/chat/completions', ['model' => $campaign ? 'deepseek-chat' : 'deepseek-reasoner', 'messages' => [['role' => 'system', 'content' => $system], ...$data['messages']], 'max_tokens' => 1200])->throw();
+            $response = Http::withToken($key)->connectTimeout(10)->timeout(90)->post('https://api.deepseek.com/chat/completions', [
+                'model' => config('services.deepseek.'.($campaign ? 'campaign_model' : 'support_model')),
+                'messages' => [['role' => 'system', 'content' => $system], ...$data['messages']],
+                'thinking' => ['type' => 'disabled'],
+                'max_tokens' => 1200,
+            ]);
+            if ($response->status() === 429) {
+                $retryAfter = (string) $response->header('Retry-After');
+                $seconds = ctype_digit($retryAfter) ? max(1, min(3600, (int) $retryAfter)) : 60;
+
+                return response()->json([
+                    'code' => 'ai_rate_limited',
+                    'message' => 'Alcanzaste el límite temporal de consultas. Espera antes de reintentar.',
+                ], 429)->header('Retry-After', (string) $seconds);
+            }
+            $response->throw();
             $reply = $response->json('choices.0.message.content');
-            if (! is_string($reply) || trim($reply) === '') {
+            $finishReason = $response->json('choices.0.finish_reason');
+            if (! is_string($reply) || trim($reply) === '' || ($finishReason !== null && $finishReason !== 'stop')) {
                 throw new \UnexpectedValueException('The AI provider returned an empty response.');
             }
 
             return response()->json(['reply' => $reply]);
         } catch (\Throwable $e) {
-            report($e);
+            Log::warning('AI provider request failed.', [
+                'assistant' => $campaign ? 'campaign' : 'support',
+                'exception' => get_class($e),
+                'status' => $e instanceof \Illuminate\Http\Client\RequestException ? $e->response->status() : null,
+            ]);
 
             if ($campaign) {
                 return response()->json([
@@ -68,7 +86,10 @@ class AiController extends Controller
                 ], 502);
             }
 
-            return response()->json(['reply' => 'Hubo un error al comunicarse con el servicio de IA. Intenta nuevamente.'], 502);
+            return response()->json([
+                'code' => 'ai_unavailable',
+                'message' => 'No se pudo obtener una respuesta ahora. Intenta nuevamente.',
+            ], 502);
         }
     }
 }

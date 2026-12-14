@@ -1,12 +1,10 @@
+import { PaginationArrow } from '../PaginationArrow';
 import { Link } from 'react-router-dom';
 import {
   Sparkles,
   Calendar,
-  ExternalLink,
-  ArrowRight,
   Filter,
   AlertTriangle,
-  RefreshCw,
 } from 'lucide-react';
 import type { BackedCampaignUpdate, BackedCampaignUpdatesPage } from '../../api/investor.api';
 import { useBackedCampaignUpdates } from '../../hooks/useBackedCampaignUpdates';
@@ -85,7 +83,7 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
           <AlertTriangle size={28} className="text-red-500 mx-auto mb-3" />
           <p className="text-sm text-red-700">{error}</p>
           <button type="button" onClick={onRetry} className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 text-[var(--brand-green-700)] font-bold border-none cursor-pointer">
-            <RefreshCw size={16} /> Reintentar
+             Reintentar
           </button>
         </div>
       ) : updates.length === 0 ? (
@@ -105,7 +103,6 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
             className="inline-flex items-center gap-2 mt-6 px-6 py-3 rounded-xl bg-[var(--brand-green)] text-white font-black text-[12px] tracking-wider no-underline hover:bg-[var(--brand-green-600)] transition-all shadow-sm"
           >
             <span>Explorar más proyectos</span>
-            <ArrowRight size={15} />
           </Link>
         </div>
       ) : (
@@ -150,11 +147,10 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
                       {progress}% de la meta
                     </span>
                     <Link
-                      to={`/campaign/${update.campaignId}`}
+                      to={`/campaign/${update.campaignId}?tab=actualizaciones&section=bitacora`}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--brand-lime-50)] text-[var(--brand-green-700)] hover:bg-[var(--brand-green)] hover:text-white text-[11px] font-black tracking-wider transition-all no-underline"
                     >
                       <span>Ver campaña</span>
-                      <ExternalLink size={12} />
                     </Link>
                   </div>
                 </div>
@@ -245,9 +241,9 @@ export function DonorBackedUpdatesFeedView({ updates, campaigns, meta, loading, 
       )}
       {!loading && !error && meta && (meta.totalPages > 1 || page > 1) && (
         <nav aria-label="Paginación de novedades" className="flex flex-wrap items-center justify-center gap-4">
-          <button type="button" disabled={page <= 1} onClick={() => onPageChange(page - 1)} className="px-4 py-2 rounded-xl bg-white border border-gray-200 font-bold text-sm disabled:opacity-40">Anterior</button>
+          <PaginationArrow direction="previous" disabled={page <= 1} onClick={() => onPageChange(page - 1)} />
           <span className="text-sm text-slate-600">Página {page} de {meta.totalPages} · {meta.totalItems} novedades</span>
-          <button type="button" disabled={page >= meta.totalPages} onClick={() => onPageChange(page + 1)} className="px-4 py-2 rounded-xl bg-white border border-gray-200 font-bold text-sm disabled:opacity-40">Siguiente</button>
+          <PaginationArrow direction="next" disabled={page >= meta.totalPages} onClick={() => onPageChange(page + 1)} />
         </nav>
       )}
     </div>

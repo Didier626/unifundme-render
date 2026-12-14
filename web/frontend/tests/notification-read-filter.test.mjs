@@ -75,7 +75,7 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
 after(() => { axios.defaults.adapter = originalAdapter; dom.window.close(); });
-const button = prefix => [...container.querySelectorAll('button')].find(node => node.textContent.trim().startsWith(prefix));
+const button = prefix => [...container.querySelectorAll('button')].find(node => (node.getAttribute('aria-label') || node.textContent).trim().startsWith(prefix));
 const click = async node => { assert.ok(node); await act(async () => node.dispatchEvent(new MouseEvent('click', { bubbles: true }))); };
 const selectCategory = async value => act(async () => {
   const select = container.querySelector('select[aria-label="Filtrar por categoría"]');

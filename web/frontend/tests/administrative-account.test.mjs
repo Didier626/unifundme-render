@@ -26,6 +26,9 @@ test('superadmin keeps its own home while both administrative roles retain accou
   assert.equal(administrativeDestination('/superadmin'), null);
   for (const role of ['admin', 'super_admin']) {
     session(role);
+    assert.equal(administrativeDestination('/chat'), '/admin/chat');
+    assert.equal(administrativeDestination('/chat/conversation'), '/admin/chat/conversation');
+    assert.equal(administrativeDestination('/admin/chat/conversation'), null);
     for (const path of ['/admin', '/admin/profile', '/admin/account-settings', '/login', '/auth/callback', '/forgot-password', '/reset-password', '/verify-email']) {
       assert.equal(administrativeDestination(path), null);
     }
@@ -36,6 +39,7 @@ test('superadmin keeps its own home while both administrative roles retain accou
 test('a normal account or stale stored role without a token is never an administrative session', () => {
   session('investor'); assert.equal(administrativeRole(), null);
   session('entrepreneur'); assert.equal(administrativeDestination('/profile'), null);
+  assert.equal(administrativeDestination('/chat/conversation'), null);
   session('admin'); values.delete('accessToken');
   assert.equal(administrativeRole(), null);
   assert.equal(administrativeDestination('/'), null);

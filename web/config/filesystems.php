@@ -47,6 +47,20 @@ return [
             'report' => false,
         ],
 
+        // Dedicated public images only: never point KYC/private documents here.
+        'public_images_s3' => [
+            'driver' => 's3',
+            'key' => env('IMAGES_S3_KEY'),
+            'secret' => env('IMAGES_S3_SECRET'),
+            'region' => env('IMAGES_S3_REGION', 'auto'),
+            'bucket' => env('IMAGES_S3_BUCKET'),
+            'endpoint' => env('IMAGES_S3_ENDPOINT'),
+            'url' => env('IMAGES_PUBLIC_URL'),
+            'use_path_style_endpoint' => env('IMAGES_S3_PATH_STYLE', false),
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

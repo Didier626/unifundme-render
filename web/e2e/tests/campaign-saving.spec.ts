@@ -12,6 +12,153 @@ test.beforeEach(async ({ page, baseURL }) => {
   }, f.accounts.owner);
 });
 
+test('campaign form aligns paired controls and separates its sections at desktop and mobile widths', async ({ page }) => {
+  await page.goto('/entrepreneur-campaigns');
+  await page.addStyleTag({ content: '*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }' });
+  await page.getByRole('button', { name: 'Lanzar campaña', exact: true }).click();
+  const form = page.locator('form').filter({ has: page.locator('#title') });
+  const panels = ['Datos de la campaña', 'Presentación del proyecto', 'Estructura de recompensas', 'Documentación de respaldo'];
+  const pairs = [
+    ['#title', '#goalAmount'],
+    ['#shortDescription', '#endDate'],
+    ['input[type="file"]:not(#cover-upload)', 'input[id$="-justification"]'],
+  ];
+
+  for (const width of [1440, 820, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [first, second] of pairs) {
+      const [left, right] = await form.evaluate((node, selectors) => selectors.map(selector => {
+        const { x, y, width, height } = node.querySelector(selector)!.getBoundingClientRect();
+        return { x, y, width, height };
+      }), [first, second]);
+      const context = `${width}px · ${first} y ${second}`;
+      if (width >= 820) {
+        expect(right.x, context).toBeGreaterThan(left.x + left.width);
+        expect(Math.abs(left.y - right.y), context).toBeLessThan(1);
+        expect(Math.abs(left.height - right.height), context).toBeLessThan(1);
+      } else {
+        expect(right.y, context).toBeGreaterThan(left.y + left.height);
+        expect(Math.abs(left.x - right.x), context).toBeLessThan(1);
+      }
+    }
+
+    const boxes = await form.locator('fieldset > section').evaluateAll(nodes => nodes.map(node => {
+      const { top, bottom } = node.getBoundingClientRect();
+      return { top, bottom };
+    }));
+    for (const [index, name] of panels.entries()) {
+      const panel = form.getByRole('region', { name, exact: true });
+      if (index > 0) expect(boxes[index].top - boxes[index - 1].bottom, `${width}px · ${name}`).toBeGreaterThanOrEqual(19);
+      const heading = panel.getByRole('heading', { level: 3, name });
+      await expect(heading.locator('svg')).toHaveCount(0);
+    }
+    await form.locator('label[for="endDate"] svg').hover();
+    expect(await form.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await form.getByRole('button', { name: 'Agregar nivel', exact: true }).click();
+  const minimum = (await form.locator('#reward-min-percentage').boundingBox())!;
+  const maximum = (await form.locator('#reward-max-percentage').boundingBox())!;
+  expect(maximum.x).toBeGreaterThan(minimum.x + minimum.width);
+  expect(Math.abs(minimum.y - maximum.y)).toBeLessThan(1);
+});
+
+test('reward modality requires a tier while donation keeps the section optional', async ({ page }) => {
+  await page.goto('/entrepreneur-campaigns');
+  await page.getByRole('button', { name: 'Lanzar campaña', exact: true }).click();
+  const form = page.locator('form').filter({ has: page.locator('#title') });
+  const modality = form.locator('#campaign-type');
+  const section = form.getByRole('region', { name: 'Estructura de recompensas' });
+  const addTier = section.getByRole('button', { name: 'Agregar nivel', exact: true });
+  await expect(modality).toHaveValue('donation');
+  await expect(section.getByText(/de forma opcional/)).toBeVisible();
+
+  const title = 'Campaña con recompensa obligatoria';
+  await form.locator('#title').fill(title);
+  await form.getByRole('region', { name: 'Categorías de la campaña', exact: true })
+    .locator('input[type="checkbox"]').first().locator('..').click();
+  await form.getByLabel(/Propuesta de valor en detalle/).fill('Organizaremos talleres comunitarios y ofreceremos acceso anticipado.');
+  await modality.selectOption('reward');
+  await expect(section.getByText(/Agrega al menos un nivel/)).toBeVisible();
+
+  const save = form.getByRole('button', { name: 'Guardar borrador', exact: true });
+  await save.click();
+  await expect(section.getByRole('alert')).toHaveText(/Agrega al menos una recompensa para guardar/);
+  await expect(addTier).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Sí, guardar', exact: true })).toHaveCount(0);
+
+  await addTier.click();
+  await form.getByPlaceholder('Ej. Acceso anticipado').fill('Acceso anticipado');
+  await form.getByPlaceholder('Qué incluye este beneficio...').fill('Una invitación al primer taller.');
+  await form.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(section.getByRole('alert')).toHaveCount(0);
+  await form.getByLabel('Archivo *', { exact: false }).setInputFiles({
+    name: 'respaldo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+  });
+  await form.getByPlaceholder('Ej. Cotización oficial del proveedor').fill('Respaldo de los talleres');
+  await form.getByRole('button', { name: 'Añadir documento', exact: true }).click();
+  await save.click();
+  await page.getByRole('button', { name: 'Sí, guardar', exact: true }).click();
+  await expect(page.locator('article').getByRole('heading', { name: title, exact: true })).toBeVisible();
+});
+
+test('applies proposal formatting with toolbar controls and preserves it after saving', async ({ page }) => {
+  await page.goto('/entrepreneur-campaigns');
+  await page.getByRole('button', { name: 'Lanzar campaña', exact: true }).click();
+  const title = 'Campaña con propuesta con formato';
+  const form = page.locator('form').filter({ has: page.locator('#title') });
+  await form.locator('#title').fill(title);
+  const category = form.getByRole('region', { name: 'Categorías de la campaña', exact: true }).locator('input[type="checkbox"]').first();
+  await category.locator('..').click();
+  await expect(category).toBeChecked();
+  const proposal = form.getByLabel(/Propuesta de valor en detalle/);
+  await proposal.fill('## El problema\nNuestra solución\nOfrecemos talleres y materiales de aprendizaje.\nTalleres semanales');
+  const selectText = async (text: string) => proposal.evaluate((field: HTMLTextAreaElement, text) => {
+    const start = field.value.indexOf(text);
+    field.setSelectionRange(start, start + text.length);
+  }, text);
+  await selectText('Nuestra solución');
+  await form.getByRole('button', { name: 'Subtítulo', exact: true }).click();
+  await selectText('materiales de aprendizaje');
+  await form.getByRole('button', { name: 'Negrita', exact: true }).click();
+  await selectText('Talleres semanales');
+  await form.getByRole('button', { name: 'Lista con viñetas', exact: true }).click();
+  await form.getByRole('button', { name: 'Ver vista previa del formato', exact: true }).click();
+  const formatted = form.getByRole('region', { name: 'Vista previa del formato', exact: true });
+  await expect(formatted.getByRole('heading', { name: 'El problema', exact: true })).toBeVisible();
+  await expect(formatted.getByRole('heading', { name: 'Nuestra solución', exact: true })).toBeVisible();
+  await expect(formatted.locator('strong')).toHaveText('materiales de aprendizaje');
+  await expect(formatted.getByRole('listitem')).toHaveText('Talleres semanales');
+
+  const disbursements = form.getByRole('region', { name: 'Plan de fondos', exact: true });
+  await disbursements.getByRole('button', { name: 'Agregar hito de desembolso' }).click();
+  await disbursements.getByLabel('Nombre del hito').fill('Preparar el primer taller');
+  await disbursements.getByLabel('Monto del desembolso (Bs)').fill('350,50');
+  await disbursements.getByLabel('Uso de los fondos').fill('Adquirir materiales de enseñanza.');
+  await disbursements.getByLabel('Evidencia prevista del avance').fill('Comprobantes y fotos del material.');
+
+  await form.getByLabel('Archivo *', { exact: false }).setInputFiles({
+    name: 'respaldo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF'),
+  });
+  await form.getByPlaceholder('Ej. Cotización oficial del proveedor').fill('Respaldo de la propuesta');
+  await form.getByRole('button', { name: 'Añadir documento', exact: true }).click();
+  await form.getByRole('button', { name: 'Guardar borrador', exact: true }).click();
+  await page.getByRole('button', { name: 'Sí, guardar', exact: true }).click();
+  const card = page.locator('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+  await card.getByRole('button', { name: 'Vista previa', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: title, exact: true });
+  await expect(dialog.getByRole('heading', { name: 'Propuesta de valor en detalle', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Estructura de recompensas', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Nuestra solución', exact: true })).toBeVisible();
+  await expect(dialog.locator('strong').filter({ hasText: 'materiales de aprendizaje' })).toBeVisible();
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Talleres semanales' })).toBeVisible();
+  await expect(dialog.getByText('Estado de campaña', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText(/% Completado/)).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Plan de fondos', exact: true }).click();
+  await expect(dialog.getByRole('region', { name: 'Desembolsos por hitos', exact: true })).toContainText('Preparar el primer taller');
+});
+
 for (const entry of ['/entrepreneur-campaigns', '/entrepreneur-profile']) {
   for (const mode of ['create', 'edit']) {
     test(`${entry} ${mode}: pending document can be incorporated when saving`, async ({ page, request }) => {

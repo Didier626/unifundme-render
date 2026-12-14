@@ -16,7 +16,7 @@ class NotificationPreferences
             'campaign_closing_reminder',
             'campaign_team_invitation',
         ],
-        'milestoneUpdates' => ['milestone_completed', 'campaign_update'],
+        'milestoneUpdates' => ['milestone_completed', 'campaign_update', 'financial_milestone_disbursed'],
     ];
 
     public static function allows(User $user, string $code, string $channel): bool
@@ -36,6 +36,10 @@ class NotificationPreferences
 
     public static function supportsEmail(string $code): bool
     {
+        if ($code === 'financial_milestone_disbursed') {
+            return false;
+        }
+
         return in_array($code, [
             ...array_merge(...array_values(self::CATEGORY_EVENTS)),
             'kyc_reviewed', 'reward_shipped', 'reward_delivered',

@@ -57,8 +57,11 @@ export function AISupportChat() {
     } catch (error: unknown) {
       if (request !== generation.current) return;
       const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      const code = axios.isAxiosError(error) ? error.response?.data?.code : undefined;
       const message = status === 429
-        ? 'Alcanzaste el límite temporal de consultas. Espera un minuto y vuelve a intentar.'
+        ? 'Alcanzaste el límite temporal de consultas. Espera antes de reintentar.'
+        : code === 'ai_not_configured'
+          ? 'El asistente no está habilitado en este entorno.'
         : status && status >= 500
           ? 'No se pudo obtener una respuesta del asistente. Intenta nuevamente.'
           : axios.isAxiosError(error)
@@ -132,10 +135,6 @@ export function AISupportChat() {
               </div>
               <div>
                 <p className="text-white text-[13px] font-black leading-tight">Asistente IA</p>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-[var(--brand-green-200)] animate-pulse" />
-                  <p className="text-white/70 text-[10px] font-semibold">En línea</p>
-                </div>
               </div>
             </div>
             <div className="flex items-center gap-2">

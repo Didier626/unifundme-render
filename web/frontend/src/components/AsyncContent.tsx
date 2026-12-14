@@ -1,3 +1,4 @@
+import { RefreshButton } from './RefreshButton';
 import { Component, Suspense } from 'react';
 import type { ReactNode } from 'react';
 
@@ -19,13 +20,7 @@ class ContentErrorBoundary extends Component<{ children: ReactNode }, { failed: 
           <p className="mt-3 text-gray-600">
             Comprueba tu conexión y vuelve a cargar la página para intentarlo de nuevo.
           </p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-6 rounded-xl bg-[var(--brand-green)] px-5 py-3 font-bold text-white"
-          >
-            Recargar página
-          </button>
+          <RefreshButton label="Recargar página" onClick={() => window.location.reload()} className="mt-6 align-middle" />
           <a href="/" className="ml-5 inline-block underline text-gray-700">
             Ir al inicio
           </a>

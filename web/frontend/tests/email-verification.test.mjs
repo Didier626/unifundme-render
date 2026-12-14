@@ -77,7 +77,7 @@ const mount = async (url = '/account-settings') => act(async () => root.render(
     createElement(Route, { path: '/account-settings', element: createElement(AccountSettingsPage) }),
     createElement(Route, { path: '/verify-email', element: createElement(EmailVerificationPage) }),
     createElement(Route, { path: '/login', element: createElement(LoginDestination) })))));
-const button = text => [...container.querySelectorAll('button')].find(node => node.textContent.includes(text));
+const button = text => [...container.querySelectorAll('button')].find(node => (node.getAttribute('aria-label') || node.textContent).includes(text));
 const click = async node => { assert.ok(node); await act(async () => node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))); };
 const posts = () => calls.filter(call => call.method === 'post');
 

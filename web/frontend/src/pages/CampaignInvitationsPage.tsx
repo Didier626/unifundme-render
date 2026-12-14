@@ -1,3 +1,5 @@
+import { PaginationArrow } from '../components/PaginationArrow';
+import { RefreshButton } from '../components/RefreshButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getCampaignInvitations, respondCampaignInvitation, type TeamInvitation } from '../api/campaign-team.api';
@@ -25,7 +27,7 @@ function InvitationInbox() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0"><h1 className="text-2xl sm:text-3xl font-bold">Invitaciones a equipos</h1>
           <p className="mt-2 text-sm text-slate-500">Consulta quién te invita y decide en qué campañas colaborar.</p></div>
-        <button type="button" onClick={resource.retry} disabled={resource.loading} className="collaboration-action">Actualizar invitaciones</button>
+        <RefreshButton label="Actualizar invitaciones" onClick={resource.retry} refreshing={resource.loading || resource.refreshing} />
       </header>
       {resource.loading ? <p role="status">Cargando invitaciones...</p>
         : resource.error ? <RequestErrorNotice error={resource.error} fallback="No se pudieron cargar las invitaciones." onRetry={resource.retry} />
@@ -35,9 +37,9 @@ function InvitationInbox() {
             <InvitationCard key={invitation.id} invitation={invitation} onConfirmed={confirmed => resource.setData(previous => previous
               ? { ...previous, data: previous.data.map(item => item.id === confirmed.id ? confirmed : item) } : null)} />)}</div>
           {resource.data.meta.totalPages > 1 && <nav aria-label="Páginas de invitaciones recibidas" className="flex flex-wrap items-center justify-center gap-4 text-sm">
-            <button type="button" className="collaboration-action" disabled={page <= 1} onClick={() => setPage(page - 1)}>Anterior</button>
+            <PaginationArrow direction="previous" disabled={page <= 1} onClick={() => setPage(page - 1)} />
             <span>Página {page} de {resource.data.meta.totalPages}</span>
-            <button type="button" className="collaboration-action" disabled={page >= resource.data.meta.totalPages} onClick={() => setPage(page + 1)}>Siguiente</button>
+            <PaginationArrow direction="next" disabled={page >= resource.data.meta.totalPages} onClick={() => setPage(page + 1)} />
           </nav>}
         </>}
     </main>

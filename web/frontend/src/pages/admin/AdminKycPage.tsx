@@ -1,3 +1,4 @@
+import { RefreshButton } from '../../components/RefreshButton';
 import { useAsyncResource } from '../../hooks/useAsyncResource.ts';
 import { useCallback } from 'react';
 import type { KycReviewData } from '../../types/kyc.types';
@@ -69,24 +70,19 @@ export function AdminKycPage() {
         </div>
 
         {/* Search and refresh */}
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-col md:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex items-center gap-3">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={16} aria-hidden="true" />
             <input 
               type="text" 
+              aria-label="Buscar verificaciones KYC por nombre, correo o empresa"
               placeholder="Buscar por nombre, correo o empresa..."
-              className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10 transition-all font-medium text-[13px]"
+              className="h-11 w-full pl-10 pr-4 bg-gray-50 border border-gray-200 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:bg-white focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10 transition-all font-medium text-[13px]"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <button 
-            onClick={loadKyc}
-            disabled={loading || resource.refreshing}
-            className="px-4 py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white font-semibold rounded-lg transition-all active:scale-95 cursor-pointer border-none text-[13px]"
-          >
-            Actualizar lista
-          </button>
+          <RefreshButton label="Actualizar lista" onClick={loadKyc} refreshing={loading || resource.refreshing} />
         </div>
 
         {resource.error != null && <RequestErrorNotice error={resource.error} fallback="No se pudieron cargar las solicitudes KYC." stale={resource.data !== null} onRetry={loadKyc} retrying={loading || resource.refreshing} />}
@@ -158,7 +154,7 @@ export function AdminKycPage() {
                           }}
                           className="px-3 py-1.5 bg-white border border-gray-200 text-gray-500 hover:text-[var(--brand-green)] hover:border-green-200 hover:bg-[var(--brand-lime-50)] rounded-lg transition-all active:scale-95 shadow-sm inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Eye size={15} />
+                          <Eye size={15} className="md:hidden" aria-hidden="true" />
                           <span className="text-[11px] font-bold tracking-wider hidden md:inline">Revisar</span>
                         </button>
                       </td>

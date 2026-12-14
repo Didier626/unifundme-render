@@ -4,7 +4,7 @@ import { useLogoutConfirmation } from '../../hooks/useLogoutConfirmation.ts';
 import { LogoutConfirmation } from '../LogoutConfirmation';
 import { lockBodyScroll } from '../../utils/lockBodyScroll.ts';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, LogOut, User, Rocket, Menu, X, PanelLeftClose, PanelLeftOpen, UserCheck, FileCheck, Shield, Receipt, Settings, Bell } from 'lucide-react';
+import { LayoutDashboard, Users, LogOut, User, Rocket, Menu, X, PanelLeftClose, PanelLeftOpen, UserCheck, FileCheck, Shield, Receipt, Settings, Bell, MessageCircle } from 'lucide-react';
 import { administrativeRole } from '../../utils/administrativeAccount.ts';
 
 const desktopSnapshot = () => typeof matchMedia === 'function' ? matchMedia('(min-width: 1024px)').matches : true;
@@ -62,6 +62,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     ...(role === 'super_admin' ? [{ to: '/superadmin', label: 'Gestión de admins', icon: Shield }] : []),
     { to: '/admin/profile', label: 'Mi perfil administrativo', icon: User },
     { to: '/admin/account-settings', label: 'Configuración de cuenta', icon: Settings },
+    { to: '/admin/chat', label: 'Mensajes', icon: MessageCircle },
     { to: '/admin/notifications', label: 'Notificaciones', icon: Bell },
   ];
   return <><LogoutConfirmation {...logoutConfirmation} /><div className="flex min-h-screen bg-[var(--neutral-50)] text-gray-800 font-sans">
@@ -84,13 +85,13 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       <nav id="administrative-navigation" aria-label="Navegación administrativa" className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
         {links.map(link => <NavLink key={link.to} to={link.to} end={link.end} aria-label={link.label} title={compact ? link.label : undefined} onClick={() => setMobileOpen(false)}
           className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl text-sm no-underline ${compact ? 'justify-center px-2' : 'px-3'} ${isActive ? 'bg-white font-semibold text-[var(--brand-green)] shadow-sm' : 'text-white hover:bg-white/10'} `}>
-          <link.icon size={20} aria-hidden="true" className="h-5 w-5 shrink-0" /><span className={compact ? 'sr-only' : ''}>{link.label}</span>
+          {compact && <link.icon size={20} aria-hidden="true" className="h-5 w-5 shrink-0" />}<span className={compact ? 'sr-only' : ''}>{link.label}</span>
         </NavLink>)}
       </nav>
       <div className="shrink-0 border-t border-white/20 p-2">
         <button type="button" aria-label="Cerrar sesión" title={compact ? 'Cerrar sesión' : undefined} onClick={event => logoutConfirmation.request(event.currentTarget)}
           className={`flex min-h-11 w-full items-center gap-3 rounded-xl text-sm text-white hover:bg-[var(--brand-wine)] ${compact ? 'justify-center px-2' : 'px-3'}`}>
-          <LogOut size={20} className="shrink-0" /><span className={compact ? 'sr-only' : ''}>Cerrar sesión</span>
+          {compact && <LogOut size={20} className="shrink-0" />}<span className={compact ? 'sr-only' : ''}>Cerrar sesión</span>
         </button>
       </div>
     </aside>

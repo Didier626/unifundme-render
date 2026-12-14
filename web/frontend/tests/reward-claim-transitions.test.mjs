@@ -26,10 +26,13 @@ registerHooks({
     }).outputText };
   },
 });
-let claims, patches, failUpdate, resolveUpdate;
+let claims, patches, failUpdate, resolveUpdate, failIncident, failLoad;
 const originalAdapter = axios.defaults.adapter;
 axios.defaults.adapter = async config => {
   let data;
+  if (config.method === 'get' && config.url.endsWith('/claims') && failLoad) {
+    throw new axios.AxiosError('Unavailable', 'ERR_NETWORK', config);
+  }
   if (config.method === 'patch') {
     patches.push(JSON.parse(config.data));
     assert.equal(config.headers.Authorization, 'Bearer owner-token');
@@ -39,6 +42,13 @@ axios.defaults.adapter = async config => {
       throw new axios.AxiosError(message, 'ERR_BAD_REQUEST', config, null, { config, status: 422, headers: {}, data: { message } });
     }
     if (resolveUpdate) await new Promise(resolve => { resolveUpdate = resolve; });
+    if (config.url.includes('/incidents/')) {
+      if (failIncident) throw new axios.AxiosError('Unavailable', 'ERR_NETWORK', config);
+      data = { incident: { ...claims[0].incidents[0], status: 'resolved', resolution: 'Respuesta confirmada', resolved_at: '2026-12-10T12:00:00Z' },
+        claim_status: 'pending', allowed_statuses: ['processing', 'cancelled'] };
+      claims = [{ ...claims[0], claim_status: data.claim_status, incidents: [data.incident] }];
+      return { data: { data }, config, headers: {}, status: 200, statusText: 'OK' };
+    }
     // Return the server's canonical state rather than deriving it in the component.
     data = { id: 'claim', status: 'processing', allowedStatuses: ['shipped', 'cancelled'] };
   } else if (config.url.endsWith('/claims')) data = claims;
@@ -53,6 +63,8 @@ beforeEach(() => {
   patches = [];
   failUpdate = false;
   resolveUpdate = null;
+  failIncident = false;
+  failLoad = false;
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -66,7 +78,7 @@ async function render(props = {}) {
   await act(async () => root.render(createElement(CampaignRewardsTab, { campaignId: 'campaign', currency: 'BOB', ...props })));
   const toggle = [...container.querySelectorAll('button')].find(button => button.textContent.includes('Donadores con recompensas'));
   assert.ok(toggle, container.textContent);
-  await act(async () => toggle.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
 }
 const select = () => container.querySelector('select');
 const values = () => [...select().options].map(option => option.value);
@@ -131,4 +143,69 @@ test('the owner can manage deliveries while reward tier definitions remain read-
   assert.ok(![...container.querySelectorAll('button')].some(button => button.textContent.includes('Nuevo nivel')));
   await change('processing');
   assert.deepEqual(patches, [{ status: 'processing' }]);
+});
+
+const openReport = () => {
+  claims[0] = { ...claims[0], reward_title: null, claim_status: 'issue_reported', allowed_statuses: [],
+    incidents: [{ id: 'incident', status: 'open', description: 'La recompensa llegó incompleta', reported_at: '2026-12-10T12:00:00Z', resolution: null }] };
+};
+const click = async label => {
+  const node = [...container.querySelectorAll('button')].find(button => (button.getAttribute('aria-label') || button.textContent).trim() === label);
+  assert.ok(node, label);
+  await act(async () => node.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+};
+const respond = async () => act(async () => {
+  const node = container.querySelector('textarea');
+  Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(node, 'Respuesta para el donador');
+  node.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+test('open incidents are visible immediately without any tiers and remain after a failed response', async () => {
+  openReport();
+  await render({ readOnly: true, canManageClaims: true });
+  assert.match(container.textContent, /Incidencias abiertas: 1/);
+  assert.match(container.textContent, /Recompensa histórica/);
+  assert.equal(buttonExists('Crear primer nivel'), false);
+  await respond();
+  failIncident = true;
+  await click('Marcar como atendida');
+  assert.ok(container.querySelector('[role="alert"]'));
+  assert.equal(container.querySelector('textarea').value, 'Respuesta para el donador');
+  assert.match(container.textContent, /Incidencias abiertas: 1/);
+  failIncident = false;
+  await click('Marcar como atendida');
+  assert.match(container.textContent, /Incidencias abiertas: 0/);
+  assert.match(container.textContent, /Respuesta confirmada/);
+});
+
+function buttonExists(label) {
+  return [...container.querySelectorAll('button')].some(button => (button.getAttribute('aria-label') || button.textContent).trim() === label);
+}
+
+test('refresh discovers new incidents and a failed lookup offers retry', async () => {
+  await render({ readOnly: true, canManageClaims: true });
+  openReport();
+  failLoad = true;
+  await click('Actualizar recompensas');
+  assert.ok(container.querySelector('[role="alert"]'));
+  failLoad = false;
+  await click('Reintentar');
+  assert.match(container.textContent, /Incidencias abiertas: 1/);
+  assert.ok(container.querySelector('textarea'));
+});
+
+test('repeated incident resolution clicks send one request and read-only users have no response form', async () => {
+  openReport();
+  await render({ readOnly: true });
+  assert.equal(container.querySelector('textarea'), null);
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render({ readOnly: true, canManageClaims: true });
+  await respond();
+  resolveUpdate = true;
+  await click('Marcar como atendida');
+  await click('Marcar como atendida');
+  assert.equal(patches.length, 1);
+  await act(async () => resolveUpdate());
+  assert.match(container.textContent, /Incidencias abiertas: 0/);
 });

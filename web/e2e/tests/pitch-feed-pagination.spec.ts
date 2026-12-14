@@ -38,5 +38,9 @@ for (const failure of [0, 500]) {
     await page.getByRole('heading', { name: 'Pitch de prueba 52', exact: true }).scrollIntoViewIfNeeded();
     await expect(page.getByRole('heading', { name: 'Pitch de prueba 52', exact: true })).toBeInViewport();
     await expect(page.getByText('52 / 52', { exact: true })).toBeVisible();
+    const donate = page.getByRole('button', { name: 'Ver campaña y donar', exact: true }).last();
+    await expect(donate.locator('svg')).toHaveCount(0);
+    await donate.click();
+    await expect(page).toHaveURL(/\/campaign\/video-52$/);
   });
 }

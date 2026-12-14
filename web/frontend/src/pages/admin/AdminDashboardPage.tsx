@@ -111,9 +111,6 @@ export function AdminDashboardPage() {
               onClick={() => navigate('/admin/users')}
               className="p-4 rounded-xl border border-gray-100 hover:border-[var(--brand-green)]/40 hover:bg-[var(--brand-lime-50)]/40 bg-gray-50/50 text-left transition-all duration-200 group cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-                <Users size={18} />
-              </div>
               <div className="text-xs font-bold text-gray-900 group-hover:text-[var(--brand-green-700)]">Usuarios</div>
               <div className="text-[11px] text-gray-500 mt-0.5">Supervisión y estados</div>
             </button>
@@ -122,9 +119,6 @@ export function AdminDashboardPage() {
               onClick={() => navigate('/admin/campaigns')}
               className="p-4 rounded-xl border border-gray-100 hover:border-[var(--brand-green)]/40 hover:bg-[var(--brand-lime-50)]/40 bg-gray-50/50 text-left transition-all duration-200 group cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-                <Rocket size={18} />
-              </div>
               <div className="text-xs font-bold text-gray-900 group-hover:text-[var(--brand-green-700)]">Campañas</div>
               <div className="text-[11px] text-gray-500 mt-0.5">Catálogo y seguimiento</div>
             </button>
@@ -133,9 +127,6 @@ export function AdminDashboardPage() {
               onClick={() => navigate('/admin/kyc')}
               className="p-4 rounded-xl border border-gray-100 hover:border-[var(--brand-green)]/40 hover:bg-[var(--brand-lime-50)]/40 bg-gray-50/50 text-left transition-all duration-200 group cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-                <UserCheck size={18} />
-              </div>
               <div className="text-xs font-bold text-gray-900 group-hover:text-[var(--brand-green-700)]">Verificación KYC</div>
               <div className="text-[11px] text-gray-500 mt-0.5">Validación de identidad</div>
             </button>
@@ -144,9 +135,6 @@ export function AdminDashboardPage() {
               onClick={() => navigate('/admin/campaigns/review')}
               className="p-4 rounded-xl border border-gray-100 hover:border-[var(--brand-green)]/40 hover:bg-[var(--brand-lime-50)]/40 bg-gray-50/50 text-left transition-all duration-200 group cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-                <FileCheck size={18} />
-              </div>
               <div className="text-xs font-bold text-gray-900 group-hover:text-[var(--brand-green-700)]">Revisión</div>
               <div className="text-[11px] text-gray-500 mt-0.5">Aprobación de campañas</div>
             </button>
@@ -155,9 +143,6 @@ export function AdminDashboardPage() {
               onClick={() => navigate('/admin/expenses')}
               className="p-4 rounded-xl border border-gray-100 hover:border-[var(--brand-green)]/40 hover:bg-[var(--brand-lime-50)]/40 bg-gray-50/50 text-left transition-all duration-200 group cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform">
-                <Receipt size={18} />
-              </div>
               <div className="text-xs font-bold text-gray-900 group-hover:text-[var(--brand-green-700)]">Auditoría gastos</div>
               <div className="text-[11px] text-gray-500 mt-0.5">Facturas y evidencias</div>
             </button>
@@ -193,7 +178,7 @@ export function AdminDashboardPage() {
                     onClick={() => navigate('/admin/campaigns/review')}
                     className="w-full py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer active:scale-98 border-none"
                   >
-                    Ir a revisar <ChevronRight size={14} />
+                    Ir a revisar
                   </button>
                 </div>
 
@@ -214,7 +199,7 @@ export function AdminDashboardPage() {
                     onClick={() => navigate('/admin/kyc')}
                     className="w-full py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer active:scale-98 border-none"
                   >
-                    Ir a verificar <ChevronRight size={14} />
+                    Ir a verificar
                   </button>
                 </div>
 
@@ -237,7 +222,7 @@ export function AdminDashboardPage() {
                     onClick={() => navigate('/admin/expenses')}
                     className="w-full py-2 bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-1 cursor-pointer active:scale-98 border-none"
                   >
-                    Auditar gastos <ChevronRight size={14} />
+                    Auditar gastos
                   </button>
                 </div>
               </div>
@@ -300,7 +285,7 @@ export function AdminDashboardPage() {
                   onClick={() => navigate('/admin/campaigns/review')}
                   className="text-xs font-bold text-[var(--brand-green)] hover:text-[var(--brand-green-700)] inline-flex items-center gap-1 cursor-pointer bg-transparent border-none"
                 >
-                  Ver todas las propuestas <ChevronRight size={14} />
+                  Ver todas las propuestas
                 </button>
               </div>
             </div>

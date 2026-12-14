@@ -120,6 +120,19 @@ class PasswordRecoveryTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_recovery_can_replace_a_temporary_password_but_cannot_keep_it(): void
+    {
+        $user = $this->user(['must_change_password' => true]);
+        $token = $this->token($user);
+        $this->postJson('/api/v1/auth/reset-password', $this->payload($user, $token, 'Original123'))
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->assertTrue($user->fresh()->must_change_password);
+        $this->postJson('/api/v1/auth/reset-password', $this->payload($user, $token))->assertOk();
+        $this->assertFalse($user->fresh()->must_change_password);
+        $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'Recovered456'])
+            ->assertOk()->assertJsonPath('data.user.mustChangePassword', false);
+    }
+
     public function test_reset_changes_credentials_consumes_the_token_and_revokes_only_that_accounts_sessions(): void
     {
         $user = $this->user();

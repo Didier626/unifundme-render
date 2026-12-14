@@ -6,7 +6,11 @@ return [
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_CALLBACK_URL', env('APP_URL', 'http://localhost:8000').'/api/v1/auth/google/callback'),
     ],
-    'deepseek' => ['key' => env('DEEPSEEK_API_KEY')],
+    'deepseek' => [
+        'key' => env('DEEPSEEK_API_KEY'),
+        'support_model' => env('DEEPSEEK_SUPPORT_MODEL', 'deepseek-flash'),
+        'campaign_model' => env('DEEPSEEK_CAMPAIGN_MODEL', 'deepseek-flash'),
+    ],
 
     /*
     |--------------------------------------------------------------------------

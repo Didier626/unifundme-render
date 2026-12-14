@@ -9,7 +9,6 @@ import {
   ExternalLink,
   Package,
   Calendar,
-  ArrowRight,
   Search,
   XCircle,
   type LucideIcon,
@@ -208,7 +207,6 @@ export function DonorRewardsTracker({ investments, loading }: Props) {
               className="inline-flex items-center gap-2 mt-6 px-6 py-3 rounded-xl bg-[var(--brand-green)] text-white font-black text-[12px] tracking-wider no-underline hover:bg-[var(--brand-green-600)] transition-all shadow-sm"
             >
               <span>Explorar campañas con recompensas</span>
-              <ArrowRight size={15} />
             </Link>
           )}
         </div>
@@ -327,7 +325,6 @@ export function DonorRewardsTracker({ investments, loading }: Props) {
                         className="inline-flex items-center gap-1 text-[11px] font-black text-blue-600 hover:underline"
                       >
                         <span>Rastrear paquete</span>
-                        <ExternalLink size={12} />
                       </a>
                     )}
                   </div>

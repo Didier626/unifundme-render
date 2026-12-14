@@ -18,6 +18,73 @@ const pages = [
   { path: '/admin/expenses', api: '/api/v1/admin/financial-movements', empty: 'No se encontraron movimientos registrados con los filtros aplicados.', refresh: 'Actualizar', search: 'QA' },
 ];
 
+test('campaign search, filter and refresh align without decorative header icons', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/admin/campaigns');
+  const title = page.getByRole('heading', { name: 'Gestión de campañas', exact: true });
+  const total = page.getByText('Total campañas:', { exact: true }).locator('..');
+  const search = page.getByRole('textbox', { name: 'Buscar campañas por título, creador o correo' });
+  const filter = page.getByRole('combobox', { name: 'Filtrar campañas por estado' });
+  const refresh = page.getByRole('button', { name: 'Actualizar', exact: true });
+  await expect(title.locator('svg')).toHaveCount(0);
+  await expect(total.locator('svg')).toHaveCount(0);
+  await expect(refresh.locator('svg')).toBeVisible();
+  const desktop = await Promise.all([search.boundingBox(), filter.boundingBox(), refresh.boundingBox()]);
+  for (const box of desktop.slice(1)) {
+    expect(box!.y).toBeCloseTo(desktop[0]!.y, 0);
+    expect(box!.height).toBe(desktop[0]!.height);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobile = await Promise.all([search.boundingBox(), filter.boundingBox(), refresh.boundingBox()]);
+  expect(mobile[1]!.y).toBeGreaterThan(mobile[0]!.y);
+  expect(mobile[2]!.y).toBeCloseTo(mobile[1]!.y, 0);
+  expect(mobile[2]!.height).toBe(mobile[1]!.height);
+});
+
+test('campaign funding amounts use the currency of each row', async ({ page }) => {
+  await page.route('**/api/v1/admin/campaigns', async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.data = body.data.map((campaign: { id: string }) => campaign.id === f.campaigns.draft
+      ? { ...campaign, currency: 'USD' }
+      : campaign);
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto('/admin/campaigns');
+  const bolivianos = page.getByRole('row', { name: /^QA published/ });
+  const dollars = page.getByRole('row', { name: /^QA draft/ });
+  await expect(bolivianos.getByText('Bs. 0,00', { exact: true })).toBeVisible();
+  await expect(bolivianos.getByText('de Bs. 1.000,00', { exact: true })).toBeVisible();
+  await expect(dollars.getByText('USD 0,00', { exact: true })).toBeVisible();
+  await expect(dollars.getByText('de USD 1.000,00', { exact: true })).toBeVisible();
+});
+
+for (const { path, search, refresh } of [
+  { path: '/admin/kyc', search: 'Buscar verificaciones KYC por nombre, correo o empresa', refresh: 'Actualizar lista' },
+  { path: '/admin/campaigns/review', search: 'Buscar campañas en revisión por título o emprendedor', refresh: 'Actualizar' },
+  { path: '/admin/users', search: 'Buscar usuarios por correo electrónico', refresh: 'Actualizar lista' },
+]) {
+  test(`${path}: search and refresh align at desktop and mobile widths`, async ({ page }) => {
+    await page.goto(path);
+    if (path === '/admin/users') {
+      await expect(page.getByRole('heading', { name: 'Gestión de usuarios', exact: true }).locator('svg')).toHaveCount(0);
+      await expect(page.getByText('Total usuarios:', { exact: true }).locator('..').locator('svg')).toHaveCount(0);
+    }
+    const input = page.getByRole('textbox', { name: search });
+    const action = page.getByRole('button', { name: refresh, exact: true });
+    await expect(input).toBeVisible();
+    await expect(action).toBeVisible();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const [searchBox, refreshBox] = await Promise.all([input.boundingBox(), action.boundingBox()]);
+      expect(refreshBox!.y).toBeCloseTo(searchBox!.y, 0);
+      expect(refreshBox!.height).toBe(searchBox!.height);
+      expect(refreshBox!.x).toBeGreaterThan(searchBox!.x + searchBox!.width);
+    }
+  });
+}
+
 for (const target of pages) {
   test(`${target.path}: initial failure is explained and retry uses the real server`, async ({ page }) => {
     let fail = true;
@@ -80,6 +147,7 @@ test('audit summary has its own error and recovery while the movements query suc
     ? route.fulfill({ status: 500, json: { message: 'Synthetic failure' } })
     : route.continue());
   await page.goto('/admin/expenses');
+  await expect(page.getByRole('heading', { name: 'Revisión administrativa de gastos', exact: true }).locator('svg')).toHaveCount(0);
   await expect(page.getByRole('alert')).toContainText('No se pudo cargar el resumen de auditoría');
   await expect(page.getByText(pages[2].empty, { exact: true })).toBeVisible();
   fail = false;

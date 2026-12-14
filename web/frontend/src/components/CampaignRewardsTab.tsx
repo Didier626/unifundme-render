@@ -1,5 +1,6 @@
+import { RefreshButton } from './RefreshButton';
 import { useAsyncResource } from '../hooks/useAsyncResource.ts';
-import { useCallback, useRef } from 'react';
+import { useCallback, useId, useRef } from 'react';
 import { getApiErrorMessage } from '../utils/apiError.ts';
 import { useState } from 'react';
 import {
@@ -20,14 +21,10 @@ import type {
 } from '../types/campaign.types';
 import {
   Gift,
-  Plus,
   Edit2,
   Trash2,
   Users,
-  Save,
   Loader2,
-  ChevronDown,
-  ChevronUp,
 } from 'lucide-react';
 import { formatCampaignCurrency } from '../utils/campaignFunding';
 import { rewardTrackingLabel } from '../utils/rewardTracking';
@@ -40,12 +37,15 @@ interface Props {
   canManageClaims?: boolean;
 }
 
+const hasOpenIncident = (claim: RewardClaim) => claim.incidents?.some(incident => incident.status === 'open') ?? false;
+
 export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isAdmin = false, canManageClaims = !readOnly }: Props) {
 
   const [isEditing, setIsEditing] = useState<string | null>(null); // 'new' for new tier, or tier.id
   const [formData, setFormData] = useState<Partial<UpdateRewardTierDto>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [showClaims, setShowClaims] = useState(false);
+  const [showClaims, setShowClaims] = useState(true);
+  const claimsRegionId = useId();
   const [updatingClaimId, setUpdatingClaimId] = useState<string | null>(null);
   const claimPending = useRef(false);
   const [claimError, setClaimError] = useState<string | null>(null);
@@ -59,6 +59,8 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
   const resource = useAsyncResource(load);
   const tiers = resource.data?.tiers ?? [];
   const claims = resource.data?.claims ?? [];
+  const openIncidents = claims.flatMap(claim => claim.incidents ?? []).filter(incident => incident.status === 'open').length;
+  const orderedClaims = [...claims].sort((a, b) => Number(hasOpenIncident(b)) - Number(hasOpenIncident(a)));
   const loading = resource.loading;
   const error = resource.error ? 'Error al cargar la información de recompensas.' : null;
   const loadData = resource.retry;
@@ -209,14 +211,14 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-4">
         <Loader2 className="w-10 h-10 text-[var(--brand-green)] animate-spin" />
-        <p className="text-slate-400 font-medium text-sm">Cargando niveles de recompensa...</p>
+        <p role="status" className="text-slate-400 font-medium text-sm">Cargando recompensas y entregas...</p>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="p-8 bg-red-50 border border-red-100 rounded-3xl text-center">
+      <div role="alert" className="p-8 bg-red-50 border border-red-100 rounded-3xl text-center">
         <p className="text-red-600 font-bold">{error}</p>
         <button onClick={loadData} className="mt-4 px-6 py-2 bg-red-600 text-white rounded-xl text-sm font-bold">
           Reintentar
@@ -239,15 +241,16 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
             <h3 className="text-[12px] font-black tracking-[0.2em]">Gestión de recompensas</h3>
           </div>
           <p className="text-slate-500 text-[14px] font-medium mb-6">
-            Define niveles de beneficios automáticos basados en el porcentaje de contribución de los donadores.
+            {readOnly ? 'Consulta las entregas, incidencias y respuestas de los donadores.' : 'Define niveles de beneficios y gestiona sus entregas e incidencias.'}
           </p>
+          <p role="status" className="text-sm font-bold text-slate-800">Incidencias abiertas: {openIncidents}</p>
         </div>
+        {!isEditing && <RefreshButton label="Actualizar recompensas" onClick={loadData} disabled={Boolean(updatingClaimId)} refreshing={resource.loading || resource.refreshing} />}
         {!isEditing && !readOnly && (
           <button
             onClick={handleAddNew}
             className="bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] text-white font-black px-6 py-3 rounded-xl transition-all active:scale-95 shadow-lg shadow-[var(--brand-green)]/20/20 border-none cursor-pointer text-[13px] flex items-center justify-center gap-2"
           >
-            <Plus size={16} strokeWidth={3} />
             Nuevo nivel
           </button>
         )}
@@ -341,7 +344,6 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
                 className="px-6 py-3 rounded-xl bg-[var(--brand-green)] text-white font-black hover:bg-[var(--neutral-900)] transition-colors flex items-center gap-2"
                 disabled={submitting}
               >
-                {submitting ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} strokeWidth={2.5} />}
                 {isEditing === 'new' ? 'Crear recompensa' : 'Guardar cambios'}
               </button>
             </div>
@@ -393,21 +395,21 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
         </div>
       )}
 
-      {!isEditing && tiers.length === 0 && (
+      {!isEditing && tiers.length === 0 && claims.length === 0 && (
          <div className="col-span-full py-16 text-center bg-white border-2 border-dashed border-gray-100 rounded-[32px]">
            <div className="w-16 h-16 bg-amber-50 rounded-2xl flex items-center justify-center text-amber-500 mx-auto mb-4">
              <Gift size={32} />
            </div>
-           <h4 className="text-slate-900 font-black text-lg mb-2">No tienes recompensas</h4>
+           <h4 className="text-slate-900 font-black text-lg mb-2">Esta campaña todavía no tiene recompensas</h4>
            <p className="text-slate-500 text-sm max-w-sm mx-auto mb-6 leading-relaxed">
-             Añade niveles de recompensa para incentivar a tus donadores a aportar más capital.
+             {readOnly ? 'Las entregas aparecerán cuando existan aportes con recompensa.' : 'Añade niveles de recompensa para incentivar a tus donadores a aportar más capital.'}
            </p>
-           <button
+           {!readOnly && <button
              onClick={handleAddNew}
              className="bg-[var(--brand-green)] text-white font-black px-6 py-3 rounded-xl transition-all shadow-lg hover:bg-[var(--neutral-900)]"
            >
              Crear primer nivel
-           </button>
+           </button>}
          </div>
       )}
 
@@ -415,23 +417,22 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
       {!isEditing && claims.length > 0 && (
         <div className="mt-12 pt-8 border-t border-slate-200">
           <button 
+            type="button"
+            aria-expanded={showClaims}
+            aria-controls={claimsRegionId}
             onClick={() => setShowClaims(!showClaims)}
             className="w-full flex items-center justify-between bg-white border border-slate-200 p-6 rounded-[24px] hover:border-gray-100 transition-colors"
           >
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-[var(--brand-green-50)] rounded-xl flex items-center justify-center text-[var(--brand-green)]">
-                <Users size={20} strokeWidth={2.5} />
-              </div>
               <div className="text-left">
                 <h4 className="text-[15px] font-black text-slate-800">Donadores con recompensas ({claims.length})</h4>
-                <p className="text-[12px] text-slate-500 font-medium">Ver listado de personas que reclamaron un nivel</p>
+                <p className="text-[12px] text-slate-500 font-medium">{showClaims ? 'Ocultar entregas e incidencias' : 'Ver entregas e incidencias'}</p>
               </div>
             </div>
-            {showClaims ? <ChevronUp className="text-slate-400" /> : <ChevronDown className="text-slate-400" />}
           </button>
 
           {showClaims && (
-            <div className="mt-4 bg-white rounded-[24px] border border-slate-200 overflow-hidden">
+            <div id={claimsRegionId} role="region" aria-label="Entregas e incidencias de recompensas" className="mt-4 bg-white rounded-[24px] border border-slate-200 overflow-hidden">
               {claimError && <p role="alert" className="p-4 text-sm text-red-700 bg-red-50">{claimError}</p>}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-[13px]">
@@ -444,8 +445,8 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {claims.map((claim) => (
-                      <tr key={claim.investment_id} className="hover:bg-slate-50/50 transition-colors">
+                    {orderedClaims.map((claim) => (
+                      <tr key={claim.investment_id} className={hasOpenIncident(claim) ? 'bg-amber-50/60' : 'hover:bg-slate-50/50 transition-colors'}>
                         <td className="px-6 py-4">
                           <div className="font-bold text-slate-800">{claim.first_name} {claim.last_name}</div>
                           <div className="text-slate-500 text-[11px]">{claim.investor_email}</div>
@@ -454,7 +455,7 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
                         <td className="px-6 py-4">
                           <span className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-700 font-bold px-3 py-1.5 rounded-lg text-[11px]">
                             <Gift size={12} strokeWidth={2.5} />
-                            {claim.reward_title}
+                            {claim.reward_title || 'Recompensa histórica'}
                           </span>
                         </td>
                         <td className="px-6 py-4 font-black text-[var(--brand-green-700)]">
@@ -531,7 +532,7 @@ export function CampaignRewardsTab({ campaignId, currency, readOnly = false, isA
                                   disabled={!!updatingClaimId}
                                   className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-green)] px-3 py-2 text-[10px] font-black text-white disabled:opacity-50"
                                 >
-                                  <Save size={12} /> Guardar seguimiento
+                                   Guardar seguimiento
                                 </button>
                               </div>
                             )}

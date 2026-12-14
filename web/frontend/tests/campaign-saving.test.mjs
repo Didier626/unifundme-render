@@ -176,7 +176,7 @@ after(() => dom.window.close());
 const mount = (Component) =>
   act(async () => root.render(createElement(MemoryRouter, null, createElement(Component))));
 const button = (text) =>
-  [...container.querySelectorAll('button')].find((node) => node.textContent.trim() === text);
+  [...container.querySelectorAll('button')].find((node) => (node.getAttribute('aria-label') || node.textContent).trim() === text);
 const click = async (node) => {
   assert.ok(node);
   await act(async () =>

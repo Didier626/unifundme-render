@@ -57,6 +57,7 @@ export interface RewardTier {
 }
 
 export interface PublicCampaignDetail extends PublicCampaign {
+  milestones?: import('../types/campaign.types').CampaignMilestone[];
   entrepreneurIdentityVerified?: boolean | null;
   metadata?: CampaignMetadata;
   categoryId: string;

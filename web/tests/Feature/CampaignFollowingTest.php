@@ -97,6 +97,9 @@ class CampaignFollowingTest extends TestCase
         app(Notifier::class)->campaignUpdatePublished($campaign, $update);
         $this->assertSame(2, Notification::where('type_code', 'campaign_update')->count());
         $this->assertSame(2, ActivityEmailDelivery::where('type_code', 'campaign_update')->count());
+        $destination = '/campaign/'.$campaign->id.'?tab=actualizaciones&section=bitacora';
+        $this->assertSame([$destination], Notification::where('type_code', 'campaign_update')->distinct()->pluck('action_url')->all());
+        $this->assertSame([$destination], ActivityEmailDelivery::where('type_code', 'campaign_update')->distinct()->pluck('action_url')->all());
         foreach ([$both, $follower] as $user) {
             $this->assertSame(1, Notification::where('user_id', $user->id)->count());
         }

@@ -4,6 +4,8 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AiController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\CampaignWithdrawalController;
+use App\Http\Controllers\CampaignDisbursementController;
 use App\Http\Controllers\CampaignReadController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\CommunityController;
@@ -47,7 +49,7 @@ Route::get('campaigns/{campaign}/updates', [CampaignReadController::class, 'publ
 Route::post('ai-support/chat', [AiController::class, 'chat'])->middleware('throttle:20,1');
 Route::get('private-files/{path}', [FileController::class, 'show'])->where('path', '.*')->name('private.file')->middleware('signed');
 
-Route::middleware(['auth:sanctum', 'active', \App\Http\Middleware\AdministrativeAccountScope::class])->group(function () {
+Route::middleware(['auth:sanctum', 'active', \App\Http\Middleware\AdministrativeAccountScope::class, \App\Http\Middleware\RequirePermanentPassword::class])->group(function () {
     Route::get('users/me/campaign-invitations', [CampaignTeamController::class, 'inbox']);
     Route::get('users/me/shared-campaigns', [CampaignTeamController::class, 'shared']);
     Route::patch('campaigns/{campaign}/team/members/{userId}/permissions', [CampaignTeamController::class, 'permissions'])->whereUuid('userId');
@@ -74,12 +76,13 @@ Route::middleware(['auth:sanctum', 'active', \App\Http\Middleware\Administrative
     Route::put('users/me/saved-campaigns/{campaignId}', [SavedCampaignController::class, 'store'])->whereUuid('campaignId');
     Route::delete('users/me/saved-campaigns/{campaignId}', [SavedCampaignController::class, 'destroy'])->whereUuid('campaignId');
     Route::get('campaigns/{campaign}/updates/{update}/attachments/{file}', [PrivateUpdateAttachmentController::class, 'show'])->name('campaign.update.attachment');
-    Route::get('auth/me', [AuthController::class, 'me']);
+    Route::get('auth/me', [AuthController::class, 'me'])->withoutMiddleware(\App\Http\Middleware\RequirePermanentPassword::class);
     Route::post('auth/email/verification', [EmailVerificationController::class, 'send'])->middleware('throttle:email-verification');
     Route::post('auth/email/verify/{id}/{hash}', [EmailVerificationController::class, 'confirm'])->name('email.confirm')->middleware('throttle:10,1');
-    Route::post('auth/logout', [AuthController::class, 'logout']);
+    Route::post('auth/logout', [AuthController::class, 'logout'])->withoutMiddleware(\App\Http\Middleware\RequirePermanentPassword::class);
     Route::get('users/me', [AuthController::class, 'me']);
-    Route::patch('users/me/password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1');
+    Route::patch('users/me/password', [AuthController::class, 'changePassword'])->middleware('throttle:5,1')
+        ->withoutMiddleware(\App\Http\Middleware\RequirePermanentPassword::class);
     Route::get('users/{id}', [AuthController::class, 'show']);
     Route::post('broadcasting/auth', fn (Request $r) => Broadcast::auth($r));
     foreach (['entrepreneurs', 'investors'] as $prefix) {
@@ -107,6 +110,10 @@ Route::middleware(['auth:sanctum', 'active', \App\Http\Middleware\Administrative
         Route::post('campaigns/{campaign}/submit-for-review', [CampaignController::class, 'transition'])->middleware(RequireVerifiedEmail::class);
         Route::post('campaigns/{campaign}/publish', [CampaignController::class, 'transition'])->middleware(RequireVerifiedEmail::class);
         Route::post('campaigns/{campaign}/finalize', [CampaignController::class, 'finalize']);
+        Route::get('campaigns/{campaign}/withdrawals', [CampaignWithdrawalController::class, 'show']);
+        Route::post('campaigns/{campaign}/withdrawals', [CampaignWithdrawalController::class, 'store']);
+        Route::get('campaigns/{campaign}/disbursements', [CampaignDisbursementController::class, 'show']);
+        Route::post('campaigns/{campaign}/disbursements/{milestone}', [CampaignDisbursementController::class, 'store']);
         Route::post('campaigns/{campaign}/return-to-draft', [CampaignController::class, 'returnToDraft']);
         Route::post('campaigns/{campaign}/cover', [CampaignController::class, 'cover']);
         Route::get('campaigns/{campaign}/history', [CampaignController::class, 'history']);
@@ -208,6 +215,8 @@ Route::middleware(['auth:sanctum', 'active', \App\Http\Middleware\Administrative
         Route::post('financial-movements/{movement}/review', [AdminController::class, 'reviewFinancialMovement']);
         Route::get('financial-audit/summary', [AdminController::class, 'financialAuditSummary']);
         Route::get('campaigns/{campaign}/financial-audit', [AdminController::class, 'campaignFinancialAudit']);
+        Route::get('campaigns/{campaign}/disbursements', [CampaignDisbursementController::class, 'show']);
+        Route::patch('campaigns/{campaign}/disbursements/{milestone}', [CampaignDisbursementController::class, 'review']);
     });
     Route::prefix('superadmin')->middleware('roles:super_admin')->group(function () {
         Route::get('admins', [AdminController::class, 'admins']);

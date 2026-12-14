@@ -4,6 +4,11 @@ namespace App\Models;
 
 class CampaignMilestone extends Record
 {
+    public function disbursementRequest()
+    {
+        return $this->hasOne(CampaignDisbursementRequest::class);
+    }
+
     public function attributesToArray(): array
     {
         $data = parent::attributesToArray();
@@ -26,6 +31,8 @@ class CampaignMilestone extends Record
             'completed_date' => 'date:Y-m-d',
             'progress_percentage' => 'integer',
             'sort_order' => 'integer',
+            'disbursement_cents' => 'integer',
+            'disbursement_order' => 'integer',
             'evidence_urls' => 'array',
         ];
     }

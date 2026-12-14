@@ -19,7 +19,6 @@ import {
   DollarSign,
   Gift,
   Loader2,
-  FileText,
 } from 'lucide-react';
 
 interface Props {
@@ -224,11 +223,6 @@ export function InvestmentsFeed({ capitalData, capitalLoading }: Props) {
                           className="mt-1.5 text-[9px] sm:text-[10px] font-black text-[var(--brand-green)] bg-[var(--brand-green-50)] hover:bg-[var(--brand-green)] hover:text-white px-2 py-1 rounded-md border-none cursor-pointer inline-flex items-center gap-1 transition-all active:scale-95 disabled:opacity-50"
                           title="Descargar comprobante en PDF"
                         >
-                          {downloadingId === inv.id ? (
-                            <Loader2 size={11} className="animate-spin" />
-                          ) : (
-                            <FileText size={11} strokeWidth={2.5} />
-                          )}
                           <span>Comprobante</span>
                         </button>
                       )}

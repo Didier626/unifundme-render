@@ -133,13 +133,22 @@ class ChatController extends Controller
     public function read(Request $r, Conversation $conversation)
     {
         $this->member($r, $conversation);
-        DB::transaction(function () use ($r, $conversation) {
-            // Serialize with send(), so a later message cannot be covered by this read.
+        $data = $r->validate(['messageId' => 'sometimes|required|uuid']);
+        DB::transaction(function () use ($r, $conversation, $data) {
             $current = Conversation::whereKey($conversation->id)->lockForUpdate()->firstOrFail();
             $this->member($r, $current);
-            $last = $current->messages()->orderByDesc('created_at')->orderByDesc('id')->first();
             $prefix = $current->user_one_id === $r->user()->id ? 'user_one' : 'user_two';
-            $current->update([$prefix.'_read_at' => $last ? now() : null, $prefix.'_read_message_id' => $last?->id]);
+            $messages = $current->messages();
+            $through = isset($data['messageId']) ? $messages->findOrFail($data['messageId']) : $messages->latest('created_at')->latest('id')->first();
+            $previousId = $current->{$prefix.'_read_message_id'};
+            $previous = $previousId ? $current->messages()->find($previousId) : null;
+
+            if ($through && $previous && ($through->created_at->lt($previous->created_at)
+                || ($through->created_at->eq($previous->created_at) && strcmp($through->id, $previous->id) <= 0))) {
+                return;
+            }
+
+            $current->update([$prefix.'_read_at' => $through ? now() : null, $prefix.'_read_message_id' => $through?->id]);
         }, 3);
 
         return Api::ok();

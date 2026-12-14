@@ -1,23 +1,27 @@
 import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
-import { Send, ArrowLeft, Rocket, Loader2 } from 'lucide-react';
+import { Send, ArrowLeft, Loader2 } from 'lucide-react';
 import type { Conversation, Message } from '../../api/chat.api';
 import { getMessages } from '../../api/chat.api';
 import { getImageUrl } from '../../utils/image.utils';
 import { Link } from 'react-router-dom';
 import { ConversationAvatar } from './ConversationsSidebar';
 import { mergeChatMessages } from '../../utils/chatMessages';
+import { useChatDraft } from '../../hooks/useChatDraft.ts';
+import { useChatPolling } from '../../hooks/useChatPolling.ts';
 
 interface ChatWindowProps {
   conversation: Conversation;
+  campaignHref?: string;
   currentUserId: string;
   typingUsers: Set<string>;
   onBack: () => void;
   onSend: (conversationId: string, content: string) => Promise<void>;
   onTyping: (conversationId: string) => void;
-  onMarkAsRead: (conversationId: string) => void;
+  onMarkAsRead: (conversationId: string, messageId: string) => Promise<boolean>;
   incomingMessages: Message[];
   onIncomingProcessed: (ids: string[]) => void;
   connectionVersion?: number;
+  polling?: boolean;
 }
 
 // Avatar fallback is handled by ConversationAvatar imported above
@@ -54,6 +58,7 @@ function groupByDate(messages: Message[]) {
 
 export function ChatWindow({
   conversation,
+  campaignHref,
   currentUserId,
   typingUsers,
   onBack,
@@ -63,12 +68,11 @@ export function ChatWindow({
   incomingMessages,
   onIncomingProcessed,
   connectionVersion = 0,
+  polling = false,
 }: ChatWindowProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
-  const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState<string | null>(null);
+  const { text, sending, sendFailed, editDraft, sendDraft } = useChatDraft(currentUserId, conversation.id);
   const [loadingMore, setLoadingMore] = useState(false);
   const [olderMessagesError, setOlderMessagesError] = useState<{ beforeId: string } | null>(null);
   const historyContext = useRef<object | null>(null);
@@ -84,6 +88,11 @@ export function ChatWindow({
   const [retryVersion, setRetryVersion] = useState(0);
   const messagesRef = useRef(messages);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
+  const recoveredThrough = useRef<{ conversationId: string; messageId?: string } | null>(null);
+  const readConfirmation = useRef<{ conversationId: string; messageId: string } | null>(null);
+  const refreshHistory = useRef<(() => Promise<void>) | null>(null);
+  const pollHistory = useCallback(() => refreshHistory.current?.(), []);
+  useChatPolling(polling, pollHistory);
   const bottomRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const isTypingIndicatorVisible = typingUsers.size > 0;
@@ -114,46 +123,76 @@ export function ChatWindow({
     }
   }, [messages, requestKey]);
 
-  // ── Carga inicial de mensajes ──────────────────────────────
+  const confirmRead = useCallback((message: Message | undefined) => {
+    if (!message) return;
+    const { conversationId, id: messageId } = message;
+    if (readConfirmation.current?.conversationId === conversationId && readConfirmation.current.messageId === messageId) return;
+    const confirmation = { conversationId, messageId };
+    readConfirmation.current = confirmation;
+    void Promise.resolve(onMarkAsRead(conversationId, messageId)).then(success => {
+      if (success === false && readConfirmation.current === confirmation) readConfirmation.current = null;
+    });
+  }, [onMarkAsRead]);
+
+  // Initial history, reconnect and fallback polling share one recovery request.
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     const context = {};
     historyContext.current = context;
     olderRequest.current = null;
-    const existing = messagesRef.current.filter(message => message.conversationId === conversation.id);
-    const knownIds = new Set(existing.map(message => message.id));
-
+    const id = conversation.id;
+    if (recoveredThrough.current?.conversationId !== id) recoveredThrough.current = null;
+    if (readConfirmation.current?.conversationId !== id) readConfirmation.current = null;
+    let pending: Promise<void> | null = null;
 
     const recoverMessages = async () => {
-      let batch = await getMessages(conversation.id, 50);
+      const previous = recoveredThrough.current;
+      let batch = await getMessages(id, 50, undefined, signal);
       let recovered = batch;
-      // Reconnects may span more than one page. Bridge the gap to our known history.
-      while (!cancelled && knownIds.size > 0 && batch.length === 50 && !batch.some(message => knownIds.has(message.id))) {
-        const before = batch[0]?.id;
-        batch = await getMessages(conversation.id, 50, before);
+      // An HTTP confirmation can arrive before missed socket messages. Only a
+      // complete history fetch can establish the point through which we recovered.
+      while (!signal.aborted && previous && batch.length === 50 && !batch.some(message => message.id === previous.messageId)) {
+        batch = await getMessages(id, 50, batch[0].id, signal);
         recovered = mergeChatMessages(batch, recovered);
       }
-      return recovered;
-    };
-    recoverMessages()
-      .then((msgs) => {
-        if (!cancelled) {
-          setMessages(current => mergeChatMessages(current.filter(message => message.conversationId === conversation.id), msgs));
-          setLoading(false);
-          setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'instant' }), 50);
-          onMarkAsRead(conversation.id);
+      if (signal.aborted) return;
+
+      const latest = recovered.at(-1);
+      recoveredThrough.current = { conversationId: id, messageId: latest?.id };
+      const existing = messagesRef.current.filter(message => message.conversationId === id);
+      const existingIds = new Set(existing.map(message => message.id));
+      if (recovered.some(message => !existingIds.has(message.id))) {
+        const container = containerRef.current;
+        const nearBottom = !container || container.scrollHeight - container.clientHeight - container.scrollTop < 80;
+        setMessages(current => mergeChatMessages(current.filter(message => message.conversationId === id), recovered));
+        if (!previous || nearBottom) {
+          setTimeout(() => { if (!signal.aborted) bottomRef.current?.scrollIntoView({ behavior: 'instant' }); }, 50);
         }
-      })
-      .catch(() => { if (!cancelled) { setLoading(false); setHistoryError(true); } });
+      }
+      setLoading(false);
+      setHistoryError(false);
+      confirmRead(latest);
+    };
+
+    const refresh = () => {
+      pending ??= recoverMessages().catch(() => {
+        if (!signal.aborted) { setLoading(false); setHistoryError(true); }
+      }).finally(() => { pending = null; });
+      return pending;
+    };
+    refreshHistory.current = refresh;
+    void refresh();
 
     return () => {
-      cancelled = true;
+      controller.abort();
+      refreshHistory.current = null;
       if (historyContext.current === context) {
         historyContext.current = null;
         olderRequest.current = null;
       }
     };
-  }, [conversation.id, connectionVersion, retryVersion, onMarkAsRead]);
+  }, [conversation.id, connectionVersion, retryVersion, confirmRead]);
 
   // ── Nuevo mensaje por WebSocket ────────────────────────────
   useEffect(() => {
@@ -164,10 +203,8 @@ export function ChatWindow({
     setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
 
     // Marcar como leído si el mensaje es del otro usuario
-    if (matching.some(message => message.senderId !== currentUserId)) {
-      onMarkAsRead(conversation.id);
-    }
-  }, [incomingMessages, conversation.id, currentUserId, onIncomingProcessed, onMarkAsRead]);
+    confirmRead(mergeChatMessages([], matching.filter(message => message.senderId !== currentUserId)).at(-1));
+  }, [incomingMessages, conversation.id, currentUserId, onIncomingProcessed, confirmRead]);
 
   // ── Scroll automático al escribir ─────────────────────────
   useEffect(() => {
@@ -214,23 +251,11 @@ export function ChatWindow({
   }, [loadMore]);
 
   // ── Enviar mensaje ─────────────────────────────────────────
-  const handleSend = useCallback(async () => {
-    const trimmed = text.trim();
-    if (!trimmed || sending) return;
-
-    setSending(true);
-    setSendError(null);
-    try {
-      await onSend(conversation.id, trimmed);
-      setText('');
-    } catch {
-      setSendError('No se pudo enviar el mensaje. Intenta nuevamente.');
-    } finally {
-      setSending(false);
+  const handleSend = async () => {
+    if (await sendDraft(content => onSend(conversation.id, content))) {
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 80);
     }
-
-    setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 80);
-  }, [text, sending, onSend, conversation.id]);
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -240,7 +265,7 @@ export function ChatWindow({
   };
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setText(e.target.value);
+    editDraft(e.target.value);
     onTyping(conversation.id);
   };
 
@@ -249,7 +274,7 @@ export function ChatWindow({
   return (
     <div className="flex flex-col h-full bg-[var(--neutral-100)]">
       {historyError && <p role="alert" className="px-5 py-2 text-sm text-red-700 bg-red-50">No se pudieron recuperar los mensajes. <button type="button" className="action-button " onClick={() => setRetryVersion(version => version + 1)}>Reintentar</button></p>}
-      {sendError && <p role="alert" className="px-5 py-2 text-sm text-red-700 bg-red-50">{sendError}</p>}
+      {sendFailed && <p role="alert" className="px-5 py-2 text-sm text-red-700 bg-red-50">No se pudo enviar el mensaje. Intenta nuevamente.</p>}
       {/* ── Header ───────────────────────────────────────── */}
       <header className="flex items-center gap-3 px-5 py-4 bg-white border-b border-slate-100 shadow-sm shrink-0">
         <button
@@ -282,10 +307,9 @@ export function ChatWindow({
 
         {conversation.campaignId && (
           <Link
-            to={`/campaign/${conversation.campaignId}`}
+            to={campaignHref ?? `/campaign/${conversation.campaignId}`}
             className="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-green-50 hover:bg-green-100 px-3 py-1.5 rounded-lg no-underline transition-colors max-w-[160px] truncate"
           >
-            <Rocket size={12} />
             <span className="truncate">{conversation.campaignTitle ?? 'Ver campaña'}</span>
           </Link>
         )}
@@ -312,7 +336,6 @@ export function ChatWindow({
               disabled={loadingMore}
               className="text-[12px] font-bold text-slate-400 hover:text-emerald-600 bg-white border border-slate-200 rounded-full px-4 py-1.5 transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-2"
             >
-              {loadingMore ? <Loader2 size={12} className="animate-spin" /> : null}
               {loadingMore ? 'Cargando...' : 'Ver mensajes anteriores'}
             </button>
           </div>

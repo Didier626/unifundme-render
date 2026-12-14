@@ -6,24 +6,9 @@ import { login } from '../api/investor.api';
 import { persistUserRoleFromServer } from '../utils/authRole';
 import {
   AlertCircle,
-  ArrowRight,
-  CheckCircle2,
   Mail,
   Lock,
-  TrendingUp,
-  DollarSign,
 } from 'lucide-react';
-
-function GoogleIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 48 48" fill="none">
-      <path d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C12.955 4 4 12.955 4 24s8.955 20 20 20s20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" fill="var(--brand-wine-500)"/>
-      <path d="M6.306 14.691l6.571 4.819C14.655 15.108 19.001 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C16.318 4 9.656 8.337 6.306 14.691z" fill="var(--brand-wine-500)"/>
-      <path d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" fill="var(--brand-green-400)"/>
-      <path d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" fill="var(--brand-green-400)"/>
-    </svg>
-  );
-}
 
 // Brand colors
 const GREEN = 'var(--brand-green)';
@@ -95,24 +80,14 @@ export function RegisterPage() {
                 <button type="button" onClick={() => setRole('investor')}
                   className="relative p-4 rounded-xl border-2 text-left cursor-pointer transition-all"
                   style={{ borderColor: isInvestor ? GREEN : 'var(--neutral-200)', background: isInvestor ? 'var(--brand-lime-50)' : 'var(--neutral-white)' }}>
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-2.5"
-                    style={{ background: isInvestor ? GREEN : 'var(--neutral-100)' }}>
-                    <DollarSign size={16} strokeWidth={2} style={{ color: isInvestor ? 'white' : 'var(--neutral-400)' }} />
-                  </div>
                   <p className="text-[14px] font-semibold text-gray-900">Donador</p>
                   <p className="text-[12px] text-gray-500 mt-0.5">Donar fondos</p>
-                  {isInvestor && <div className="absolute top-3 right-3 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: GREEN }}><CheckCircle2 size={11} strokeWidth={3} className="text-white" /></div>}
                 </button>
                 <button type="button" onClick={() => setRole('entrepreneur')}
                   className="relative p-4 rounded-xl border-2 text-left cursor-pointer transition-all"
                   style={{ borderColor: !isInvestor ? UNI : 'var(--neutral-200)', background: !isInvestor ? 'var(--neutral-100)' : 'var(--neutral-white)' }}>
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center mb-2.5"
-                    style={{ background: !isInvestor ? UNI : 'var(--neutral-100)' }}>
-                    <TrendingUp size={16} strokeWidth={2} style={{ color: !isInvestor ? 'white' : 'var(--neutral-400)' }} />
-                  </div>
                   <p className="text-[14px] font-semibold text-gray-900">Emprendedor</p>
                   <p className="text-[12px] text-gray-500 mt-0.5">Buscar financiamiento</p>
-                  {!isInvestor && <div className="absolute top-3 right-3 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: UNI }}><CheckCircle2 size={11} strokeWidth={3} className="text-white" /></div>}
                 </button>
               </div>
             </div>
@@ -152,7 +127,7 @@ export function RegisterPage() {
               style={{ background: GREEN, opacity: loading ? 0.8 : 1 }}
               onMouseEnter={e => { if (!loading) (e.currentTarget as HTMLButtonElement).style.background = GREEN_DARK; }}
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = GREEN; }}>
-              {loading ? (<><div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" /><span>Registrando...</span></>) : (<><span>Crear cuenta</span><ArrowRight size={17} strokeWidth={2.5} /></>)}
+              {loading ? (<><span>Registrando...</span></>) : (<><span>Crear cuenta</span></>)}
             </button>
           </form>
 
@@ -171,7 +146,6 @@ export function RegisterPage() {
             onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--neutral-400)')}
             onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--neutral-300)')}
           >
-            <GoogleIcon />
             <span>Registrarse con Google como {role === 'entrepreneur' ? 'Emprendedor' : 'Donador'}</span>
           </a>
 

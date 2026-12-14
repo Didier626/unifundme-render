@@ -1,4 +1,6 @@
 import { CampaignReportDownloads } from '../components/CampaignReportDownloads';
+import { CampaignWithdrawals } from '../components/CampaignWithdrawals';
+import { CampaignDisbursementRequests } from '../components/CampaignDisbursementRequests';
 import { lazy, useCallback, useState, useEffect, useRef } from 'react';
 import { AsyncContent } from '../components/AsyncContent.tsx';
 import { RequestErrorNotice } from '../components/RequestErrorNotice';
@@ -69,6 +71,8 @@ export function EntrepreneurProfilePage() {
   };
 
   const [selectedCampaign, setSelectedCampaign] = useState<EntrepreneurCampaign | null>(null);
+  const [movementVersion, setMovementVersion] = useState(0);
+  const [disbursementVersion, setDisbursementVersion] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewActionPending = useRef(false);
   const {
@@ -83,6 +87,7 @@ export function EntrepreneurProfilePage() {
     updateCampaign,
     submitForReview,
     publishCampaign,
+    finalizeCampaign,
     returnToDraft,
     uploadCampaignImage,
     adding,
@@ -235,7 +240,7 @@ export function EntrepreneurProfilePage() {
 
               <div className="flex-1 min-w-0 flex flex-col  w-full">
                 {/* Mensajes de Estado y Onboarding */}
-                <div className="w-full mb-2 flex flex-col gap-4">
+                <div className="w-full mb-2 flex flex-col gap-4 empty:hidden">
                   {isNewProfile && (
                     <div className="bg-gradient-to-r from-emerald-600 to-emerald-800 text-white p-6 rounded-[32px] shadow-xl shadow-gray-900/10 flex items-center justify-between animate-in slide-in-from-top-4 duration-700">
                       <div className="flex items-center gap-5">
@@ -423,6 +428,12 @@ export function EntrepreneurProfilePage() {
                       ) : null}
                     </div>
 
+                    {financeCampaignId && (
+                      <CampaignWithdrawals key={financeCampaignId} campaignId={financeCampaignId}
+                        onFinalize={finalizeCampaign} finalizeError={campaignActionError}
+                        onWithdrawn={() => setMovementVersion(value => value + 1)} />
+                    )}
+                    {financeCampaignId && <CampaignDisbursementRequests key={`disbursements-${financeCampaignId}`} campaignId={financeCampaignId} refreshKey={disbursementVersion} />}
                     {campaignsLoading ? <p role="status">Cargando campañas…</p>
                       : campaignsLoadError ? <RequestErrorNotice error={campaignsLoadError} fallback="No se pudieron cargar las campañas." onRetry={fetchCampaigns} />
                       : financeLoading ? (
@@ -458,7 +469,10 @@ export function EntrepreneurProfilePage() {
                     {financeCampaignId && <>
                       <CampaignReportDownloads key={'reports-' + financeCampaignId} campaignId={financeCampaignId} />
                       <AsyncContent label="Cargando movimientos…">
-                        <CampaignFinancialMovements key={financeCampaignId} campaignId={financeCampaignId} onChanged={financeResource.refetch} />
+                        <CampaignFinancialMovements key={financeCampaignId} campaignId={financeCampaignId} refreshKey={movementVersion} onChanged={async () => {
+                          setDisbursementVersion(value => value + 1);
+                          await financeResource.refetch();
+                        }} />
                       </AsyncContent>
                     </>}
                   </div>

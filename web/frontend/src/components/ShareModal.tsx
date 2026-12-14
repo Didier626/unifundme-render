@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Copy, Check } from 'lucide-react';
+import { X } from 'lucide-react';
 
 const WhatsAppIcon = (props: { size?: number; strokeWidth?: number }) => (
   <svg viewBox="0 0 24 24" width={props.size ?? 18} height={props.size ?? 18} fill="currentColor">
@@ -166,7 +166,6 @@ export function ShareModal({ campaignId, campaignTitle, onClose }: Props) {
                 className="flex items-center gap-3 px-4 py-3 rounded-2xl font-bold text-[13px] transition-all hover:scale-[1.03] active:scale-[0.98] no-underline"
                 style={{ backgroundColor: bg, color }}
               >
-                <Icon size={18} strokeWidth={2} />
                 {label}
               </a>
             ))}
@@ -194,7 +193,6 @@ export function ShareModal({ campaignId, campaignTitle, onClose }: Props) {
                   color: copied ? GREEN : 'var(--neutral-white)',
                 }}
               >
-                {copied ? <Check size={14} strokeWidth={3} /> : <Copy size={14} strokeWidth={2.5} />}
                 {copyStatus === 'copying' ? 'Copiando...' : copied ? '¡Copiado!' : 'Copiar'}
               </button>
             </div>

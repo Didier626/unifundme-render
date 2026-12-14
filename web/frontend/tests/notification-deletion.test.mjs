@@ -73,7 +73,7 @@ function seed(read, unread) {
     ...Array.from({ length: unread }, (_, i) => notice('Pending '+i, false))];
 }
 const page = () => container.querySelector('#page');
-const button = text => [...page().querySelectorAll('button')].find(node => node.textContent.trim().startsWith(text));
+const button = text => [...page().querySelectorAll('button')].find(node => (node.getAttribute('aria-label') || node.textContent).trim().startsWith(text));
 const click = async node => { assert.ok(node); await act(async () => node.dispatchEvent(new MouseEvent('click', { bubbles: true }))); };
 const remove = () => page().querySelector('button[title="Eliminar notificación"]');
 const selectCategory = async value => act(async () => {

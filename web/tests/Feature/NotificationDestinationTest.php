@@ -15,6 +15,20 @@ class NotificationDestinationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_progress_notices_open_the_matching_section_including_historical_destinations(): void
+    {
+        foreach (['campaign_update' => 'bitacora', 'milestone_completed' => 'hitos'] as $code => $section) {
+            $expected = '/campaign/campaign-123?tab=actualizaciones&section='.$section;
+            $this->assertSame($expected, NotificationDestination::campaignUrl('campaign-123', $code));
+            foreach ([null, '/campaign/campaign-123', '/entrepreneur/campaigns/campaign-123', '/entrepreneur/campaigns'] as $url) {
+                $notice = new Notification(['type_code' => $code, 'reference_type' => 'campaign',
+                    'reference_id' => 'campaign-123', 'action_url' => $url]);
+                $notice->setRelation('campaign', null);
+                $this->assertSame($expected, NotificationDestination::forNotification($notice));
+            }
+        }
+    }
+
     public function test_historical_and_current_destinations_are_resolved_without_guessing_from_titles(): void
     {
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());

@@ -1,3 +1,4 @@
+import { RefreshButton } from '../RefreshButton';
 import { useEffect, useState } from 'react';
 import type { KycDocument } from '../../types/kyc.types';
 import { kycFileKind, privateKycUrl, type KycFileKind } from '../../utils/kycFiles';
@@ -56,9 +57,7 @@ export function KycFileViewer({ document, label, onRefresh, refreshing }: {
           : canDownload ? 'Tu navegador no puede mostrar este formato. Puedes descargar el archivo para revisarlo.'
           : 'No se pudo cargar el archivo. Puede que ya no esté disponible o que haya un problema de conexión.'}</p>
         {canDownload && <a href={document.url} download={document.originalName || 'archivo-kyc'} className="block text-blue-700 underline">Descargar archivo</a>}
-        <button type="button" onClick={() => void onRefresh()} disabled={refreshing} className="px-3 py-2 bg-blue-50 text-blue-700 rounded-lg disabled:opacity-50">
-          {refreshing ? 'Renovando enlaces...' : 'Renovar enlaces'}
-        </button>
+        <RefreshButton label="Renovar enlaces" onClick={() => void onRefresh()} refreshing={refreshing} />
       </div>
     );
   }

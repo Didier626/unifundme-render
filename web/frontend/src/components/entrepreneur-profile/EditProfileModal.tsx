@@ -1,5 +1,5 @@
 import type { CreateEntrepreneurProfileDto } from '../../types/entrepreneur.types';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { EntrepreneurProfile } from '../../types/entrepreneur.types';
 import {
   Lightbulb,
@@ -7,8 +7,6 @@ import {
   Image as ImageIcon,
   User,
   X,
-  Check,
-  Loader2,
   ChevronDown,
 } from 'lucide-react';
 
@@ -43,10 +41,32 @@ const BOLIVIAN_BANKS = [
   'Banco Unión', 'Banco Nacional de Bolivia (BNB)', 'Banco Mercantil Santa Cruz (BMSC)', 'Banco de Crédito de Bolivia (BCP)', 'Banco Económico', 'Banco Ganadero', 'Banco Solidario (BancoSol)', 'Banco Fortaleza', 'Banco FIE', 'Banco Pyme de la Comunidad', 'Banco Pyme Ecofuturo'
 ];
 
+const PROFILE_LINKS = {
+  website: { label: 'Sitio web oficial', example: 'https://miempresa.com' },
+  linkedinUrl: { label: 'Perfil LinkedIn', example: 'https://linkedin.com/in/usuario' },
+};
+
+function validateProfileLink(value: string, example: string) {
+  const text = value.trim();
+  if (!text) return { value: '' };
+  const hasHttpPrefix = /^https?:\/\//i.test(text);
+  if (!hasHttpPrefix && (text.includes('://') || /^[a-z][\w+.-]*:\//i.test(text) || /^https?:/i.test(text))) {
+    return { error: `El inicio del enlace es incorrecto. Escribe https:// o http://, por ejemplo, ${example}.` };
+  }
+
+  const normalized = hasHttpPrefix ? text : `https://${text}`;
+  if (!/[\s\\]/u.test(normalized) && /^https?:\/\/[^/]/i.test(normalized) && URL.canParse(normalized)) {
+    return { value: normalized };
+  }
+  return { error: `Ingresa una dirección web completa, por ejemplo, ${example}.` };
+}
+
 export function EditProfileModal({ type, profile, onClose, onSave, saving, error }: Props) {
   const [formData, setFormData] = useState<Partial<CreateEntrepreneurProfileDto> & Partial<import('../../types/campaign.types').CreateCampaignDto> & {duration?: string}>(() => profile && type ? Object.fromEntries(Object.entries(profile).filter(([, value]) => value !== null)) as Partial<CreateEntrepreneurProfileDto> & Partial<import('../../types/campaign.types').CreateCampaignDto> & {duration?: string} : {});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const pending = useRef(false);
+  const linkId = useId();
+  const linkInput = useRef<HTMLInputElement>(null);
   const [submitting, setSubmitting] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
@@ -78,6 +98,7 @@ export function EditProfileModal({ type, profile, onClose, onSave, saving, error
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
+    if (errors[name]) setErrors({ ...errors, [name]: '' });
     // Lógica para selectores dependientes (Dpto -> Ciudad)
     if (name === 'state') {
       setFormData({ ...formData, [name]: value, city: '' });
@@ -101,6 +122,13 @@ export function EditProfileModal({ type, profile, onClose, onSave, saving, error
   const handleSubmit = async () => {
     if (saving || pending.current) return;
     const newErrors: Record<string, string> = {};
+    const dataToSave = { ...formData };
+    const link = type === 'company' ? 'website' : type === 'personal' || type === 'profile' ? 'linkedinUrl' : null;
+    if (link) {
+      const result = validateProfileLink(formData[link] ?? '', PROFILE_LINKS[link].example);
+      if (result.error) newErrors[link] = result.error;
+      else if (formData[link] !== undefined) dataToSave[link] = result.value;
+    }
 
     // Validaciones por tipo de modal
     if (type === 'profile') {
@@ -133,20 +161,18 @@ export function EditProfileModal({ type, profile, onClose, onSave, saving, error
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
+      setAttempted(false);
+      if (link && newErrors[link]) linkInput.current?.focus();
       return;
     }
 
     setErrors({});
-    const dataToSave = { ...formData };
     
     // Forzar país por defecto si es modal de dirección y no está presente
     if (type === 'address' && !dataToSave.country) {
       dataToSave.country = 'Bolivia';
     }
 
-    if (dataToSave.website) dataToSave.website = formatUrl(dataToSave.website);
-    if (dataToSave.linkedinUrl) dataToSave.linkedinUrl = formatUrl(dataToSave.linkedinUrl);
-    
     pending.current = true;
     setSubmitting(true);
     setAttempted(true);
@@ -167,13 +193,24 @@ export function EditProfileModal({ type, profile, onClose, onSave, saving, error
   const btnSec = "flex-1 bg-gray-50 hover:bg-red-50 text-slate-500 hover:text-[var(--brand-wine-500)] border-none rounded-xl py-3 text-[15px] font-bold cursor-pointer transition-all active:scale-95 flex items-center justify-center gap-2";
   const btnPri = "flex-1 bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] text-white border-none rounded-xl py-3 text-[15px] font-bold cursor-pointer transition-all active:scale-95 disabled:opacity-50 shadow-lg shadow-[var(--brand-green)]/20/20 px-6 flex items-center justify-center gap-2";
 
-  const formatUrl = (url: string) => {
-    if (!url) return '';
-    if (!/^https?:\/\//i.test(url)) {
-      return `https://${url}`;
-    }
-    return url;
-  };
+  const renderLink = (field: keyof typeof PROFILE_LINKS) => (
+    <div>
+      <label htmlFor={linkId} className={labelClass}>{PROFILE_LINKS[field].label}</label>
+      <input
+        id={linkId}
+        ref={linkInput}
+        name={field}
+        inputMode="url"
+        value={formData[field] ?? ''}
+        onChange={handleChange}
+        className={`${inputClass} ${errors[field] ? 'border-red-500' : ''}`}
+        placeholder={PROFILE_LINKS[field].example}
+        aria-invalid={Boolean(errors[field])}
+        aria-describedby={errors[field] ? `${linkId}-error` : undefined}
+      />
+      {errors[field] && <p id={`${linkId}-error`} role="alert" className="mt-2 text-sm text-red-700">{errors[field]}</p>}
+    </div>
+  );
 
   // Wrapper for Select to include icon
 
@@ -199,7 +236,7 @@ export function EditProfileModal({ type, profile, onClose, onSave, saving, error
             </div>
           </div>
           <div><label className={labelClass}>Nombre público</label><input name="displayName" value={formData.displayName || ''} onChange={handleChange} className={inputClass} placeholder="@nombre_comercial" /></div>
-          <div><label className={labelClass}>Perfil LinkedIn</label><input name="linkedinUrl" value={formData.linkedinUrl || ''} onChange={handleChange} className={inputClass} placeholder="https://linkedin.com/in/usuario" /></div>
+          {renderLink('linkedinUrl')}
           <div>
             <label className={labelClass}>Biografía profesional <span className="text-red-500">*</span></label>
             <textarea name="bio" value={formData.bio || ''} onChange={handleChange} className={`${inputClass} resize-none ${errors.bio ? 'border-red-500 bg-red-50 focus:ring-red-500/10' : ''}`} rows={4} placeholder="Describe tu trayectoria..."></textarea>
@@ -225,7 +262,7 @@ export function EditProfileModal({ type, profile, onClose, onSave, saving, error
             ></textarea>
             {errors.bio && <p className="text-[10px] text-red-500 font-bold mt-1 tracking-wider ml-1">{errors.bio}</p>}
           </div>
-          <div><label className={labelClass}>Perfil LinkedIn</label><input name="linkedinUrl" value={formData.linkedinUrl || ''} onChange={handleChange} className={inputClass} placeholder="https://linkedin.com/in/usuario" /></div>
+          {renderLink('linkedinUrl')}
           <div className="bg-[var(--brand-green-50)] border border-gray-100 p-4 rounded-xl text-sm text-[var(--neutral-900)] leading-relaxed font-bold flex items-start gap-3">
              <Lightbulb size={20} className="text-[var(--brand-green)] shrink-0" strokeWidth={2.5} />
              <span>Un perfil de LinkedIn actualizado aumenta la confianza de los donantes un 40%.</span>
@@ -239,7 +276,7 @@ export function EditProfileModal({ type, profile, onClose, onSave, saving, error
       modalContent = (
         <div className="flex flex-col gap-5">
           <div><label className={labelClass}>Nombre de la empresa / startup</label><input name="companyName" value={formData.companyName || ''} onChange={handleChange} className={inputClass} /></div>
-          <div><label className={labelClass}>Sitio web oficial</label><input name="website" value={formData.website || ''} onChange={handleChange} className={inputClass} placeholder="https://miempresa.com" /></div>
+          {renderLink('website')}
         </div>
       );
       break;
@@ -432,7 +469,6 @@ export function EditProfileModal({ type, profile, onClose, onSave, saving, error
 
         <div className="px-5 md:px-8 py-4 md:py-6 border-t border-gray-100 flex flex-col sm:flex-row gap-3 md:gap-4 z-10 bg-slate-50/30 shrink-0">
           <button className={btnSec} disabled={busy} onClick={close}>
-            <X size={18} strokeWidth={2.5} />
             Descartar
           </button>
           <button 
@@ -440,17 +476,11 @@ export function EditProfileModal({ type, profile, onClose, onSave, saving, error
             onClick={handleSubmit} 
             disabled={busy || type === 'avatar'}
           >
-            {busy ? (
-              <>
-                <Loader2 className="animate-spin" size={20} strokeWidth={2.5} />
+            {busy ? (<>
                 Guardando cambios...
-              </>
-            ) : (
-              <>
-                <Check size={20} strokeWidth={2.5} />
+              </>) : (<>
                 {type === 'new-campaign' ? 'Publicar campaña' : 'Confirmar cambios'}
-              </>
-            )}
+              </>)}
           </button>
         </div>
       </div>

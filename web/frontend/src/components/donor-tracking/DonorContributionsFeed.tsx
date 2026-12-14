@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Gift, FileText, ArrowRight, Search, Loader2, Heart, Calendar } from 'lucide-react';
+import { Gift, Search, Heart, Calendar } from 'lucide-react';
 import type { InvestmentHistoryItem } from '../../api/investor.api';
 import { hasInvestmentReward, rewardTrackingLabel } from '../../utils/rewardTracking';
 import { downloadInvestmentReceipt } from '../../api/investor.api';
@@ -133,7 +133,6 @@ export function DonorContributionsFeed({investments, loading}: Props) {
             className="inline-flex items-center gap-2 mt-6 bg-[var(--brand-green)] hover:bg-[var(--brand-green-600)] text-white font-black px-7 py-3 rounded-xl transition-all border-none active:scale-95 cursor-pointer no-underline shadow-sm text-[12px] tracking-wider"
           >
             <span>Explorar campañas</span>
-            <ArrowRight size={15} />
           </Link>
         </div>
       ) : (
@@ -259,11 +258,6 @@ export function DonorContributionsFeed({investments, loading}: Props) {
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--brand-lime-50)] hover:bg-[var(--brand-green)] text-[var(--brand-green-700)] hover:text-white font-black text-[11px] tracking-wider transition-all border-none cursor-pointer shadow-sm active:scale-95 disabled:opacity-50"
                         title="Descargar comprobante PDF"
                       >
-                        {downloadingId === inv.id ? (
-                          <Loader2 size={13} className="animate-spin" />
-                        ) : (
-                          <FileText size={13} strokeWidth={2.5} />
-                        )}
                         <span>Recibo</span>
                       </button>
                     )}
@@ -273,7 +267,6 @@ export function DonorContributionsFeed({investments, loading}: Props) {
                       className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 font-black text-[11px] tracking-wider transition-all no-underline"
                     >
                       <span>Ver proyecto</span>
-                      <ArrowRight size={13} />
                     </Link>
                   </div>
                 </div>

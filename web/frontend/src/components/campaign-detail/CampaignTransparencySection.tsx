@@ -1,13 +1,12 @@
 import { lazy, useState } from 'react';
 import { AsyncContent } from '../AsyncContent.tsx';
-import { FileText, Rocket, Sparkles, PieChart as PieIcon, Receipt } from 'lucide-react';
 import { FundAllocationPlan } from './transparency/FundAllocationPlan';
-import { ProjectMilestones } from './transparency/ProjectMilestones';
 import { PublicEvidenceDocuments } from './transparency/PublicEvidenceDocuments';
 import { usePublicCampaignDocuments } from '../../hooks/usePublicCampaignDocuments';
-import { usePublicCampaignUpdates } from '../../hooks/usePublicCampaignUpdates';
-import { CampaignUpdatesTimeline } from './transparency/CampaignUpdatesTimeline';
 import { usePublicCampaignFinance } from '../../hooks/usePublicCampaignFinance';
+import type { CampaignMilestone } from '../../types/campaign.types';
+import { plannedMilestones } from '../DisbursementPlanFields';
+import { formatBudgetMoney } from '../../utils/fundingPlan';
 
 const PublicFinancialAuditing = lazy(() =>
   import('./transparency/PublicFinancialAuditing').then((module) => ({
@@ -15,33 +14,31 @@ const PublicFinancialAuditing = lazy(() =>
   })),
 );
 
-export type TransparencySubTab = 'presupuesto' | 'auditoria' | 'hitos' | 'evidencias' | 'bitacora';
+export type TransparencySubTab = 'presupuesto' | 'auditoria' | 'evidencias';
 
 interface Props {
   campaignId: string;
   goalAmount: number;
   currency?: string;
+  milestones?: CampaignMilestone[];
   startDate?: string | Date | null;
   createdAt?: string | Date | null;
-  entrepreneurName?: string;
-  entrepreneurAvatar?: string | null;
 }
 
 export function CampaignTransparencySection({
   campaignId,
   goalAmount,
   currency = 'BOB',
+  milestones,
   startDate,
   createdAt,
-  entrepreneurName,
-  entrepreneurAvatar,
 }: Props) {
   const [subTab, setSubTab] = useState<TransparencySubTab>('presupuesto');
+  const disbursements = plannedMilestones(milestones);
 
   // State for data
   const { finance, loading, error: financeError, retry: retryFinance } = usePublicCampaignFinance(campaignId);
   const { documents, loading: documentsLoading, error: documentsError, retry: retryDocuments } = usePublicCampaignDocuments(campaignId);
-  const { updates, loading: updatesLoading, error: updatesError, retry: retryUpdates } = usePublicCampaignUpdates(campaignId);
 
   return (
     <div className="space-y-6 font-['Plus Jakarta Sans',sans-serif]">
@@ -55,7 +52,6 @@ export function CampaignTransparencySection({
               : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 bg-transparent'
           }`}
         >
-          <PieIcon size={14} className={subTab === 'presupuesto' ? 'text-[var(--brand-green)]' : 'text-slate-400'} />
           <span>Plan de fondos</span>
         </button>
 
@@ -67,20 +63,7 @@ export function CampaignTransparencySection({
               : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 bg-transparent'
           }`}
         >
-          <Receipt size={14} className={subTab === 'auditoria' ? 'text-[var(--brand-green)]' : 'text-slate-400'} />
           <span>Auditoría y movimientos</span>
-        </button>
-
-        <button
-          onClick={() => setSubTab('hitos')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-[12px]  tracking-wider shrink-0 transition-all border-none cursor-pointer ${
-            subTab === 'hitos'
-              ? 'bg-[var(--neutral-900)] text-white shadow-md'
-              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 bg-transparent'
-          }`}
-        >
-          <Rocket size={14} className={subTab === 'hitos' ? 'text-[var(--brand-green)]' : 'text-slate-400'} />
-          <span>Hitos del proyecto</span>
         </button>
 
         <button
@@ -91,31 +74,25 @@ export function CampaignTransparencySection({
               : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 bg-transparent'
           }`}
         >
-          <FileText size={14} className={subTab === 'evidencias' ? 'text-[var(--brand-green)]' : 'text-slate-400'} />
           <span>Evidencias ({documents.length})</span>
         </button>
 
-        <button
-          onClick={() => setSubTab('bitacora')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-[12px]  tracking-wider shrink-0 transition-all border-none cursor-pointer ${
-            subTab === 'bitacora'
-              ? 'bg-[var(--neutral-900)] text-white shadow-md'
-              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 bg-transparent'
-          }`}
-        >
-          <Sparkles size={14} className={subTab === 'bitacora' ? 'text-[var(--brand-green)]' : 'text-slate-400'} />
-          <span>Bitácora ({updates.length})</span>
-        </button>
       </div>
 
       {/* ── Sub-Tab Contents ── */}
-      {subTab === 'presupuesto' && (
-        <FundAllocationPlan
-          campaignId={campaignId}
-          goalAmount={goalAmount}
-          currency={currency}
-        />
-      )}
+      {subTab === 'presupuesto' && <>
+        {disbursements.length > 0 && <section aria-label="Plan de desembolsos por hitos" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+          <h3 className="text-lg font-bold">Desembolsos por hitos</h3>
+          <ol className="space-y-4">
+            {disbursements.map(stage => <li key={stage.id} className="rounded-xl bg-slate-50 p-4">
+              <h4 className="font-semibold">{stage.title} · {formatBudgetMoney((stage.disbursementCents ?? 0) / 100, currency)}</h4>
+              <p className="whitespace-pre-wrap text-sm">{stage.description}</p>
+              <p className="whitespace-pre-wrap text-sm text-slate-600">Evidencia prevista · {stage.disbursementEvidence}</p>
+            </li>)}
+          </ol>
+        </section>}
+        <FundAllocationPlan campaignId={campaignId} goalAmount={goalAmount} currency={currency} />
+      </>}
 
       {subTab === 'auditoria' && (
         <AsyncContent label="Cargando estadísticas...">
@@ -131,12 +108,6 @@ export function CampaignTransparencySection({
         </AsyncContent>
       )}
 
-      {subTab === 'hitos' && (
-        <ProjectMilestones
-          campaignId={campaignId}
-        />
-      )}
-
       {subTab === 'evidencias' && (
         <PublicEvidenceDocuments
           documents={documents}
@@ -146,16 +117,6 @@ export function CampaignTransparencySection({
         />
       )}
 
-      {subTab === 'bitacora' && (
-        <CampaignUpdatesTimeline
-          updates={updates}
-          loading={updatesLoading}
-          error={updatesError}
-          onRetry={retryUpdates}
-          entrepreneurName={entrepreneurName}
-          entrepreneurAvatar={entrepreneurAvatar}
-        />
-      )}
     </div>
   );
 }

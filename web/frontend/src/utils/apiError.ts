@@ -21,10 +21,18 @@ export function getApiErrorMessage(err: unknown, fallback: string): string {
     return 'No se pudo conectar con el servidor. Comprueba tu conexión e intenta nuevamente.';
   }
 
-  const data = err.response.data as { message?: string | string[] };
-  if (data?.message !== undefined) {
-    return Array.isArray(data.message) ? data.message.join(', ') : String(data.message);
+  const data = err.response.data as { message?: unknown; errors?: unknown } | null;
+  if (status === 422 && data?.errors && typeof data.errors === 'object') {
+    const fieldMessages = Object.values(data.errors).flatMap(readMessages);
+    if (fieldMessages.length > 0) return [...new Set(fieldMessages)].join(' ');
   }
 
-  return fallback;
+  const messages = readMessages(data?.message);
+  return messages.length > 0 ? messages.join(status === 422 ? ' ' : ', ') : fallback;
+}
+
+function readMessages(value: unknown): string[] {
+  return (Array.isArray(value) ? value : [value]).filter((item): item is string =>
+    typeof item === 'string' && Boolean(item.trim()) && !/^validation\.[\w.]+$/.test(item.trim()),
+  );
 }

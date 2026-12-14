@@ -2,7 +2,7 @@ import type { CreateInvestorProfileDto } from '../../types/investor.types';
 import { DONOR_PROFILE_TYPES, DONOR_PROFILE_NOTE } from '../../utils/donorProfile.ts';
 import { useRef, useState } from 'react';
 import type { InvestorProfile } from '../../types/investor.types';
-import { Lightbulb, User, X, Check, Loader2, ChevronDown, Shield } from 'lucide-react';
+import { Lightbulb, User, X, ChevronDown, Shield } from 'lucide-react';
 
 type ModalType = 'profile' | 'fiscal' | 'address' | 'investment' | 'avatar' | null;
 
@@ -262,9 +262,9 @@ export function EditProfileModal({ type, profile, onClose, onSave, saving, error
           {modalContent}
         </fieldset>
         <div className="px-5 md:px-8 py-4 md:py-6 border-t border-gray-100 flex flex-col sm:flex-row gap-3 md:gap-4 z-10 bg-slate-50/30 shrink-0">
-          <button className={btnSec} disabled={busy} onClick={close}><X size={18} strokeWidth={2.5} /> Descartar</button>
+          <button className={btnSec} disabled={busy} onClick={close}> Descartar</button>
           <button className={btnPri} onClick={handleSubmit} disabled={busy || type === 'avatar'}>
-            {busy ? (<><Loader2 className="animate-spin" size={20} strokeWidth={2.5} /> Guardando cambios...</>) : (<><Check size={20} strokeWidth={2.5} /> Confirmar cambios</>)}
+            {busy ? (<> Guardando cambios...</>) : (<> Confirmar cambios</>)}
           </button>
         </div>
       </div>

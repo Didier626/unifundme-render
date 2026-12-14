@@ -1,4 +1,4 @@
-import { FileText, ShieldCheck, ExternalLink, Clock, AlertTriangle, FileImage, FileSpreadsheet, RefreshCw } from 'lucide-react';
+import { FileText, ShieldCheck, Clock, AlertTriangle, FileImage, FileSpreadsheet } from 'lucide-react';
 import type { PublicCampaignDocument } from '../../../api/public-campaigns.api';
 
 interface Props {
@@ -33,7 +33,7 @@ export function PublicEvidenceDocuments({ documents, loading = false, error = nu
           <AlertTriangle size={28} className="text-red-500 mx-auto mb-3" />
           <p className="text-sm text-red-700">{error}</p>
           {onRetry && <button type="button" onClick={onRetry} className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 text-[var(--brand-green-700)] font-bold border-none cursor-pointer">
-            <RefreshCw size={16} /> Reintentar
+             Reintentar
           </button>}
         </div>
       ) : documents.length === 0 ? (
@@ -61,7 +61,7 @@ export function PublicEvidenceDocuments({ documents, loading = false, error = nu
               <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
                 <span className="text-xs text-emerald-700 font-bold">Aprobado para publicación</span>
                 <a href={doc.fileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-green-50 text-[var(--brand-green-700)] font-bold text-xs no-underline">
-                  Abrir documento <ExternalLink size={13} />
+                  Abrir documento
                 </a>
               </div>
             </div>

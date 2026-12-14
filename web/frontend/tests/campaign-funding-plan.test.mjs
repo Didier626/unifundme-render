@@ -29,6 +29,7 @@ let root,container,rows,calls,status,gates,errors,goal,campaignStatus,lostSave;
 const item=(id='first',amount=300)=>({id,campaignId:'campaign',category:'Laboratorio '+id,description:'Presupuesto real',amount,percentage:90,sortOrder:0,createdAt:'2026-01-01',updatedAt:'2026-01-01'});
 const deferred=()=>{let resolve;const promise=new Promise(yes=>{resolve=yes;});return {promise,resolve};};
 axios.defaults.adapter=async config=>{
+  if(config.url.endsWith('/disbursements'))return {config,status:200,statusText:'OK',headers:{},data:{data:{stages:[],canRequest:false,previousIncomplete:false}}};
   const operation=config.method==='put'?'save':config.url.endsWith('/funding-plan')?'list':'meta';
   calls.push({operation,url:config.url,body:config.data?JSON.parse(config.data):null});
   const snapshot=structuredClone(rows);

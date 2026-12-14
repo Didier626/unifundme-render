@@ -3,6 +3,7 @@ import { lazy } from 'react';
 import { AsyncContent } from './components/AsyncContent.tsx';
 import { NotificationActionNotice } from './components/NotificationActionNotice.tsx';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { INITIAL_PASSWORD_PATH, initialPasswordChangeRequired } from './utils/authSession.ts';
 const LoginPage = lazy(() =>
   import('./pages/LoginPage').then((module) => ({ default: module.LoginPage })),
 );
@@ -79,6 +80,9 @@ const OAuthCallbackPage = lazy(() =>
 const AccountSettingsPage = lazy(() =>
   import('./pages/AccountSettingsPage').then((module) => ({ default: module.AccountSettingsPage })),
 );
+const InitialPasswordPage = lazy(() =>
+  import('./pages/InitialPasswordPage').then(module => ({ default: module.InitialPasswordPage })),
+);
 const SavedCampaignsPage = lazy(() =>
   import('./pages/SavedCampaignsPage').then(module => ({ default: module.SavedCampaignsPage })),
 );
@@ -106,6 +110,7 @@ const EmailVerificationPage = lazy(() =>
 const AdminProfilePage = lazy(() => import('./pages/admin/AdminProfilePage').then(module => ({ default: module.AdminProfilePage })));
 const AdminAccountSettingsPage = lazy(() => import('./pages/admin/AdminAccountSettingsPage').then(module => ({ default: module.AdminAccountSettingsPage })));
 const AdminNotificationsPage = lazy(() => import('./pages/admin/AdminNotificationsPage').then(module => ({ default: module.AdminNotificationsPage })));
+const AdminChatPage = lazy(() => import('./pages/admin/AdminChatPage').then(module => ({ default: module.AdminChatPage })));
 
 // Guard simple: si no hay token, redirige a login con la ruta previa en el estado
 function PrivateRoute({ children }: { children: React.ReactNode }) {
@@ -120,7 +125,10 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 
 function AppRoutes() {
   const location = useLocation();
-  const destination = administrativeDestination(location.pathname);
+  if (initialPasswordChangeRequired() && location.pathname !== INITIAL_PASSWORD_PATH) {
+    return <Navigate to={INITIAL_PASSWORD_PATH} replace />;
+  }
+  const destination = location.pathname === INITIAL_PASSWORD_PATH ? null : administrativeDestination(location.pathname);
   if (destination) return <Navigate to={destination} replace />;
   const storedRole = localStorage.getItem('userRole');
   if (!administrativeRole() && localStorage.getItem('accessToken') && ['investor', 'entrepreneur'].includes(storedRole || '')
@@ -133,7 +141,9 @@ function AppRoutes() {
         <Route path="/admin/profile" element={<PrivateRoute><AdminProfilePage /></PrivateRoute>} />
         <Route path="/admin/account-settings" element={<PrivateRoute><AdminAccountSettingsPage /></PrivateRoute>} />
         <Route path="/admin/notifications" element={<PrivateRoute><AdminNotificationsPage /></PrivateRoute>} />
+        <Route path="/admin/chat/:conversationId?" element={<PrivateRoute><AdminChatPage /></PrivateRoute>} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path={INITIAL_PASSWORD_PATH} element={<PrivateRoute><InitialPasswordPage /></PrivateRoute>} />
         <Route path="/forgot-password" element={<PasswordRecoveryPage />} />
         <Route path="/reset-password" element={<PasswordRecoveryPage reset />} />
         <Route path="/verify-email" element={<EmailVerificationPage />} />

@@ -1,4 +1,4 @@
-﻿// ============================================================
+// ============================================================
 // Tipos que reflejan exactamente los modelos del backend
 // ============================================================
 
@@ -77,5 +77,6 @@ export interface LoginResponse {
     email: string;
     roles?: string[];
     adminAccessLevel?: string;
+    mustChangePassword?: boolean;
   };
 }

@@ -77,7 +77,7 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
 after(() => { axios.defaults.adapter = originalAdapter; dom.window.close(); });
 const mount = Component => act(async () => root.render(createElement(MemoryRouter, null, createElement(Component))));
-const button = text => [...container.querySelectorAll('button')].find(node => node.textContent.trim() === text);
+const button = text => [...container.querySelectorAll('button')].find(node => (node.getAttribute('aria-label') || node.textContent).trim() === text);
 const click = node => act(async () => { assert.ok(node); node.click(); });
 const change = (node, value) => act(async () => {
   const prototype = node.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;

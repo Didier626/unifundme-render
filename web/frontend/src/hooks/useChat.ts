@@ -45,13 +45,21 @@ export function useChat(options: UseChatOptions) {
     });
     echoRef.current = echo;
     const connection = echo.connector.pusher.connection;
-    connection.bind('connected', () => setConnected(true));
-    connection.bind('disconnected', () => setConnected(false));
-    connection.bind('unavailable', () => setConnected(false));
+    const onConnectionChange = ({ current }: { current: string }) => {
+      if (current !== 'connected') setConnected(false);
+    };
+    connection.bind('state_change', onConnectionChange);
     echo.private(`users.${userId}`)
       .listen('.chat.message', (event: { message: Message }) => receive(event.message))
-      .subscribed(() => callbacks.current.onConnected?.());
-    return () => { echo.disconnect(); echoRef.current = null; };
+      .subscribed(() => {
+        setConnected(true);
+        callbacks.current.onConnected?.();
+      });
+    return () => {
+      connection.unbind('state_change', onConnectionChange);
+      echo.disconnect();
+      echoRef.current = null;
+    };
   }, [receive]);
 
   useEffect(() => {

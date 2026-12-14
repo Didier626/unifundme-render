@@ -1,3 +1,5 @@
+import { PaginationArrow } from '../../components/PaginationArrow';
+import { RefreshButton } from '../../components/RefreshButton';
 import { useAsyncResource } from '../../hooks/useAsyncResource.ts';
 import { useCallback, useEffect, useRef } from 'react';
 import type { CampaignFinancialAudit } from '../../types/admin.types';
@@ -23,9 +25,6 @@ import {
   XCircle,
   Clock,
   DollarSign,
-  RefreshCw,
-  ExternalLink,
-  ShieldCheck,
   AlertCircle,
   BarChart2,
 } from 'lucide-react';
@@ -220,24 +219,14 @@ export function AdminExpensesAuditPage() {
         {/* Top Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 tracking-tight flex items-center gap-2">
-              <Receipt className="text-[var(--brand-green)]" size={26} />
+            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
               Revisión administrativa de gastos
             </h1>
             <p className="text-gray-500 text-sm mt-1">
               Fiscalización financiera de egresos reportados, comprobantes de pago y verificación contra planes de uso de fondos.
             </p>
           </div>
-          <button
-            onClick={() => {
-              void Promise.all([loadMovements(), loadSummary()]);
-            }}
-            disabled={refreshing || loading || summaryResource.loading}
-            className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-50 shadow-sm transition-all"
-          >
-            <RefreshCw size={16} className={refreshing ? 'animate-spin text-[var(--brand-green)]' : ''} />
-            Actualizar
-          </button>
+          <RefreshButton label="Actualizar" onClick={() => { void Promise.all([loadMovements(), loadSummary()]); }} refreshing={refreshing || loading || summaryResource.loading} />
         </div>
 
         {/* Audit Metrics Cards */}
@@ -300,20 +289,20 @@ export function AdminExpensesAuditPage() {
 
         {/* Filters bar */}
         <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm space-y-3">
-          <form onSubmit={handleSearchSubmit} className="flex flex-col md:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-3 text-gray-400" size={17} />
+          <form onSubmit={handleSearchSubmit} className="flex items-center gap-3">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" size={17} aria-hidden="true" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar por concepto, Nº de factura, notas, observaciones o campaña..."
-                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-green)]/40"
+                className="h-11 w-full pl-10 pr-4 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-green)]/40"
               />
             </div>
             <button
               type="submit"
-              className="px-4 py-2 bg-[var(--brand-green)] text-white text-sm font-semibold rounded-xl hover:bg-[var(--brand-green-700)] transition-colors"
+              className="h-11 shrink-0 px-4 bg-[var(--brand-green)] text-white text-sm font-semibold rounded-xl hover:bg-[var(--brand-green-700)] transition-colors"
             >
               Buscar
             </button>
@@ -335,6 +324,7 @@ export function AdminExpensesAuditPage() {
             >
               <option value="">Tipo: todos</option>
               <option value="expense">Solo gastos (egresos)</option>
+                  <option value="transfer">Transferencias simuladas</option>
               <option value="income">Solo ingresos</option>
             </select>
 
@@ -447,8 +437,8 @@ export function AdminExpensesAuditPage() {
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right font-bold text-gray-900">
-                        <span className={m.type === 'expense' ? 'text-gray-900' : 'text-emerald-600'}>
-                          {m.type === 'expense' ? '-' : '+'} {m.currency} {m.amount.toLocaleString('es-BO', { minimumFractionDigits: 2 })}
+                        <span className={m.type === 'income' ? 'text-emerald-600' : 'text-gray-900'}>
+                          {{ expense: '-', income: '+', transfer: '' }[m.type]} {m.currency} {m.amount.toLocaleString('es-BO', { minimumFractionDigits: 2 })}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-center">
@@ -459,7 +449,6 @@ export function AdminExpensesAuditPage() {
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
                           >
-                            <ExternalLink size={12} />
                             Ver recibo
                           </a>
                         ) : (
@@ -490,7 +479,6 @@ export function AdminExpensesAuditPage() {
                             onClick={() => handleOpenReview(m)}
                             className="inline-flex items-center gap-1 px-3 py-1.5 bg-[var(--brand-green)] text-white text-xs font-bold rounded-lg hover:bg-[var(--brand-green-700)] shadow-sm transition-all"
                           >
-                            <ShieldCheck size={14} />
                             Revisar
                           </button>
                         </div>
@@ -505,23 +493,11 @@ export function AdminExpensesAuditPage() {
           {/* Pagination */}
           {totalPages > 1 && (
             <div className="px-6 py-3 border-t border-gray-100 flex items-center justify-between">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-200 disabled:opacity-40"
-              >
-                Anterior
-              </button>
+              <PaginationArrow direction="previous" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} />
               <span className="text-xs text-gray-500">
                 Página {page} de {totalPages}
               </span>
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-200 disabled:opacity-40"
-              >
-                Siguiente
-              </button>
+              <PaginationArrow direction="next" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} />
             </div>
           )}
         </div>
@@ -599,7 +575,6 @@ export function AdminExpensesAuditPage() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
                     >
-                      <ExternalLink size={13} />
                       Abrir archivo de respaldo
                     </a>
                   ) : (
@@ -665,7 +640,6 @@ export function AdminExpensesAuditPage() {
                             : 'border-gray-200 text-gray-600 hover:bg-gray-50'
                         }`}
                       >
-                        <CheckCircle size={16} className={reviewAction === 'approve' ? 'text-emerald-600' : 'text-gray-400'} />
                         Aprobar / verificado
                       </button>
 
@@ -679,7 +653,6 @@ export function AdminExpensesAuditPage() {
                             : 'border-gray-200 text-gray-600 hover:bg-gray-50'
                         }`}
                       >
-                        <AlertTriangle size={16} className={reviewAction === 'flag' ? 'text-amber-600' : 'text-gray-400'} />
                         Marcar observado
                       </button>
 
@@ -693,7 +666,6 @@ export function AdminExpensesAuditPage() {
                             : 'border-gray-200 text-gray-600 hover:bg-gray-50'
                         }`}
                       >
-                        <XCircle size={16} className={reviewAction === 'reject' ? 'text-rose-600' : 'text-gray-400'} />
                         Rechazar
                       </button>
                     </div>

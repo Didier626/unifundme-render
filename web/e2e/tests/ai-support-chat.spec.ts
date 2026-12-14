@@ -6,9 +6,9 @@ test.beforeEach(async({page,baseURL})=>{
   await page.goto('/');await page.getByRole('button',{name:'Soporte IA',exact:true}).click();
 });
 
-test('eighteen questions pass real Laravel validation while keeping the full visible history',async({page})=>{
+test('eighteen questions keep the full visible history with controlled provider replies',async({page})=>{
   const bodies:{messages:{role:string;content:string}[]}[]=[];
-  await page.route('**'+endpoint,route=>{bodies.push(route.request().postDataJSON());return route.continue();});
+  await page.route('**'+endpoint,route=>{bodies.push(route.request().postDataJSON());return route.fulfill({json:{reply:'Respuesta controlada de prueba'}});});
   const editor=page.getByRole('dialog',{name:'Asistente de soporte',exact:true});let reply='';
   for(let index=1;index<=18;index++) {
     await editor.getByRole('textbox',{name:'Tu pregunta',exact:true}).fill('Consulta '+index);
@@ -34,7 +34,7 @@ test('eighteen questions pass real Laravel validation while keeping the full vis
 for(const failure of [0,500,429])test(`failure ${failure} permits retry without adding duplicate questions or synthetic replies`,async({page})=>{
   const bodies:unknown[]=[];let fail=true;
   await page.route('**'+endpoint,route=>{
-    bodies.push(route.request().postDataJSON());if(!fail)return route.continue();
+    bodies.push(route.request().postDataJSON());if(!fail)return route.fulfill({json:{reply:'Respuesta controlada de prueba'}});
     return failure?route.fulfill({status:failure,json:{message:'INTERNAL DETAILS'}}):route.abort('connectionrefused');
   });
   const editor=page.getByRole('dialog',{name:'Asistente de soporte',exact:true});
@@ -52,7 +52,7 @@ for(const failure of [0,500,429])test(`failure ${failure} permits retry without 
 test('reset cancels a pending question and prevents late replies from reaching a new conversation',async({page})=>{
   let calls=0,release!:()=>void;const held=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**'+endpoint,async route=>{
-    calls++;if(calls>1)return route.continue();await held;
+    calls++;if(calls>1)return route.fulfill({json:{reply:'Respuesta controlada de prueba'}});await held;
     await route.fulfill({json:{reply:'Respuesta de la conversación anterior'}}).catch(()=>{});
   });
   const editor=page.getByRole('dialog',{name:'Asistente de soporte',exact:true});
@@ -64,4 +64,15 @@ test('reset cancels a pending question and prevents late replies from reaching a
   await editor.getByRole('button',{name:'Enviar pregunta',exact:true}).click();await expect(editor.getByRole('status')).toHaveCount(0);
   await expect(editor.getByRole('log')).not.toContainText('Pregunta anterior');await expect(editor.getByRole('log')).not.toContainText('Respuesta de la conversación anterior');
   await expect(editor.getByRole('log')).toContainText('Nueva consulta');expect(calls).toBe(2);
+});
+
+test('an unconfigured real backend reports unavailability without adding a fake assistant answer',async({page})=>{
+  const editor=page.getByRole('dialog',{name:'Asistente de soporte',exact:true});
+  await editor.getByRole('textbox',{name:'Tu pregunta',exact:true}).fill('¿Dónde veo mis aportes?');
+  const response=page.waitForResponse(response=>response.url().endsWith(endpoint));
+  await editor.getByRole('button',{name:'Enviar pregunta',exact:true}).click();
+  expect((await response).status()).toBe(503);
+  await expect(editor.getByRole('alert')).toContainText('no está habilitado');
+  await expect(editor).not.toContainText('En línea');
+  await expect(editor.getByRole('log')).not.toContainText('DEEPSEEK_API_KEY');
 });

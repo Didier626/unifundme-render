@@ -117,7 +117,7 @@ test('a failed module has an explicit reload action and a working home link', as
   const Screen = lazy(() => Promise.reject(new Error('Chunk unavailable')));
   await render(createElement(AsyncContent, null, createElement(Screen)));
   assert.match(container.querySelector('[role="alert"]').textContent, /No pudimos mostrar/);
-  assert.equal(container.querySelector('button').textContent, 'Recargar página');
+  assert.equal(container.querySelector('button').getAttribute('aria-label'), 'Recargar página');
   assert.equal(container.querySelector('a').getAttribute('href'), '/');
   assert.equal(caught.length, 1);
 });

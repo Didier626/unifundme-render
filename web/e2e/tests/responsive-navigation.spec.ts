@@ -43,6 +43,7 @@ for (const width of [320, 390, 768, 1024, 1280, 1440, 1600, 1920]) {
       await primary.getByRole('button', { name: 'Abrir menú', exact: true }).click();
       const menu = page.getByRole('navigation', { name: 'Menú de navegación', exact: true });
       await expect(menu.getByRole('link', { name: 'Mis campañas', exact: true })).toBeVisible();
+      await expect(menu.getByRole('link', { name: /^Mensajes/ }).locator('svg')).toHaveCount(0);
       await expect(menu.getByRole('link', { name: 'Campañas compartidas conmigo', exact: true })).toBeVisible();
       await expect(menu.getByRole('link', { name: 'Invitaciones a equipos', exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -50,6 +51,8 @@ for (const width of [320, 390, 768, 1024, 1280, 1440, 1600, 1920]) {
       await expect(primary.getByRole('button', { name: 'Abrir menú', exact: true })).toBeFocused();
     } else {
       const activity = primary.getByRole('button', { name: 'Mi actividad', exact: true });
+      await expect(primary.getByRole('link', { name: /^Mensajes/ }).locator('svg')).toHaveCount(0);
+      await expect(activity.locator('svg')).toHaveCount(0);
       await activity.click();
       await expect(primary.getByRole('link', { name: 'Campañas compartidas conmigo', exact: true })).toBeVisible();
       await page.keyboard.press('Escape');

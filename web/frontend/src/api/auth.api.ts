@@ -12,6 +12,7 @@ export interface AuthUser {
   emailVerified?: boolean;
   oauthProvider?: string | null;
   hasPassword?: boolean;
+  mustChangePassword?: boolean;
 }
 
 export async function logout(): Promise<void> {
@@ -41,13 +42,14 @@ export async function getMe(token = localStorage.getItem('accessToken'), signal?
  * PATCH /api/v1/users/me/password
  * Cambia la contraseña del usuario autenticado.
  */
-export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+export async function changePassword(currentPassword: string, newPassword: string): Promise<{ accessToken?: string; user?: AuthUser }> {
   const token = localStorage.getItem('accessToken');
-  await axios.patch(
+  const { data } = await axios.patch(
     '/api/v1/users/me/password',
     { currentPassword, newPassword },
     { headers: { Authorization: `Bearer ${token}` } },
   );
+  return data?.data ?? {};
 }
 
 export async function requestPasswordReset(email: string): Promise<string> {

@@ -272,15 +272,13 @@ function CampaignCommentsContent({ campaignId, readOnly = false }: Props) {
                       : 'bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-[var(--neutral-900)]'
                   }`}
                 >
-                  <ThumbsUp
-                    size={13}
-                    strokeWidth={2.5}
-                    className={`transition-transform ${comment.likedByMe ? 'fill-[var(--brand-green)] scale-110' : ''}`}
-                  />
-                  {comment.likesCount > 0 && (
-                    <span>{comment.likesCount.toLocaleString()}</span>
-                  )}
-                  {comment.likesCount === 0 && <span>Me gusta</span>}
+                  {comment.likesCount > 0 ? (
+                    <>
+                      <ThumbsUp size={13} strokeWidth={2.5} aria-hidden="true"
+                        className={`transition-transform ${comment.likedByMe ? 'fill-[var(--brand-green)] scale-110' : ''}`} />
+                      <span>{comment.likesCount.toLocaleString()}</span>
+                    </>
+                  ) : 'Me gusta'}
                 </button>
                 {likingId === comment.id && <p role="status" className="mt-2 text-sm text-slate-500">Actualizando me gusta...</p>}
                 {!readOnly && likeError?.id === comment.id && <RequestErrorNotice error={likeError.error} fallback="No se pudo actualizar el me gusta. Se restauró el estado anterior." onRetry={() => { void handleLike(comment.id); }} retrying={busy} />}

@@ -133,6 +133,11 @@ class Campaign extends Record
         return $this->hasMany(CampaignFinancialMovement::class)->orderByDesc('movement_date')->orderByDesc('created_at');
     }
 
+    public function withdrawals()
+    {
+        return $this->hasMany(CampaignWithdrawal::class);
+    }
+
     public function milestones()
     {
         return $this->hasMany(CampaignMilestone::class)->orderBy('sort_order')->orderBy('target_date');

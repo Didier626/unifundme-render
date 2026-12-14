@@ -62,7 +62,7 @@ for(const isAdmin of [false,true])test(`${isAdmin?'admin':'owner'} opens the sel
   assert.match(container.querySelector('[role="status"]').textContent,/Abriendo conversación/);
   assert.equal(button('Abriendo conversación...').disabled,true);
   assert.ok(calls.some(call=>call.url.startsWith(isAdmin?'/admin/campaigns/':'/entrepreneurs/me/campaigns/')));
-  await act(async()=>gate.resolve());assert.equal(location.pathname,'/chat/conversation');
+  await act(async()=>gate.resolve());assert.equal(location.pathname,isAdmin?'/admin/chat/conversation':'/chat/conversation');
   assert.doesNotMatch(container.textContent,/Próximamente/);
 });
 for(const failure of [0,500,401,403,404,422])test(`opening chat ${failure} retains the donor and exposes recovery`,async()=>{

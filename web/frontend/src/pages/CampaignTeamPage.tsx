@@ -1,8 +1,10 @@
+import { RefreshButton } from '../components/RefreshButton';
 import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { getCampaignTeamAccess } from '../api/campaign-team.api';
 import { useAsyncResource } from '../hooks/useAsyncResource';
 import { Navbar } from '../components/Navbar';
+import { CampaignProposal } from '../components/CampaignProposal';
 import { RequestErrorNotice } from '../components/RequestErrorNotice';
 import { campaignTypeLabel } from '../utils/campaignType';
 import { Link } from 'react-router-dom';
@@ -32,7 +34,7 @@ function TeamCampaign({ campaignId }: { campaignId: string }) {
       <h1 className="text-3xl font-bold">Área de colaboración</h1>
       <div className="flex flex-wrap items-center gap-3">
         <Link to="/shared-campaigns" className="collaboration-action">Campañas compartidas conmigo</Link>
-        <button type="button" onClick={resource.retry} disabled={resource.loading} className="collaboration-action">Actualizar campaña</button>
+        <RefreshButton label="Actualizar campaña" onClick={resource.retry} refreshing={resource.loading || resource.refreshing} />
       </div>
       {resource.loading ? <p role="status">Comprobando acceso al equipo...</p>
         : resource.error ? <RequestErrorNotice error={resource.error} fallback="No se pudo consultar la campaña del equipo." onRetry={resource.retry} />
@@ -48,7 +50,7 @@ function TeamCampaign({ campaignId }: { campaignId: string }) {
           <section className="space-y-3 border-t border-slate-100 pt-5">
             <h3 className="font-bold text-slate-800">Acerca de la campaña</h3>
             {campaign.shortDescription && <p className="break-words text-sm leading-relaxed text-slate-600">{campaign.shortDescription}</p>}
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-600">{campaign.description || 'Sin descripción registrada.'}</p>
+            <CampaignProposal value={campaign.description || 'Sin descripción registrada.'} className="text-sm leading-relaxed text-slate-600" />
           </section>
           {permissions && capabilities && <>
             {!Object.values(permissions).some(Boolean) && <p>El propietario todavía no te ha asignado permisos para realizar tareas.</p>}
@@ -68,7 +70,7 @@ function TeamCampaign({ campaignId }: { campaignId: string }) {
                   onClose={() => setPublishing(false)} onSuccess={resource.retry} />}
               </>}
               {task === 'milestones' && permissions.manageMilestones && <Milestones campaignId={campaignId} collaboration readOnly={!capabilities.manageMilestones} />}
-              {task === 'rewards' && permissions.manageRewards && <Rewards campaignId={campaignId} currency={campaign.currency} readOnly canManageClaims={capabilities.manageRewards} />}
+              {task === 'rewards' && permissions.manageRewards && <Rewards key={campaignId} campaignId={campaignId} currency={campaign.currency} readOnly canManageClaims={capabilities.manageRewards} />}
             </Suspense>
           </>}
         </article>}

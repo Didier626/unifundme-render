@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Campaign;
 use App\Models\CampaignUpdate;
 use App\Models\Investment;
-use App\Services\CampaignFinance;
 use App\Services\InvestmentEngine;
 use App\Support\Api;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -91,7 +90,7 @@ class InvestmentController extends Controller
         return Pdf::loadView('pdf.receipt', ['investment' => $investment->load(['campaign', 'reward', 'investor.investor'])])->download('recibo_inversion_'.$investment->id.'.pdf');
     }
 
-    public function report(Request $r, Campaign $campaign, CampaignFinance $finance)
+    public function report(Request $r, Campaign $campaign)
     {
         CampaignController::authorizeOwner($r, $campaign, true);
         $r->validate(['format' => 'sometimes|in:csv,pdf']);
@@ -111,6 +110,6 @@ class InvestmentController extends Controller
             }, 'reporte_'.$campaign->slug.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
         }
 
-        return Pdf::loadView('pdf.report', ['campaign' => $campaign, 'finance' => $finance->analytics($campaign), 'investments' => $investments])->download('reporte_'.$campaign->slug.'.pdf');
+        return Pdf::loadView('pdf.report', ['campaign' => $campaign, 'investments' => $investments])->download('reporte_'.$campaign->slug.'.pdf');
     }
 }

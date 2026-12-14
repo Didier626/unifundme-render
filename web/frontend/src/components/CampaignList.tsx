@@ -1,13 +1,10 @@
-﻿import { CampaignCard } from './CampaignCard';
+import { PaginationArrow } from './PaginationArrow';
+import { CampaignCard } from './CampaignCard';
 import type { EntrepreneurCampaign } from '../types/campaign.types';
-import { 
-  FolderOpen, 
-  Search, 
-  PlusCircle, 
-  UserCheck, 
-  AlertTriangle, 
-  ChevronLeft, 
-  ChevronRight 
+import {
+  FolderOpen,
+  Search,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface Meta {
@@ -97,17 +94,11 @@ export function CampaignList({
             type="button"
             onClick={canCreateCampaign ? onOpenForm : onGoToProfile}
           >
-            {canCreateCampaign ? (
-              <>
-                <PlusCircle size={20} strokeWidth={2.5} />
+            {canCreateCampaign ? (<>
                 Lanzar mi primera campaña
-              </>
-            ) : (
-              <>
-                <UserCheck size={20} strokeWidth={2.5} />
+              </>) : (<>
                 Completar mi perfil
-              </>
-            )}
+              </>)}
           </button>
         )}
       </div>
@@ -133,28 +124,12 @@ export function CampaignList({
 
       {meta && meta.totalPages > 1 && (
         <nav className="flex items-center justify-between bg-white border border-gray-100 px-6 py-4 rounded-2xl shadow-sm" aria-label="Paginación">
-          <button
-            type="button"
-            className="bg-[var(--brand-green-50)] hover:bg-[var(--brand-green-50)] text-[var(--brand-green)] font-bold px-5 py-2.5 rounded-xl border-none disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 text-[13px] flex items-center gap-2 cursor-pointer"
-            disabled={meta.currentPage <= 1 || loading}
-            onClick={() => onPageChange(meta.currentPage - 1)}
-          >
-            <ChevronLeft size={16} strokeWidth={2.5} />
-            Anterior
-          </button>
+          <PaginationArrow direction="previous" disabled={meta.currentPage <= 1 || loading} onClick={() => onPageChange(meta.currentPage - 1)} />
           <div className="flex flex-col items-center">
              <span className="text-[13px] font-black text-[var(--neutral-900)] leading-none">Página {meta.currentPage} de {meta.totalPages}</span>
              <span className="text-[10px] font-bold text-slate-400 tracking-widest mt-1">({meta.totalItems} campañas totales)</span>
           </div>
-          <button
-            type="button"
-            className="bg-[var(--brand-green-50)] hover:bg-[var(--brand-green-50)] text-[var(--brand-green)] font-bold px-5 py-2.5 rounded-xl border-none disabled:opacity-30 disabled:cursor-not-allowed transition-all active:scale-95 text-[13px] flex items-center gap-2 cursor-pointer"
-            disabled={meta.currentPage >= meta.totalPages || loading}
-            onClick={() => onPageChange(meta.currentPage + 1)}
-          >
-            Siguiente
-            <ChevronRight size={16} strokeWidth={2.5} />
-          </button>
+          <PaginationArrow direction="next" disabled={meta.currentPage >= meta.totalPages || loading} onClick={() => onPageChange(meta.currentPage + 1)} />
         </nav>
       )}
     </div>

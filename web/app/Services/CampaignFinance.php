@@ -36,9 +36,8 @@ class CampaignFinance
         $progress = $this->progress($c);
         $days = max(1, (int) ceil(($c->start_date ?? $c->created_at)->diffInDays(now())));
         $rate = $c->current_amount / $days;
-        $fee = round($c->current_amount * 0.05, 2);
 
-        return [...$progress, 'grossAmount' => $c->current_amount, 'platformFeePercentage' => 5, 'platformFee' => $fee, 'netAmount' => round($c->current_amount - $fee, 2), 'daysElapsed' => $days, 'dailyRate' => round($rate, 2), 'projectedRemainingDays' => $rate > 0 ? (int) ceil(max(0, $c->goal_amount - $c->current_amount) / $rate) : null];
+        return [...$progress, 'grossAmount' => $c->current_amount, 'daysElapsed' => $days, 'dailyRate' => round($rate, 2), 'projectedRemainingDays' => $rate > 0 ? (int) ceil(max(0, $c->goal_amount - $c->current_amount) / $rate) : null];
     }
 
     public function ledger(Campaign $campaign, bool $public = false): array

@@ -120,7 +120,7 @@ test('reward delivery is usable without tier editing and removal clears shared a
   await login(page, 'donor'); await page.goto(`/campaign-team/${id}`);
   await page.getByRole('button', { name: 'Entregas de recompensas', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Nuevo nivel', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: /Donadores con recompensas/ }).click();
+  await expect(page.getByRole('button', { name: /Donadores con recompensas/ })).toHaveAttribute('aria-expanded', 'true');
   const select = page.getByRole('combobox', { name: `Estado de recompensa de ${f.accounts.donor.email}` });
   await select.selectOption('processing');
   await expect(select).toHaveValue('processing');

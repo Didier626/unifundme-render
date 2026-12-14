@@ -8,6 +8,7 @@ use App\Models\CampaignStatusHistory;
 use App\Models\CampaignUpdate;
 use App\Models\Category;
 use App\Services\CampaignFinance;
+use App\Services\CampaignDisbursements;
 use App\Services\CampaignPublication;
 use App\Services\CampaignTeamPermissions;
 use App\Services\FinancialMovementAudit;
@@ -23,6 +24,7 @@ use App\Support\CampaignTypes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use App\Services\PublicImageStorage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -141,6 +143,14 @@ class CampaignController extends Controller
             $r->merge(['goalAmount' => json_encode($goal)]);
         }
         $planPositions = $r->validate(['fundingPlan.*.id' => 'sometimes|uuid', 'fundingPlan.*.sortOrder' => 'nullable|integer|min:0|max:2147483647']);
+        $disbursement = $r->validate([
+            'disbursementPlan' => 'sometimes|array|list|max:20',
+            'disbursementPlan.*.id' => 'sometimes|uuid',
+            'disbursementPlan.*.title' => 'required|string|min:3|max:200',
+            'disbursementPlan.*.purpose' => 'required|string|max:2000',
+            'disbursementPlan.*.expectedEvidence' => 'required|string|max:2000',
+            'disbursementPlan.*.amountCents' => 'required|integer|min:1|max:999999999999999',
+        ]);
         $r->validate(['campaignType' => ['sometimes', 'required', Rule::in(CampaignTypes::SUPPORTED)], 'campaign_type' => 'prohibited', 'type' => 'prohibited'], ['campaignType.in' => 'Selecciona donación o campaña con recompensas. La inversión accionaria no está disponible.']);
         $data = $r->validate(['title' => "$required|string|min:5|max:200", 'description' => "$required|string|min:30|max:100000", 'shortDescription' => 'nullable|string|max:1000', 'goalAmount' => $required.'|'.Campaign::GOAL_AMOUNT_RULES, 'categoryId' => 'sometimes|uuid|exists:categories,id', 'categoryIds' => 'sometimes|array|max:10', 'categoryIds.*' => 'uuid|exists:categories,id', 'endDate' => 'nullable|date|after:now', 'videoUrl' => 'nullable|url:http,https|max:2048', 'campaignType' => ['sometimes', Rule::in(CampaignTypes::SUPPORTED)], 'location' => 'nullable|string|max:255', 'rewards' => 'sometimes|array|max:30', 'rewards.*.title' => 'required|string|max:255', 'rewards.*.description' => 'nullable|string|max:5000', 'rewards.*.minPercentage' => 'required|numeric|min:0|max:100', 'rewards.*.maxPercentage' => 'required|numeric|min:0|max:100|gte:rewards.*.minPercentage', 'fundingPlan' => 'sometimes|array|max:30', 'fundingPlan.*.category' => 'required|string|max:150', 'fundingPlan.*.description' => 'nullable|string|max:2000', 'fundingPlan.*.amount' => 'required|numeric|min:0.01|max:9999999999999.99|decimal:0,2', 'fundingPlan.*.percentage' => 'nullable|numeric|min:0', 'fundingPlan.*.sortOrder' => 'nullable|integer|min:0']);
 
@@ -148,7 +158,7 @@ class CampaignController extends Controller
             $data['fundingPlan'] = array_replace_recursive($data['fundingPlan'], $planPositions['fundingPlan'] ?? []);
         }
 
-        return DB::transaction(function () use ($r, $data, $campaign, $creating) {
+        return DB::transaction(function () use ($r, $data, $campaign, $creating, $disbursement) {
             if (! $creating) {
                 $campaign = Campaign::whereKey($campaign->id)->lockForUpdate()->firstOrFail();
                 CampaignTypes::requireSupported($campaign->campaign_type);
@@ -174,8 +184,16 @@ class CampaignController extends Controller
             if (isset($data['rewards'])) {
                 $campaign->rewards()->delete();
                 foreach ($data['rewards'] as $tier) {
-                    $campaign->rewards()->create(Api::snake($tier));
+                    $campaign->rewards()->create([...Api::snake($tier), 'currency' => $campaign->currency ?? 'BOB']);
                 }
+            }
+            $campaign->refresh();
+            CampaignTypes::requireRewards($campaign);
+            $disbursements = app(CampaignDisbursements::class);
+            if (isset($disbursement['disbursementPlan'])) {
+                $disbursements->replacePlan($campaign, $disbursement['disbursementPlan']);
+            } elseif (isset($data['goalAmount']) && ! $creating) {
+                $disbursements->validateTotal($campaign);
             }
             $budget = app(FundingPlanBudget::class);
             if (isset($data['fundingPlan'])) {
@@ -201,6 +219,8 @@ class CampaignController extends Controller
             abort_unless(in_array($campaign->status, $allowed), 422, 'La campaña no permite esta transición de estado.');
             if ($publish) {
                 $publication->validate($campaign);
+            } else {
+                CampaignTypes::requireRewards($campaign);
             }
             $old = $campaign->status;
             $next = $publish ? 'published' : 'pending_review';
@@ -277,16 +297,8 @@ class CampaignController extends Controller
         return DB::transaction(function () use ($r, $campaign) {
             $current = Campaign::whereKey($campaign->id)->lockForUpdate()->firstOrFail();
             self::authorizeOwner($r, $current);
-            $path = str_starts_with($current->cover_image_url ?? '', '/storage/campaigns/')
-                ? substr($current->cover_image_url, strlen('/storage/')) : null;
-            $disk = Storage::disk('public');
-            // A lost response must not create another copy of the current image.
-            if (! $path || ! $disk->exists($path)
-                || ! hash_equals(hash('sha256', $disk->get($path)), hash_file('sha256', $r->file('file')->getRealPath()))) {
-                $stored = $r->file('file')->store('campaigns', 'public');
-                abort_unless($stored, 500, 'No se pudo guardar la portada.');
-                $current->update(['cover_image_url' => '/storage/'.$stored]);
-            }
+            $url = app(PublicImageStorage::class)->store($r->file('file'), 'campaigns/'.$current->id.'/cover');
+            $current->update(['cover_image_url' => $url]);
 
             return Api::ok($current->fresh()->apiData());
         });
@@ -420,7 +432,7 @@ class CampaignController extends Controller
         $fileFingerprint = $r->hasFile('file') ? hash_file('sha256', $r->file('file')->getRealPath()).'|'.$r->file('file')->getClientOriginalName() : '';
         $fingerprint = hash('sha256', json_encode(collect($data)->except(['clientId', 'file'])->all(), JSON_THROW_ON_ERROR).'|'.$fileFingerprint);
         $storedPath = null;
-        $attachmentDisk = $data['isPublic'] ? 'public' : 'local';
+        $attachmentDisk = $data['isPublic'] ? PublicImageStorage::diskName() : 'local';
         if (! $data['isPublic']) {
             foreach ($data['attachments'] ?? [] as $attachment) {
                 if (is_array($attachment) && array_key_exists('url', $attachment)) {
@@ -453,9 +465,11 @@ class CampaignController extends Controller
                     $file = $r->file('file');
                     $mime = $file->getMimeType();
                     $type = str_starts_with($mime, 'video/') ? 'video' : (str_contains($mime, 'pdf') ? 'document' : 'image');
-                    $storedPath = $file->store($data['isPublic'] ? 'updates' : 'updates/'.$update->id, $attachmentDisk);
+                    $storedPath = $file->store($data['isPublic'] ? 'updates' : 'updates/'.$update->id, ['disk' => $attachmentDisk] + ($data['isPublic'] ? PublicImageStorage::writeOptions() : []));
                     abort_unless($storedPath, 500, 'No se pudo guardar el archivo de la actualización.');
-                    $url = $data['isPublic'] ? '/storage/'.$storedPath : PrivateUpdateAttachments::url($update, basename($storedPath));
+                    $url = $data['isPublic']
+                        ? ($attachmentDisk === 'public' ? '/storage/'.$storedPath : Storage::disk($attachmentDisk)->url($storedPath))
+                        : PrivateUpdateAttachments::url($update, basename($storedPath));
                     $attachments[] = ['name' => $file->getClientOriginalName(), 'url' => $url, 'type' => $type];
                     $update->update(['attachments' => $attachments]);
                 }
@@ -686,7 +700,10 @@ class CampaignController extends Controller
             CampaignTeamPermissions::authorize($r, $campaign, 'manageMilestones', true);
             $current = $campaign->milestones()->whereKey($milestone->id)->lockForUpdate()->firstOrFail();
             $notify = $current->status !== 'completed' && ($data['status'] ?? '') === 'completed';
-            $current->update(MilestoneState::attributes($data, $current));
+            $current->fill(MilestoneState::attributes($data, $current));
+            abort_if($current->disbursement_cents !== null && ! in_array($campaign->status, ['draft', 'rejected'], true)
+                && $current->isDirty(['title', 'description']), 422, 'El título y el uso de fondos de un hito del plan aprobado se conservan durante la campaña.');
+            $current->save();
             if ($current->wasChanged()) {
                 CampaignTeamPermissions::record($r, $campaign, 'milestone_updated', 'milestone', $current->id, ['title' => $current->title, 'status' => $current->status]);
             }
@@ -707,7 +724,10 @@ class CampaignController extends Controller
         DB::transaction(function () use ($r, $campaign, $milestone): void {
             $campaign = Campaign::whereKey($campaign->id)->lockForUpdate()->firstOrFail();
             CampaignTeamPermissions::authorize($r, $campaign, 'manageMilestones', true);
-            $campaign->milestones()->whereKey($milestone->id)->lockForUpdate()->firstOrFail()->delete();
+            $current = $campaign->milestones()->whereKey($milestone->id)->lockForUpdate()->firstOrFail();
+            abort_if($current->disbursement_cents !== null && ! in_array($campaign->status, ['draft', 'rejected'], true),
+                422, 'Este hito forma parte del plan de desembolsos aprobado.');
+            $current->delete();
             CampaignTeamPermissions::record($r, $campaign, 'milestone_deleted', 'milestone', $milestone->id, ['title' => $milestone->title]);
         });
 

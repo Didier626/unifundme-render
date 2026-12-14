@@ -1,4 +1,4 @@
-﻿import { Search, MessageCircle, Wifi, WifiOff } from 'lucide-react';
+import { Search, MessageCircle, Wifi, WifiOff } from 'lucide-react';
 import type { Conversation } from '../../api/chat.api';
 import { getImageUrl } from '../../utils/image.utils';
 
@@ -90,7 +90,7 @@ export function ConversationsSidebar({
           ) : (
             <span className="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full">
               <WifiOff size={12} />
-              Desconectado
+              Actualización periódica
             </span>
           )}
         </div>

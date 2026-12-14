@@ -24,8 +24,6 @@ import {
   Target,
   Calendar,
   Shield,
-  ChevronRight,
-  ArrowRight,
   LayoutGrid,
   CheckCircle2,
   Globe,
@@ -138,13 +136,11 @@ function HeroSection({ totalCampaigns, campaigns, loading }: { totalCampaigns: n
               <Link to="/entrepreneur-profile"
                 className="flex justify-center items-center gap-1.5 sm:gap-2 text-white px-2 py-3 sm:px-7 sm:py-3.5 rounded-xl font-bold text-[11px] sm:text-[15px] leading-tight text-center no-underline transition-all hover:opacity-90 active:scale-95"
                 style={{ background: GREEN }}>
-                <Rocket className="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" strokeWidth={2} />
                 Comenzar campaña
               </Link>
               <Link to="/explore"
                 className="flex justify-center items-center gap-1.5 sm:gap-2 text-gray-700 px-2 py-3 sm:px-7 sm:py-3.5 rounded-xl sm:rounded-2xl font-bold text-[11px] sm:text-[15px] leading-tight text-center no-underline border border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-all">
                 Explorar campañas
-                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" strokeWidth={2.5} />
               </Link>
             </div>
 
@@ -274,7 +270,7 @@ function FeaturedCampaignsSection({ campaigns, loading, error, onRetry }: { camp
             </h2>
           </div>
           <Link to="/explore" className="hidden md:inline-flex items-center gap-1.5 font-bold text-[14px] no-underline hover:underline" style={{ color: GREEN }}>
-            Ver todas <ChevronRight size={15} strokeWidth={2.5} />
+            Ver todas
           </Link>
         </div>
 
@@ -303,7 +299,7 @@ function FeaturedCampaignsSection({ campaigns, loading, error, onRetry }: { camp
 
         <div className="mt-8 text-center md:hidden">
           <Link to="/explore" className="inline-flex items-center gap-1.5 font-bold text-[14px] no-underline" style={{ color: GREEN }}>
-            Ver todas las campañas <ArrowRight size={14} strokeWidth={2.5} />
+            Ver todas las campañas
           </Link>
         </div>
       </div>
@@ -418,7 +414,7 @@ function HowItWorksSection() {
             <Link to="/entrepreneur-profile"
               className="mt-10 inline-flex items-center gap-2 text-white px-8 py-4 rounded-xl font-bold text-[15px] no-underline hover:opacity-90 active:scale-95 transition-all"
               style={{ background: GREEN }}>
-              <Rocket size={16} strokeWidth={2} /> Comenzar ahora — es gratis
+               Comenzar ahora — es gratis
             </Link>
           </div>
         </div>
@@ -450,7 +446,7 @@ function YellowHelpSection() {
           </Link>
           <Link to="/explore"
             className="inline-flex items-center gap-2 text-gray-700 px-8 py-4 rounded-xl font-semibold text-[15px] no-underline border border-gray-300 hover:border-gray-400 hover:bg-white transition-all">
-            Explorar campañas <ArrowRight size={15} strokeWidth={2} />
+            Explorar campañas
           </Link>
         </div>
       </div>
@@ -630,7 +626,7 @@ function DonatokPreviewSection({ campaigns, loading, error }: { campaigns: Publi
             <Link to="/donatok"
               className="inline-flex items-center gap-2.5 text-white px-7 py-3.5 sm:px-8 sm:py-4 rounded-2xl font-black text-[14px] sm:text-[15px] no-underline hover:-translate-y-0.5 transition-all active:scale-95"
               style={{ background: `linear-gradient(135deg,var(--neutral-900),${GREEN})`, boxShadow: `0 8px 28px color-mix(in srgb,var(--brand-green) 35%,transparent)` }}>
-              Abrir DonaTok <ArrowRight size={15} strokeWidth={2.5} />
+              Abrir DonaTok
             </Link>
           </div>
         </div>
@@ -674,7 +670,7 @@ function CategoriesSection({ categories, loading, error, onRetry }: {
             <h2 className="text-[22px] sm:text-[28px] md:text-[38px] font-black text-gray-900 tracking-tight">Descubre por categoría</h2>
           </div>
           <Link to="/explore" className="hidden md:inline-flex items-center gap-1.5 text-[13px] font-bold no-underline hover:opacity-70 transition-opacity" style={{ color: GREEN }}>
-            Ver todas <ArrowRight size={14} strokeWidth={2.5} />
+            Ver todas
           </Link>
         </div>
         {loading ? <p role="status" className="text-sm text-slate-500">Cargando categorías...</p>
@@ -690,7 +686,7 @@ function CategoriesSection({ categories, loading, error, onRetry }: {
               <div className="absolute bottom-5 left-5 right-5">
                 <h3 className="text-white text-[18px] font-black mb-1">{cat.displayName}</h3>
                 <span className="inline-flex items-center gap-1 text-white/70 text-[12px] font-semibold">
-                  Ver campañas <ArrowRight size={12} strokeWidth={2.5} />
+                  Ver campañas
                 </span>
               </div>
               <span className="absolute top-4 right-4 bg-white/20 backdrop-blur-sm text-white text-[10px] font-black tracking-widest px-2.5 py-1 rounded-full">
@@ -742,7 +738,7 @@ function TrustSection() {
             <Link to="/entrepreneur-profile"
               className="inline-flex items-center gap-2 text-white px-8 py-4 rounded-2xl font-black text-[15px] no-underline hover:opacity-90 active:scale-95 transition-all border-2 border-white/20 hover:border-white/40 hover:bg-white/10"
             >
-              Comenzar ahora <ArrowRight size={15} strokeWidth={2.5} />
+              Comenzar ahora
             </Link>
           </div>
 
@@ -785,11 +781,11 @@ function CTABanner() {
           <Link to="/entrepreneur-profile"
             className="inline-flex items-center gap-2 text-white px-9 py-4 rounded-xl font-semibold text-[16px] no-underline hover:opacity-90 active:scale-95 transition-all"
             style={{ background: GREEN }}>
-            <Rocket size={17} strokeWidth={2} /> Comenzar campaña
+             Comenzar campaña
           </Link>
           <Link to="/explore"
             className="inline-flex items-center gap-2 text-gray-700 px-9 py-4 rounded-2xl font-bold text-[16px] no-underline border-2 border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-all">
-            Explorar campañas <ArrowRight size={15} strokeWidth={2.5} />
+            Explorar campañas
           </Link>
         </div>
       </div>

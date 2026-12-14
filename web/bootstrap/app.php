@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\ActiveUser;
 use App\Http\Middleware\RequireRole;
+use App\Support\Api;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -23,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(fn ($request) => $request->is('api/*') || $request->expectsJson());
         $exceptions->render(function (ValidationException $exception, $request) {
             if ($request->is('api/*')) {
-                return response()->json(['statusCode' => 422, 'message' => collect($exception->errors())->flatten()->all(), 'errors' => $exception->errors()], 422);
+                return Api::invalid($exception);
             }
         });
     })->create();

@@ -1,3 +1,5 @@
+import { RefreshButton } from './RefreshButton';
+import { amountToCents, DisbursementPlanFields, plannedMilestones } from './DisbursementPlanFields';
 import { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { getCampaignDocuments } from '../api/campaign.api';
 import { useAsyncResource } from '../hooks/useAsyncResource.ts';
@@ -6,7 +8,7 @@ import type { CampaignUploadProgress } from '../utils/campaignUploads.ts';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, Save, X, Plus, Trash2, Gift, Edit2, Send } from 'lucide-react';
+import { AlertCircle, Save, X, Plus, Trash2, Edit2, Send } from 'lucide-react';
 import type {
   CreateRewardTierDto,
   EntrepreneurCampaign,
@@ -19,6 +21,14 @@ import { isFutureLocalDateTime, localDateTimeToUtc, toLocalDateTime } from '../u
 import { InfoHint } from './InfoHint';
 import { RequestErrorNotice } from './RequestErrorNotice';
 import { AICampaignAssistant } from './AICampaignAssistant';
+import { CampaignProposal } from './CampaignProposal';
+import {
+  CAMPAIGN_PROPOSAL_LABEL,
+  CAMPAIGN_REWARDS_LABEL,
+  MAX_PROPOSAL_LENGTH,
+  formatProposalSelection,
+  type ProposalFormat,
+} from '../utils/campaignProposal';
 import type { CampaignContext } from '../api/ai-campaign.api';
 import {
   campaignTypeLabel,
@@ -31,7 +41,7 @@ import {
 const schema = (originalEndDate?: string | null) => z.object({
   campaignType: z.string().refine((type): boolean => isSupportedCampaignType(type), 'Selecciona una modalidad disponible.'),
   title: z.string().min(5, 'El título debe tener entre 5 y 200 caracteres').max(200, 'El título debe tener entre 5 y 200 caracteres'),
-  description: z.string().min(30, 'La descripción debe tener entre 30 y 100.000 caracteres').max(100000, 'La descripción debe tener entre 30 y 100.000 caracteres'),
+  description: z.string().min(30, 'La descripción debe tener entre 30 y 100.000 caracteres').max(MAX_PROPOSAL_LENGTH, 'La descripción debe tener entre 30 y 100.000 caracteres'),
   shortDescription: z.string().max(1000, 'El eslogan debe tener como máximo 1.000 caracteres'),
   goalAmount: z.number().min(1, 'La meta mínima es Bs. 1')
     .max(9999999999999.99, 'La meta máxima es Bs. 9.999.999.999.999,99')
@@ -74,6 +84,7 @@ export function CampaignForm(props: Props) {
 function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCancel, saving, saveError, saveProgress = null }: Props) {
   const {
     register,
+    setValue,
     handleSubmit,
     control,
     formState: { errors },
@@ -100,6 +111,21 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
   const [goalAmountInput, setGoalAmountInput] = useState(() => formatNumberSpanish(initialData?.goalAmount || 1000));
 
   const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
+  const [showProposalPreview, setShowProposalPreview] = useState(false);
+  const [proposalFormatError, setProposalFormatError] = useState(false);
+  const proposalPreviewId = useId();
+
+  const applyProposalFormat = (format: ProposalFormat) => {
+    const field = descriptionRef.current;
+    if (!field) return;
+
+    const next = formatProposalSelection(field.value, field.selectionStart, field.selectionEnd, format);
+    setProposalFormatError(next.value.length > MAX_PROPOSAL_LENGTH);
+    field.focus();
+    if (next.value.length > MAX_PROPOSAL_LENGTH) return;
+    setValue('description', next.value, { shouldDirty: true, shouldValidate: Boolean(errors.description) });
+    field.setSelectionRange(next.start, next.end);
+  };
 
   const categoryResource = useAsyncResource(getCategories);
   const categories = categoryResource.data ?? [];
@@ -108,6 +134,18 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
   
   const [rewards, setRewards] = useState<CreateRewardTierDto[]>(() => initialData?.rewardTiers?.map(tier => ({title:tier.title,description:tier.description,minPercentage:tier.minPercentage ?? 0,maxPercentage:tier.maxPercentage ?? 100})) ?? []);
   const [showRewardForm, setShowRewardForm] = useState(false);
+  const [disbursementPlan, setDisbursementPlan] = useState(() => plannedMilestones(initialData?.milestones).map(stage => ({
+    id: stage.id, title: stage.title, purpose: stage.description ?? '',
+    expectedEvidence: stage.disbursementEvidence ?? '', amount: ((stage.disbursementCents ?? 0) / 100).toFixed(2),
+  })));
+  const [disbursementError, setDisbursementError] = useState('');
+  const disbursementSection = useRef<HTMLElement>(null);
+  const [rewardError, setRewardError] = useState(false);
+  const addRewardButton = useRef<HTMLButtonElement>(null);
+  const rewardsErrorId = useId();
+  const requiresRewards = campaignTypeVal === 'reward';
+  const hasReward = rewards.some(tier => tier.maxPercentage > 0);
+  const showRewardsError = rewardError && requiresRewards && !hasReward;
   const [editingRewardIndex, setEditingRewardIndex] = useState<number | null>(null);
   const [documents, setDocuments] = useState<{ file: File; justification: string }[]>([]);
   const campaignId = initialData?.id;
@@ -175,7 +213,7 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
   // CampaignForm keys the editor by record. Loading category options must not reset edits.
 
   const addReward = () => {
-    if (!rewardData.title || !rewardData.description) {
+    if (!rewardData.title.trim() || !rewardData.description?.trim()) {
       alert('Por favor completa el título y la descripción.');
       return;
     }
@@ -262,12 +300,28 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
       goalAmount: data.goalAmount,
       endDate: localDateTimeToUtc(data.endDate ?? '', initialData?.endDate) ?? null,
       rewards: rewards,
+      disbursementPlan: disbursementPlan.map(({ amount, ...stage }) => ({ ...stage, amountCents: amountToCents(amount) })),
       videoUrl: data.videoUrl || null,
     };
   };
 
   const requestAction = (action: 'draft' | 'review', data: FormValues, addPreparedDocument = false) => {
     if (busy || submissionPending.current || saveProgress) return;
+    if (data.campaignType === 'reward' && !hasReward) {
+      setRewardError(true);
+      addRewardButton.current?.focus();
+      return;
+    }
+    const incomplete = disbursementPlan.findIndex(stage => stage.title.trim().length < 3 || !stage.purpose.trim()
+      || !stage.expectedEvidence.trim() || amountToCents(stage.amount) <= 0);
+    const disbursementTotal = disbursementPlan.reduce((sum, stage) => sum + amountToCents(stage.amount), 0);
+    if (incomplete !== -1 || disbursementTotal > Math.round(data.goalAmount * 100)) {
+      setDisbursementError(incomplete !== -1
+        ? `Completa el nombre, el monto, el uso de fondos y la evidencia prevista del hito ${incomplete + 1}.`
+        : 'La suma de los desembolsos por hitos no puede superar la meta de recaudación.');
+      disbursementSection.current?.focus();
+      return;
+    }
     if (documentsUnavailable) {
       setDocError('Espera a que se carguen los documentos guardados o reintenta su consulta antes de continuar.');
       return;
@@ -341,7 +395,15 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
   };
 
   const inputClass = "w-full border-gray-200 border-[1.5px] rounded-xl px-4 py-3 text-[15px] outline-none transition-all bg-gray-50/50 focus:bg-white focus:border-[var(--brand-green)] focus:ring-4 focus:ring-green-500/10 placeholder:text-gray-400 font-medium";
-  const labelClass = "text-[12px] font-black text-slate-500 mb-2 block tracking-wider ml-1";
+  const controlClass = `${inputClass} h-12 min-w-0`;
+  const labelTextClass = "relative text-[12px] font-black text-slate-500 tracking-wider ml-1";
+  const labelClass = `${labelTextClass} mb-2 block`;
+  const pairedLabelClass = `${labelTextClass} flex items-center gap-2 self-end pb-2`;
+  const countedLabelClass = 'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2';
+  const pairedRowClass = 'grid gap-x-6 gap-y-5 @min-[36rem]:gap-y-0';
+  const pairedFieldClass = 'grid min-w-0 content-start @min-[36rem]:row-span-3 @min-[36rem]:grid-rows-subgrid';
+  const panelClass = 'min-w-0 rounded-3xl border border-green-50 bg-slate-50/50 p-4 sm:p-6 lg:p-8';
+  const sectionTitleClass = 'text-lg font-black tracking-tight text-[var(--neutral-900)]';
   const errorClass = "border-[var(--brand-wine-500)] focus:border-[var(--brand-wine-500)] focus:ring-red-500/10 bg-red-50 focus:bg-red-50";
 
   if (initialData && !isSupportedCampaignType(initialData.campaignType)) {
@@ -349,7 +411,7 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
   }
 
   return (
-    <div className="bg-white rounded-[32px] p-8 md:p-12 shadow-xl shadow-gray-900/5 border border-green-50 animate-in fade-in zoom-in-95 duration-500 font-['Plus Jakarta Sans',sans-serif]">
+    <div className="bg-white rounded-[32px] p-4 sm:p-8 lg:p-10 shadow-xl shadow-gray-900/5 border border-green-50 animate-in fade-in zoom-in-95 duration-500 font-['Plus Jakarta Sans',sans-serif]">
       <div className="mb-10">
         <h2 className="text-2xl font-black text-[var(--neutral-900)] tracking-tight mb-2 leading-none">
           {initialData ? 'Actualizar campaña' : 'Lanzar nueva campaña'}
@@ -388,60 +450,67 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
         <p className="text-xs text-gray-600">Los archivos pendientes se conservan mientras este editor permanezca abierto. Si lo cierras o recargas, tendrás que seleccionarlos nuevamente.</p>
       </section>}
 
-      <form className="flex flex-col gap-8" onSubmit={event => { void handleSubmit(onSubmit)(event); }} aria-busy={busy} noValidate>
+      <form className="@container flex flex-col gap-5 sm:gap-8" onSubmit={event => { void handleSubmit(onSubmit)(event); }} aria-busy={busy} noValidate>
         <fieldset disabled={busy || Boolean(saveProgress)} className="contents">
-        <div><label htmlFor="campaign-type" className={labelClass}>Modalidad de campaña</label><select id="campaign-type" {...register('campaignType')} disabled={busy} className={inputClass}>{SUPPORTED_CAMPAIGN_TYPES.map(type => <option key={type} value={type}>{campaignTypeLabel(type)}</option>)}</select><p className="mt-2 text-sm text-gray-500">Los aportes utilizan saldo simulado. Puedes configurar recompensas opcionales; ninguna modalidad ofrece participación accionaria.</p></div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Fila 1: Título (2/3) y Meta de Recaudación (1/3) */}
-          <div className="flex flex-col md:col-span-2">
-            <div className="flex justify-between items-end mb-2">
-              <label htmlFor="title" className={labelClass + " mb-0 flex items-center gap-2"}>Título de la campaña <span className="text-[var(--brand-wine-500)] font-bold">*</span><InfoHint text="Nombre principal de tu campaña. Debe ser claro y memorable." /></label>
-              <span className={`text-[10px] font-bold ${titleVal.length > 200 ? 'text-red-500' : 'text-slate-400'}`}>
-                {titleVal.length}/200
-              </span>
+        <section aria-label="Datos de la campaña" className={`${panelClass} space-y-5 sm:space-y-6`}>
+          <h3 className={sectionTitleClass}>Datos de la campaña</h3>
+          <div>
+            <label htmlFor="campaign-type" className={labelClass}>Modalidad de campaña</label>
+            <select id="campaign-type" {...register('campaignType')} disabled={busy} className={controlClass}>
+              {SUPPORTED_CAMPAIGN_TYPES.map(type => <option key={type} value={type}>{campaignTypeLabel(type)}</option>)}
+            </select>
+            <p className="mt-2 text-sm text-gray-500">Los aportes utilizan saldo simulado. Ninguna modalidad ofrece participación accionaria.</p>
+          </div>
+          <div className={`${pairedRowClass} @min-[36rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]`}>
+            <div className={pairedFieldClass}>
+              <div className={countedLabelClass}>
+                <label htmlFor="title" className={`${labelTextClass} flex items-center gap-2`}>Título de la campaña <span className="text-[var(--brand-wine-500)] font-bold">*</span><InfoHint alignToLabel text="Nombre principal de tu campaña. Debe ser claro y memorable." /></label>
+                <span className={`text-[10px] font-bold ${titleVal.length > 200 ? 'text-red-500' : 'text-slate-400'}`}>
+                  {titleVal.length}/200
+                </span>
+              </div>
+              <input
+                id="title"
+                type="text"
+                placeholder="E.g. Botellas de agua reusables del océano"
+                className={`${controlClass} ${errors.title ? errorClass : ''}`}
+                maxLength={200}
+                {...register('title')}
+              />
+              {errors.title && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{errors.title.message}</span>}
             </div>
-            <input
-              id="title"
-              type="text"
-              placeholder="E.g. Botellas de agua reusables del océano"
-              className={`${inputClass} ${errors.title ? errorClass : ''}`}
-              maxLength={200}
-              {...register('title')}
-            />
-            {errors.title && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{errors.title.message}</span>}
+
+            <div className={pairedFieldClass}>
+              <label htmlFor="goalAmount" className={pairedLabelClass}>Meta de recaudación (Bs) <span className="text-[var(--brand-wine-500)] font-bold">*</span><InfoHint alignToLabel text="Monto total que quieres alcanzar con la campaña." /></label>
+              <Controller
+                name="goalAmount"
+                control={control}
+                render={({ field }) => (
+                  <input
+                    {...field}
+                    id="goalAmount"
+                    type="text"
+                    placeholder="1.000"
+                    className={`${controlClass} ${errors.goalAmount ? errorClass : ''}`}
+                    inputMode="decimal"
+                    maxLength={20}
+                    value={goalAmountInput}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      const parsed = parseLocalizedNumber(value);
+                      field.onChange(parsed ?? 0);
+                      setGoalAmountInput(value);
+                    }}
+                    onBlur={field.onBlur}
+                  />
+                )}
+              />
+              {errors.goalAmount && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{String(errors.goalAmount.message)}</span>}
+            </div>
           </div>
 
-          <div className="flex flex-col md:col-span-1">
-            <label htmlFor="goalAmount" className={`${labelClass} flex items-center gap-2`}>Meta de recaudación (Bs) <span className="text-[var(--brand-wine-500)] font-bold">*</span><InfoHint text="Monto total que quieres alcanzar con la campaña." /></label>
-            <Controller
-              name="goalAmount"
-              control={control}
-              render={({ field }) => (
-                <input
-                  {...field}
-                  id="goalAmount"
-                  type="text"
-                  placeholder="1.000"
-                  className={`${inputClass} ${errors.goalAmount ? errorClass : ''}`}
-                  inputMode="decimal"
-                  maxLength={20}
-                  value={goalAmountInput}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    const parsed = parseLocalizedNumber(value);
-                    field.onChange(parsed ?? 0);
-                    setGoalAmountInput(value);
-                  }}
-                  onBlur={field.onBlur}
-                />
-              )}
-            />
-            {errors.goalAmount && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{String(errors.goalAmount.message)}</span>}
-          </div>
-
-          {/* Fila 2: Categorías (Ancho completo 3/3) */}
-          <section aria-label="Categorías de la campaña" className="flex flex-col md:col-span-3">
-            <label className={`${labelClass} flex items-center gap-2`}>Etiquetas de categoría <span className="text-[var(--brand-wine-500)] font-bold">*</span><InfoHint text="Selecciona sectores relacionados al proyecto." /></label>
+          <section aria-label="Categorías de la campaña" className="flex flex-col">
+            <label className={`${labelClass} flex items-center gap-2`}>Etiquetas de categoría <span className="text-[var(--brand-wine-500)] font-bold">*</span><InfoHint alignToLabel text="Selecciona sectores relacionados al proyecto." /></label>
             <div className="flex flex-wrap gap-2 mt-2">
               {categoryResource.loading ? (
                 <p role="status" className="text-sm text-slate-500">Cargando categorías...</p>
@@ -450,7 +519,7 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
               ) : categories.length === 0 ? (
                 <div className="text-sm text-slate-500">
                   <p role="status">No hay categorías disponibles en este momento.</p>
-                  <button type="button" onClick={categoryResource.retry} className="action-button font-semibold">Volver a consultar categorías</button>
+                  <RefreshButton label="Volver a consultar categorías" onClick={categoryResource.retry} refreshing={categoryResource.loading || categoryResource.refreshing} className="mt-2" />
                 </div>
               ) : (
                 categories.map(c => (
@@ -471,40 +540,43 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
             {errors.categoryIds && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{errors.categoryIds.message}</span>}
           </section>
 
-          {/* Fila 3: Eslogan / frase corta (2/3) y Fecha de cierre (1/3) */}
-          <div className="flex flex-col md:col-span-2">
-            <div className="flex justify-between items-end mb-2">
-              <label htmlFor="shortDescription" className={labelClass + " mb-0 flex items-center gap-2"}>Eslogan / frase corta (opcional)<InfoHint text="Resumen breve para captar atención inmediata." /></label>
-              <span className={`text-[10px] font-bold ${sloganVal.length > 1000 ? 'text-red-500' : 'text-slate-400'}`}>
-                {sloganVal.length}/1.000
-              </span>
+          <div className={`${pairedRowClass} @min-[36rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]`}>
+            <div className={pairedFieldClass}>
+              <div className={countedLabelClass}>
+                <label htmlFor="shortDescription" className={`${labelTextClass} flex items-center gap-2`}>Eslogan / frase corta (opcional)<InfoHint alignToLabel text="Resumen breve para captar atención inmediata." /></label>
+                <span className={`text-[10px] font-bold ${sloganVal.length > 1000 ? 'text-red-500' : 'text-slate-400'}`}>
+                  {sloganVal.length}/1.000
+                </span>
+              </div>
+              <input
+                id="shortDescription"
+                type="text"
+                placeholder="Una frase impactante que defina tu proyecto"
+                className={`${controlClass} ${errors.shortDescription ? errorClass : ''}`}
+                maxLength={1000}
+                {...register('shortDescription')}
+              />
+              {errors.shortDescription && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{errors.shortDescription.message}</span>}
             </div>
-            <input
-              id="shortDescription"
-              type="text"
-              placeholder="Una frase impactante que defina tu proyecto"
-              className={`${inputClass} ${errors.shortDescription ? errorClass : ''}`}
-              maxLength={1000}
-              {...register('shortDescription')}
-            />
-            {errors.shortDescription && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{errors.shortDescription.message}</span>}
-          </div>
 
-          <div className="flex flex-col md:col-span-1">
-            <label htmlFor="endDate" className={`${labelClass} flex items-center gap-2`}>Fecha de cierre (opcional)<InfoHint text="Fecha límite para recibir aportes, en la zona horaria de tu dispositivo." /></label>
-            <input
-              id="endDate"
-              type="datetime-local"
-              className={`${inputClass} ${errors.endDate ? errorClass : ''}`}
-              min={toLocalDateTime(new Date())}
-              {...register('endDate')}
-            />
-            {errors.endDate && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{String(errors.endDate.message)}</span>}
+            <div className={pairedFieldClass}>
+              <label htmlFor="endDate" className={pairedLabelClass}>Fecha de cierre (opcional)<InfoHint alignToLabel text="Fecha límite para recibir aportes, en la zona horaria de tu dispositivo." /></label>
+              <input
+                id="endDate"
+                type="datetime-local"
+                className={`${controlClass} ${errors.endDate ? errorClass : ''}`}
+                min={toLocalDateTime(new Date())}
+                {...register('endDate')}
+              />
+              {errors.endDate && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{String(errors.endDate.message)}</span>}
+            </div>
           </div>
+        </section>
 
-          {/* Fila 4: Video Pitch URL (Ancho completo 3/3) */}
-          <div className="flex flex-col md:col-span-3">
-            <label htmlFor="videoUrl" className={`${labelClass} flex items-center gap-2`}>URL de video pitch (YouTube / TikTok - opcional)<InfoHint text="Enlace de video para presentar el proyecto." /></label>
+        <section aria-label="Presentación del proyecto" className={`${panelClass} space-y-5 sm:space-y-6`}>
+          <h3 className={sectionTitleClass}>Presentación del proyecto</h3>
+          <div className="flex flex-col">
+            <label htmlFor="videoUrl" className={`${labelClass} flex items-center gap-2`}>URL de video pitch (YouTube / TikTok - opcional)<InfoHint alignToLabel text="Enlace de video para presentar el proyecto." /></label>
             <input
               id="videoUrl"
               type="text"
@@ -523,9 +595,8 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
             )}
           </div>
 
-          {/* Fila 5: Imagen de portada (Ancho completo 3/3) */}
-          <div className="flex flex-col md:col-span-3">
-            <label className={`${labelClass} flex items-center gap-2`}>Imagen de portada <InfoHint text="Sube una imagen horizontal de buena calidad (JPG/PNG)." /></label>
+          <div className="flex flex-col">
+            <label className={`${labelClass} flex items-center gap-2`}>Imagen de portada <InfoHint alignToLabel text="Sube una imagen horizontal de buena calidad (JPG/PNG)." /></label>
             <div 
               className={`relative h-[200px] rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center overflow-hidden cursor-pointer ${coverPreview ? 'border-[var(--brand-green)] bg-green-50/10' : 'border-gray-200 hover:border-emerald-300 hover:bg-green-50/30'}`}
               onClick={() => document.getElementById('cover-upload')?.click()}
@@ -556,49 +627,76 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
             </div>
           </div>
 
-          {/* Fila 6: Propuesta de valor en detalle (Ancho completo 3/3) */}
-          <div className="flex flex-col md:col-span-3">
-            <div className="flex justify-between items-end mb-2">
-              <label htmlFor="description" className={labelClass + " mb-0 flex items-center gap-2"}>Propuesta de valor en detalle <span className="text-[var(--brand-wine-500)] font-bold">*</span><InfoHint text="Explica problema, solución y uso de fondos." /></label>
-              <span className={`text-[10px] font-bold ${descVal.length > 100000 ? 'text-red-500' : 'text-slate-400'}`}>
+          <div className="flex flex-col">
+            <div className={countedLabelClass}>
+              <label htmlFor="description" className={`${labelTextClass} flex items-center gap-2`}>{CAMPAIGN_PROPOSAL_LABEL} <span className="text-[var(--brand-wine-500)] font-bold">*</span><InfoHint alignToLabel text="Explica problema, solución y uso de fondos." /></label>
+              <span className={`text-[10px] font-bold ${descVal.length > MAX_PROPOSAL_LENGTH ? 'text-red-500' : 'text-slate-400'}`}>
                 {descVal.length}/100.000
               </span>
+            </div>
+            <div role="group" aria-label="Formato de la propuesta" className="mb-2 flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1">
+              {([
+                ['bold', 'Negrita'],
+                ['heading', 'Subtítulo'],
+                ['bullet', 'Lista con viñetas'],
+              ] as const).map(([format, label]) => (
+                <button key={format} type="button" onClick={() => applyProposalFormat(format)}
+                  className="cursor-pointer rounded-lg px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-green-700">
+                  {label}
+                </button>
+              ))}
+              <button type="button" aria-controls={proposalPreviewId} aria-expanded={showProposalPreview}
+                onClick={() => setShowProposalPreview(show => !show)}
+                className="cursor-pointer rounded-lg px-3 py-2 text-xs font-bold text-[var(--brand-green)] hover:bg-green-50 focus-visible:outline-2 focus-visible:outline-green-700">
+                {showProposalPreview ? 'Ocultar vista previa del formato' : 'Ver vista previa del formato'}
+              </button>
             </div>
             <textarea
               id="description"
               placeholder="Cuenta tu historia, el origen de tu idea y cómo planeas usar el capital..."
               className={`${inputClass} resize-none overflow-hidden ${errors.description ? errorClass : ''}`}
-              maxLength={100000}
-              {...register('description')}
+              maxLength={MAX_PROPOSAL_LENGTH}
+              {...register('description', { onChange: () => setProposalFormatError(false) })}
               ref={(e) => {
                 register('description').ref(e);
                 descriptionRef.current = e;
               }}
             />
+            {proposalFormatError && <p role="status" className="mt-2 text-xs text-red-700">El formato supera el límite de 100.000 caracteres.</p>}
             {errors.description && <span className="text-[11px] font-bold text-[var(--brand-wine-500)] mt-2 ml-1">{errors.description.message}</span>}
+            <div id={proposalPreviewId} hidden={!showProposalPreview} role="region" aria-label="Vista previa del formato" className="mt-3 rounded-xl border border-slate-200 p-4 text-sm leading-relaxed text-slate-700">
+              {showProposalPreview && <CampaignProposal value={descVal || 'Escribe la propuesta para ver el formato aplicado.'} />}
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div className="bg-slate-50/50 rounded-3xl p-6 md:p-8 border border-green-50">
+        <section aria-label={CAMPAIGN_REWARDS_LABEL} className={panelClass}>
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8">
             <div>
-              <h3 className="text-lg font-black text-[var(--neutral-900)] tracking-tight mb-1 flex items-center gap-2">
-                <Gift size={20} className="text-amber-500" />
-                Estructura de recompensas
+              <h3 className={`${sectionTitleClass} mb-1`}>
+                {CAMPAIGN_REWARDS_LABEL}
+                {requiresRewards && <span aria-hidden="true" className="ml-2 text-[var(--brand-wine-500)]">*</span>}
               </h3>
               <p className="text-[13px] text-slate-500 font-medium">
-                Define beneficios automáticos basados en el porcentaje de contribución respecto a la meta.
+                {requiresRewards ? 'Agrega al menos un nivel de recompensa.' : 'Puedes agregar niveles de recompensa de forma opcional.'}{' '}
+                Los rangos se expresan como porcentaje de la meta.
               </p>
             </div>
             <button
               type="button"
+              ref={addRewardButton}
+              aria-describedby={showRewardsError ? rewardsErrorId : undefined}
               onClick={() => setShowRewardForm(true)}
               className="bg-white hover:bg-green-50 text-[var(--brand-green)] font-black px-6 py-2.5 rounded-xl border border-green-100 shadow-sm transition-all active:scale-95 flex items-center gap-2 text-[13px]"
             >
-              <Plus size={16} strokeWidth={3} />
               Agregar nivel
             </button>
           </div>
+          {showRewardsError && (
+            <p id={rewardsErrorId} role="alert" className="mb-4 text-sm font-medium text-[var(--brand-wine-500)]">
+              Agrega al menos una recompensa para guardar o enviar a revisión una campaña con recompensas.
+            </p>
+          )}
 
           {/* Rewards List */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -654,7 +752,7 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
                   
                   <div className="space-y-5">
                     <div>
-                      <label className={`${labelClass} flex items-center gap-2`}>Título * <InfoHint text="Nombre del nivel de recompensa." /></label>
+                      <label className={`${labelClass} flex items-center gap-2`}>Título * <InfoHint alignToLabel text="Nombre del nivel de recompensa." /></label>
                       <input 
                         type="text" 
                         className={inputClass}
@@ -665,7 +763,7 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
                       />
                     </div>
                     <div>
-                      <label className={`${labelClass} flex items-center gap-2`}>Descripción * <InfoHint text="Beneficios concretos que recibirá el donante." /></label>
+                      <label className={`${labelClass} flex items-center gap-2`}>Descripción * <InfoHint alignToLabel text="Beneficios concretos que recibirá el donante." /></label>
                       <textarea 
                         className={`${inputClass} resize-none`}
                         rows={3}
@@ -675,12 +773,13 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
                         maxLength={500}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className={`${labelClass} flex items-center gap-2`}>Porcentaje mínimo (%) * <InfoHint text="Aporte mínimo para desbloquear este nivel." /></label>
+                    <div className={`${pairedRowClass} @min-[36rem]:grid-cols-2`}>
+                      <div className={pairedFieldClass}>
+                        <label htmlFor="reward-min-percentage" className={pairedLabelClass}>Porcentaje mínimo (%) * <InfoHint alignToLabel text="Aporte mínimo para desbloquear este nivel." /></label>
                         <input 
+                          id="reward-min-percentage"
                           type="number" 
-                          className={inputClass}
+                          className={controlClass}
                           value={rewardData.minPercentage}
                           onChange={e => {
                             setRewardData({...rewardData, minPercentage: Number(e.target.value)});
@@ -690,11 +789,12 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
                           max="100"
                         />
                       </div>
-                      <div>
-                        <label className={`${labelClass} flex items-center gap-2`}>Porcentaje máximo (%) * <InfoHint text="Tope de aporte para este nivel." /></label>
+                      <div className={pairedFieldClass}>
+                        <label htmlFor="reward-max-percentage" className={pairedLabelClass}>Porcentaje máximo (%) * <InfoHint alignToLabel text="Tope de aporte para este nivel." /></label>
                         <input 
+                          id="reward-max-percentage"
                           type="number" 
-                          className={inputClass}
+                          className={controlClass}
                           value={rewardData.maxPercentage}
                           onChange={e => {
                             setRewardData({...rewardData, maxPercentage: Number(e.target.value)});
@@ -730,13 +830,11 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
                 </div>
               </div>
             )}
-          </div>
+        </section>
 
-        {/* Documents Section */}
-        <div className="bg-slate-50/50 rounded-3xl p-6 md:p-8 border border-green-50">
+        <section aria-label="Documentación de respaldo" className={panelClass}>
           <div className="mb-6">
-            <h3 className="text-lg font-black text-[var(--neutral-900)] tracking-tight mb-1 flex items-center gap-2">
-              <AlertCircle size={20} className="text-[var(--brand-green)]" />
+            <h3 className={`${sectionTitleClass} mb-1 flex items-center gap-2`}>
               Documentación de respaldo <span className="text-[var(--brand-wine-500)] font-bold">*</span>
             </h3>
             <p className="text-[13px] text-slate-500 font-medium">
@@ -773,7 +871,7 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
                   </li>)}
                 </ul>
               )}
-              <button type="button" disabled={busy || Boolean(saveProgress)} onClick={savedDocuments.retry} className="action-button text-sm font-bold text-[var(--brand-green-700)]">Actualizar documentos guardados</button>
+              <RefreshButton label="Actualizar documentos guardados" onClick={savedDocuments.retry} disabled={busy || Boolean(saveProgress)} refreshing={savedDocuments.loading || savedDocuments.refreshing} />
               <p className="text-xs text-slate-500">Los documentos pendientes de revisión y aprobados cuentan como respaldo. Los rechazados se conservan para consulta y no cuentan como respaldo. Puedes actualizar esta lista para renovar los enlaces de descarga.</p>
             </>}
           </section>}
@@ -798,7 +896,7 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
             )}
           </div>
 
-          <div className="bg-white p-6 rounded-2xl border border-slate-200">
+          <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200">
             {(docFile || pendingDocumentAction) && <div ref={documentNoticeRef} tabIndex={-1} className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
               {docFile && <p role="status"><strong>{docFile.name}</strong> está pendiente de añadir a Documentos nuevos.</p>}
               {pendingDocumentAction && (
@@ -809,30 +907,30 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
                 </button>
               )}
             </div>}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor={documentFieldId + '-file'} className={`${labelClass} flex items-center gap-2`}>Archivo * <InfoHint text="Documento de respaldo: permisos, cotizaciones, evidencias, etc." /></label>
+            <div className={`${pairedRowClass} @min-[36rem]:grid-cols-2`}>
+              <div className={pairedFieldClass}>
+                <label htmlFor={documentFieldId + '-file'} className={pairedLabelClass}>Archivo * <InfoHint alignToLabel text="Documento de respaldo: permisos, cotizaciones, evidencias, etc." /></label>
                 <input
                   id={documentFieldId + '-file'}
                   ref={documentFileRef}
                   aria-describedby={documentFieldId + '-help' + (docError ? ' ' + documentFieldId + '-error' : '')}
                   type="file"
-                  className={inputClass}
+                  className={controlClass}
                   onChange={e => {
                     documentAdditionPending.current = false;
                     setDocFile(e.target.files?.[0] || null);
                   }}
                 />
               </div>
-              <div>
-                <label htmlFor={documentFieldId + '-justification'} className={`${labelClass} flex items-center gap-2`}>Justificación * <InfoHint text="Describe por qué este documento valida tu campaña." /></label>
+              <div className={pairedFieldClass}>
+                <label htmlFor={documentFieldId + '-justification'} className={pairedLabelClass}>Justificación * <InfoHint alignToLabel text="Describe por qué este documento valida tu campaña." /></label>
                 <input
                   id={documentFieldId + '-justification'}
                   ref={documentJustificationRef}
                   aria-describedby={documentFieldId + '-help' + (docError ? ' ' + documentFieldId + '-error' : '')}
                   type="text"
                   placeholder="Ej. Cotización oficial del proveedor"
-                  className={inputClass}
+                  className={controlClass}
                   value={docJustification}
                   onChange={e => setDocJustification(e.target.value)}
                 />
@@ -846,7 +944,13 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
               Añadir documento
             </button>
           </div>
-        </div>
+        </section>
+
+        <section aria-label="Plan de fondos" tabIndex={-1} ref={disbursementSection} className={`${panelClass} space-y-4`}>
+          <h3 className={sectionTitleClass}>Plan de fondos por hitos</h3>
+          {disbursementError && <p role="alert" className="text-sm text-[var(--brand-wine-500)]">{disbursementError}</p>}
+          <DisbursementPlanFields items={disbursementPlan} setItems={items => { setDisbursementPlan(items); setDisbursementError(''); }} />
+        </section>
 
         {!saveProgress && <div className="flex flex-col md:flex-row justify-end items-center gap-4 mt-8 pt-8 border-t border-green-50">
           <button
@@ -855,7 +959,6 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
             onClick={() => setConfirmAction('discard')}
             disabled={busy}
           >
-            <X size={18} strokeWidth={2.5} />
             Descartar
           </button>
           <button
@@ -863,17 +966,11 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
             disabled={busy || documentsUnavailable}
             className="w-full md:w-auto bg-white hover:bg-slate-100 text-[var(--neutral-900)] font-black px-8 py-3.5 rounded-xl transition-all active:scale-95 border border-slate-200 cursor-pointer text-[14px] flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            {busy ? (
-              <>
-                <div className="w-5 h-5 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
+            {busy ? (<>
                 Guardando...
-              </>
-            ) : (
-              <>
-                <Save size={18} strokeWidth={2.5} />
+              </>) : (<>
                 Guardar borrador
-              </>
-            )}
+              </>)}
           </button>
           {onSubmitForReview && (
             <button
@@ -882,17 +979,11 @@ function CampaignFormContent({ initialData, onSuccess, onSubmitForReview, onCanc
               className="w-full md:w-auto bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] text-white font-black px-8 py-3.5 rounded-xl transition-all active:scale-95 shadow-lg shadow-green-500/20 border-none cursor-pointer text-[14px] flex items-center justify-center gap-2 disabled:opacity-50"
               onClick={event => { void handleSubmit(data => requestAction('review', data))(event); }}
             >
-              {busy ? (
-                <>
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              {busy ? (<>
                   Enviando...
-                </>
-              ) : (
-                <>
-                  <Send size={18} strokeWidth={2.5} />
+                </>) : (<>
                   Enviar a revisión
-                </>
-              )}
+                </>)}
             </button>
           )}
         </div>}

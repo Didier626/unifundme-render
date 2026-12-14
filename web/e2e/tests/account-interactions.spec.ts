@@ -113,6 +113,7 @@ for (const width of [390, 1440]) {
     const database = new DatabaseSync(resolve(process.env.UFM_E2E_RUNTIME!, 'runtime.sqlite'));
     try { database.prepare('UPDATE users SET email_verified = 0 WHERE id = ?').run(f.accounts.superadmin.id); } finally { database.close(); }
     await signIn(page, 'superadmin', '/admin/account-settings');
+    await expect(page.getByRole('heading', { name: 'Configuración de cuenta', exact: true }).locator('..').locator('svg')).toHaveCount(0);
     const send = page.getByRole('button', { name: 'Enviar verificación', exact: true });
     const refresh = page.getByRole('button', { name: 'Ya confirmé mi correo: actualizar estado', exact: true });
     await expect(send).toBeVisible();

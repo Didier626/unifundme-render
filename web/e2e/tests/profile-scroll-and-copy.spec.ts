@@ -1,7 +1,88 @@
-import { test, expect, fixtures as f } from './fixtures';
+import { test, expect, fixtures as f, headers } from './fixtures';
 
 test.beforeEach(async ({ page, baseURL }) => {
   await page.route('**/*', route => route.request().url().startsWith(baseURL!) ? route.continue() : route.abort());
+});
+
+test('invalid company URL explains the prefix and keeps the edited data', async ({ page, request }) => {
+  const profilePath = '/api/v1/entrepreneurs/me/profile';
+  const invalid = await request.put(profilePath, { headers: headers('owner'), data: { website: 'htttps://miempresa.com' } });
+  expect(invalid.status()).toBe(422);
+  const error = await invalid.json();
+  expect(error.errors.website[0]).toContain('sitio web oficial');
+  expect(error.errors.website[0]).toContain('https://miempresa.com');
+  expect(error.validationRules.website).toContain('url');
+
+  await page.addInitScript(user => {
+    localStorage.setItem('accessToken', user.token);
+    localStorage.setItem('userId', user.id);
+    localStorage.setItem('userEmail', user.email);
+    localStorage.setItem('userRole', 'entrepreneur');
+  }, f.accounts.owner);
+  await page.goto('/entrepreneur-profile');
+  await page.getByRole('button', { name: 'Editar empresa', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Información de la empresa' });
+  const website = dialog.getByRole('textbox', { name: 'Sitio web oficial' });
+  await website.fill('htttps://miempresa.com');
+  const confirm = dialog.getByRole('button', { name: 'Confirmar cambios' });
+  await confirm.click();
+  await expect(website).toHaveAccessibleDescription(/inicio del enlace es incorrecto.*https:\/\/miempresa\.com/);
+  await expect(website).toHaveValue('htttps://miempresa.com');
+  await expect(website).toBeFocused();
+  await website.fill('miempresa.com');
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  const profile = await request.get(profilePath, { headers: headers('owner') });
+  expect((await profile.json()).data.website).toBe('https://miempresa.com');
+});
+
+test('shared API validation names the fields and explains their requirements', async ({ request }) => {
+  const invalid = await request.post('/api/v1/users/register', {
+    data: { email: 'sin-arroba', password: 'abcdefgh' },
+  });
+  expect(invalid.status()).toBe(422);
+  const error = await invalid.json();
+  expect(error.errors.email).toEqual(['Ingresa un correo válido en «correo electrónico», por ejemplo, nombre@ejemplo.com.']);
+  expect(error.errors.password).toContain('La contraseña debe tener al menos una letra mayúscula y un número.');
+  expect(error.validationRules.email).toContain('email');
+  expect(error.message.join(' ')).not.toContain('validation.');
+});
+
+test('the first cards in Información and Finanzas share their top edge', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(user => {
+    localStorage.setItem('accessToken', user.token);
+    localStorage.setItem('userId', user.id);
+    localStorage.setItem('userEmail', user.email);
+    localStorage.setItem('userRole', 'entrepreneur');
+  }, f.accounts.owner);
+  await page.route('**/api/v1/entrepreneurs/me/profile', async route => {
+    const response = await route.fetch();
+    const profile = await response.json();
+    Object.assign(profile.data, {
+      addressLine: 'Avenida de prueba',
+      bankAccountNumber: '12345',
+      avatarUrl: '/favicon.ico',
+    });
+    await route.fulfill({ response, json: profile });
+  });
+  await page.goto('/entrepreneur-profile');
+  const biography = page.getByRole('complementary', { name: 'Información del perfil', exact: true })
+    .locator(':scope > div').first();
+  await expect(biography).toContainText('Biografía y redes sociales');
+
+  for (const [tab, heading, cardSelector] of [
+    ['Información', 'Datos personales', 'xpath=ancestor::section[1]'],
+    ['Finanzas', 'Metas económicas', 'xpath=../..'],
+  ]) {
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    const card = page.getByRole('heading', { name: heading, exact: true }).locator(cardSelector);
+    await expect(card).toBeVisible();
+    await expect.poll(async () => {
+      const [left, right] = await Promise.all([biography.boundingBox(), card.boundingBox()]);
+      return Math.abs(left!.y - right!.y);
+    }, { message: `Alineación de las tarjetas en ${tab}` }).toBeLessThan(1);
+  }
 });
 
 for (const width of [1280, 1920]) {

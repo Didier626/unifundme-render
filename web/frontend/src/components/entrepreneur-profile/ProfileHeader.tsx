@@ -1,4 +1,4 @@
-﻿import { useRef } from 'react';
+import { useRef } from 'react';
 import type { EntrepreneurProfile } from '../../types/entrepreneur.types';
 import {
   Building2,
@@ -6,8 +6,7 @@ import {
   MapPin,
   Globe,
   Camera,
-  Pencil,
-  CheckCircle2
+  CheckCircle2,
 } from 'lucide-react';
 import { getImageUrl } from '../../utils/image.utils';
 
@@ -89,7 +88,7 @@ export function ProfileHeader({ profile, onEdit, uploadAvatar, uploadCover }: Pr
             onClick={() => coverInputRef.current?.click()}
             className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 lg:bottom-6 lg:right-8 bg-white/95 hover:bg-white lg:bg-white/10 lg:hover:bg-white/20 text-slate-700 lg:text-white border border-white/80 lg:border-white/20 px-3 lg:px-4 py-2 rounded-md lg:rounded-xl text-[12px] font-bold transition-all active:scale-95 flex items-center gap-2 z-20 cursor-pointer shadow-sm lg:backdrop-blur-md"
           >
-            <Camera size={14} strokeWidth={2.5} />
+            <Camera size={14} strokeWidth={2.5} className="sm:hidden" aria-hidden="true" />
             <span className="hidden sm:inline">Actualizar portada</span>
           </button>
         </div>
@@ -123,7 +122,6 @@ export function ProfileHeader({ profile, onEdit, uploadAvatar, uploadCover }: Pr
               onClick={() => avatarInputRef.current?.click()}
               className="absolute inset-0 z-20 bg-[var(--neutral-900)]/60 text-white opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 lg:gap-2 rounded-full lg:rounded-[48px] cursor-pointer border-none"
             >
-              <Camera className="w-5 h-5 lg:w-6 lg:h-6" strokeWidth={2.5} />
               <span className="text-[10px] font-black">Cambiar</span>
             </button>
 
@@ -180,7 +178,6 @@ export function ProfileHeader({ profile, onEdit, uploadAvatar, uploadCover }: Pr
               onClick={() => onEdit('profile')}
               className="flex-1 sm:flex-none bg-slate-100 lg:bg-white hover:bg-[var(--brand-green-50)] text-slate-700 font-bold px-4 lg:px-6 py-2.5 lg:py-3 rounded-md lg:rounded-xl border border-slate-200 lg:border-gray-100 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer text-[13px] lg:shadow-sm"
             >
-              <Pencil size={16} strokeWidth={2.5} />
               Editar perfil
             </button>
           </div>

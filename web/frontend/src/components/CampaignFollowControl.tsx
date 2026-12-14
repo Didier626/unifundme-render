@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bell } from 'lucide-react';
 import { getCampaignFollow, saveCampaignFollow, type FollowPreferences } from '../api/campaign-follows.api';
 import { useAsyncResource } from '../hooks/useAsyncResource';
 import { RequestErrorNotice } from './RequestErrorNotice';
@@ -68,7 +67,6 @@ function FollowAction({ campaignId, authenticated }: { campaignId: string; authe
     <button type="button" onClick={configure} aria-expanded={open}
       disabled={busy || resource.loading || Boolean(resource.error) || Boolean(unavailable)}
       className="inline-flex items-center gap-2 font-semibold text-green-800 disabled:opacity-50">
-      <Bell size={16} />
       {resource.loading ? 'Consultando seguimiento...' : resource.data?.following ? 'Configurar seguimiento' : 'Seguir campaña'}
     </button>
     {unavailable && <p className="text-gray-600">El seguimiento está disponible para campañas activas.</p>}

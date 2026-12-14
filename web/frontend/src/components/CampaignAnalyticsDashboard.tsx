@@ -113,20 +113,14 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
   }, [dailyProgress, startDate, now]);
 
   // 3. Desglose de Fuentes de Financiamiento (Donut Chart)
-  const pieData = useMemo(() => {
-    if (fundingBreakdown.length === 0) {
-      return [{ name: 'Sin aportes', value: 100, color: 'var(--neutral-200)' }];
-    }
-
-    // Filtrar los que tengan aportes para no saturar el gráfico
-    return fundingBreakdown
-      .filter((b) => b.totalAmount > 0)
-      .map((b, idx) => ({
-        name: b.rewardTitle,
-        value: b.totalAmount,
-        color: PIE_COLORS[idx % PIE_COLORS.length]
-      }));
-  }, [fundingBreakdown]);
+  const pieData = fundingBreakdown
+    .filter((item) => item.totalAmount > 0)
+    .map((item, index) => ({
+      id: item.rewardTierId ?? 'no-reward',
+      name: item.rewardTitle,
+      value: item.totalAmount,
+      color: PIE_COLORS[index % PIE_COLORS.length],
+    }));
 
   return (
     <div className="space-y-8 font-['Plus Jakarta Sans',sans-serif]">
@@ -182,10 +176,8 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
         </div>
       </div>
 
-      {/* ── CHARTS CONTAINER: GRID LAYOUT ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Evolution temporal chart (takes 2 columns) */}
-        <div className="lg:col-span-2 bg-white rounded-[32px] border border-slate-100 p-6 md:p-8 shadow-sm flex flex-col">
+      <div className="grid min-w-0 gap-6">
+        <section aria-label="Evolución de recaudación" className="min-w-0 rounded-[32px] border border-slate-100 bg-white p-4 shadow-sm sm:p-6 md:p-8">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-green-50 text-[var(--brand-green)] flex items-center justify-center">
@@ -198,8 +190,8 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
             </div>
           </div>
 
-          <div className="flex-1 min-h-[300px] w-full">
-            <ResponsiveContainer width="100%" height={300}>
+          <div className="h-64 min-w-0 w-full sm:h-80">
+            <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorAccumulated" x1="0" y1="0" x2="0" y2="1">
@@ -243,10 +235,9 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
               </AreaChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </section>
 
-        {/* Funding sources breakdown donut chart */}
-        <div className="bg-white rounded-[32px] border border-slate-100 p-6 md:p-8 shadow-sm flex flex-col justify-between">
+        <section aria-label="Desglose de ingresos" className="@container min-w-0 rounded-[32px] border border-slate-100 bg-white p-4 shadow-sm sm:p-6 md:p-8">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
@@ -261,54 +252,49 @@ function CampaignAnalyticsContent({ finance, startDate, createdAt }: Props & { f
             </div>
           </div>
 
-          <div className="flex-1 flex flex-col items-center justify-center min-h-[220px]">
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie
-                  data={pieData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={55}
-                  outerRadius={75}
-                  paddingAngle={4}
-                  dataKey="value"
-                >
-                  {pieData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <RechartsTooltip
-                  contentStyle={{
-                    backgroundColor: 'var(--neutral-900)',
-                    border: 'none',
-                    borderRadius: '12px',
-                    color: 'var(--neutral-white)',
-                    fontFamily: "'Plus Jakarta Sans', sans-serif"
-                  }}
-                  formatter={(value) => [
-                    `Bs. ${(value ?? 0).toLocaleString('es-BO')}`,
-                    'Valor'
-                  ]}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-
-            {/* Custom Legend */}
-            <div className="w-full mt-4 space-y-2.5 max-h-[140px] overflow-y-auto pr-1">
-              {pieData.map((entry, idx) => (
-                <div key={idx} className="flex items-center justify-between text-[11px] font-bold text-slate-600">
-                  <div className="flex items-center gap-2 max-w-[70%]">
-                    <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: entry.color }} />
-                    <span className="truncate leading-none">{entry.name}</span>
-                  </div>
-                  <span className="text-slate-900 font-black">
-                    {formatCampaignCurrency(entry.value, currency)}
-                  </span>
-                </div>
-              ))}
+          {pieData.length === 0 ? (
+            <p className="rounded-2xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-600">
+              Aún no hay aportes para desglosar.
+            </p>
+          ) : (
+            <div className="grid min-w-0 items-center gap-5 @min-[29rem]:grid-cols-2">
+              <div className="h-56 min-w-0 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={pieData} innerRadius="55%" outerRadius="85%" paddingAngle={4} dataKey="value">
+                      {pieData.map((entry) => (
+                        <Cell key={entry.id} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <RechartsTooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--neutral-900)',
+                        border: 'none',
+                        borderRadius: '12px',
+                        color: 'var(--neutral-white)',
+                        fontFamily: "'Plus Jakarta Sans', sans-serif",
+                      }}
+                      formatter={(value) => [formatCampaignCurrency(Number(value ?? 0), currency), 'Recaudado']}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className="min-w-0 space-y-3 text-sm font-semibold text-slate-700">
+                {pieData.map((entry) => (
+                  <li key={entry.id} className="flex items-baseline justify-between gap-3">
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
+                      <span className="wrap-anywhere">{entry.name}</span>
+                    </span>
+                    <span className="shrink-0 font-bold text-slate-900">
+                      {formatCampaignCurrency(entry.value, currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
-        </div>
+          )}
+        </section>
       </div>
 
       {/* ── BOTTOM STATS ROW: AUDIT INFO ── */}

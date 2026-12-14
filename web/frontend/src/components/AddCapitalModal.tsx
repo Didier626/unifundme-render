@@ -9,7 +9,6 @@ import {
   StickyNote,
   CheckCircle2,
   AlertCircle,
-  Loader2,
   ArrowUpCircle,
 } from 'lucide-react';
 
@@ -255,17 +254,11 @@ function AddCapitalContent({ onClose, onSuccess, currentAvailable, currentMax }:
               disabled={loading || parsedAmount < 100}
               className="w-full py-4 rounded-2xl bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] text-white font-black text-[15px] tracking-tight transition-all shadow-lg shadow-[var(--brand-green)]/20/20 border-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98] flex items-center justify-center gap-2"
             >
-              {loading ? (
-                <>
-                  <Loader2 size={18} className="animate-spin" strokeWidth={3} />
+              {loading ? (<>
                   Procesando...
-                </>
-              ) : (
-                <>
-                  <ArrowUpCircle size={18} strokeWidth={2.5} />
+                </>) : (<>
                   Confirmar +{parsedAmount >= 100 ? formatCurrency(parsedAmount) : 'Bs. 0'}
-                </>
-              )}
+                </>)}
             </button>
           </form>
         )}

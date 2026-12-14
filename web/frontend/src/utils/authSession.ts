@@ -1,7 +1,18 @@
 import type { AuthUser } from '../api/auth.api.ts';
 import { primaryRoleFromServerRoles } from './authRole.ts';
 
-const SESSION_KEYS = ['accessToken', 'userId', 'userEmail', 'userRole', 'adminAccessLevel'];
+const INITIAL_PASSWORD_KEY = 'mustChangePassword';
+export const INITIAL_PASSWORD_PATH = '/change-initial-password';
+const SESSION_KEYS = ['accessToken', 'userId', 'userEmail', 'userRole', 'adminAccessLevel', INITIAL_PASSWORD_KEY];
+
+export function initialPasswordChangeRequired(): boolean {
+  return localStorage.getItem(INITIAL_PASSWORD_KEY) === 'true' && !!localStorage.getItem('accessToken');
+}
+
+export function storeInitialPasswordStatus(required: boolean): void {
+  if (required) localStorage.setItem(INITIAL_PASSWORD_KEY, 'true');
+  else localStorage.removeItem(INITIAL_PASSWORD_KEY);
+}
 
 export function clearStoredSession(): void {
   for (const key of SESSION_KEYS) localStorage.removeItem(key);
@@ -43,6 +54,8 @@ export function establishSession(token: string, user: AuthUser): string {
   localStorage.setItem('userEmail', user.email);
   localStorage.setItem('userRole', role);
   if (adminRole) localStorage.setItem('adminAccessLevel', adminRole);
+  storeInitialPasswordStatus(user.mustChangePassword === true);
+  if (user.mustChangePassword) return INITIAL_PASSWORD_PATH;
   return adminRole === 'super_admin'
     ? '/superadmin'
     : adminRole === 'admin'

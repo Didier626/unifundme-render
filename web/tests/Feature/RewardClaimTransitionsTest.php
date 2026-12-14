@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Campaign;
+use App\Models\CampaignTeamMember;
 use App\Models\Category;
 use App\Models\EntrepreneurProfile;
 use App\Models\Investment;
@@ -69,6 +70,47 @@ class RewardClaimTransitionsTest extends TestCase
     private function snapshot(): array
     {
         return [$this->claim->fresh()->getAttributes(), Investment::find($this->claim->investment_id)->getAttributes(), $this->campaign->fresh()->getAttributes(), $this->donor->investor->fresh()->getAttributes(), $this->owner->entrepreneur->fresh()->getAttributes(), Notification::count(), DB::table('transactions')->count(), DB::table('campaign_financial_movements')->count(), DB::table('reward_tiers')->sum('current_claims')];
+    }
+
+    public function test_incident_remains_visible_without_its_tier_and_the_owner_response_reaches_the_donor(): void
+    {
+        $incident = $this->login($this->donor)->postJson('/api/v1/investments/me/reward-claims/'.$this->claim->id.'/incidents', [
+            'description' => 'Falta una parte de la recompensa recibida.',
+        ])->assertCreated()->json('data.id');
+        $this->campaign->rewards()->delete();
+        $claimsPath = '/api/v1/campaigns/'.$this->campaign->id.'/rewards/claims';
+        $this->login($this->owner)->getJson($claimsPath)->assertOk()
+            ->assertJsonPath('data.0.claim_id', $this->claim->id)
+            ->assertJsonPath('data.0.reward_title', null)
+            ->assertJsonPath('data.0.incidents.0.id', $incident);
+        $this->patchJson($this->path.'/incidents/'.$incident, ['resolution' => 'Enviaremos el elemento que falta.'])
+            ->assertOk()->assertJsonPath('data.incident.status', 'resolved')->assertJsonPath('data.claim_status', 'pending');
+        $this->login($this->donor)->getJson('/api/v1/investments/me')->assertOk()
+            ->assertJsonPath('data.0.rewardIncidents.0.id', $incident)
+            ->assertJsonPath('data.0.rewardIncidents.0.status', 'resolved')
+            ->assertJsonPath('data.0.rewardIncidents.0.resolution', 'Enviaremos el elemento que falta.');
+    }
+
+    public function test_only_the_owner_or_a_current_authorized_collaborator_can_read_and_resolve_incidents(): void
+    {
+        $incident = $this->login($this->donor)->postJson('/api/v1/investments/me/reward-claims/'.$this->claim->id.'/incidents', [
+            'description' => 'La recompensa recibida está incompleta.',
+        ])->assertCreated()->json('data.id');
+        $outsider = $this->user('entrepreneur');
+        $claimsPath = '/api/v1/campaigns/'.$this->campaign->id.'/rewards/claims';
+        $resolvePath = $this->path.'/incidents/'.$incident;
+        $this->login($outsider)->getJson($claimsPath)->assertForbidden();
+        $this->patchJson($resolvePath, ['resolution' => 'Respuesta ajena'])->assertForbidden();
+        $member = CampaignTeamMember::create(['campaign_id' => $this->campaign->id, 'user_id' => $outsider->id,
+            'joined_at' => now(), 'permissions' => ['manageRewards' => true]]);
+        $this->getJson($claimsPath)->assertOk()->assertJsonPath('data.0.incidents.0.id', $incident);
+        $member->update(['permissions' => ['manageRewards' => false]]);
+        $this->patchJson($resolvePath, ['resolution' => 'Permiso revocado'])->assertForbidden();
+        $member->update(['permissions' => ['manageRewards' => true]]);
+        $this->patchJson($resolvePath, ['resolution' => 'El equipo repondrá el elemento faltante.'])
+            ->assertOk()->assertJsonPath('data.incident.status', 'resolved');
+        $this->patchJson($resolvePath, ['resolution' => 'Segunda respuesta'])->assertUnprocessable();
+        $this->assertDatabaseHas('reward_claim_incidents', ['id' => $incident, 'resolved_by' => $outsider->id]);
     }
 
     public function test_refunded_claim_cannot_be_reopened_or_modified_and_history_stays_cancelled(): void

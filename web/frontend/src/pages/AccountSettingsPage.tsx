@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Settings,
   Eye,
   EyeOff,
   ShieldCheck,
   User,
-  ChevronRight,
   CheckCircle,
   XCircle,
   Clock,
@@ -152,16 +150,11 @@ export function AccountSettingsPage({ administrative = false }: { administrative
 
       <div className="max-w-2xl mx-auto px-4 py-10 space-y-6">
         {/* Header */}
-        <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[var(--brand-green)]/10 flex items-center justify-center flex-shrink-0">
-            <Settings size={22} className="text-[var(--brand-green)]" strokeWidth={2} />
-          </div>
-          <div>
-            <h1 className="text-[22px] font-bold text-gray-900">Configuración de cuenta</h1>
-            {user && (
-              <p className="text-[13px] text-gray-500 mt-0.5">{user.email}</p>
-            )}
-          </div>
+        <div>
+          <h1 className="text-[22px] font-bold text-gray-900">Configuración de cuenta</h1>
+          {user && (
+            <p className="text-[13px] text-gray-500 mt-0.5">{user.email}</p>
+          )}
         </div>
 
         {/* Loading / Error */}
@@ -345,15 +338,9 @@ export function AccountSettingsPage({ administrative = false }: { administrative
                       disabled={pwLoading}
                       className="w-full py-2.5 rounded-xl bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white text-[14px] font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
-                      {pwLoading ? (
-                        <>
-                          <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24" fill="none">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
-                          </svg>
+                      {pwLoading ? (<>
                           Actualizando…
-                        </>
-                      ) : (
+                        </>) : (
                         'Actualizar contraseña'
                       )}
                     </button>
@@ -377,14 +364,10 @@ export function AccountSettingsPage({ administrative = false }: { administrative
                 style={{ textDecoration: 'none' }}
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[var(--brand-green)]/10 flex items-center justify-center">
-                    <User size={15} className="text-[var(--brand-green)]" strokeWidth={2} />
-                  </div>
                   <span className="text-[14px] font-medium text-gray-700 group-hover:text-[var(--brand-green-700)]">
                     {profileLabel}
                   </span>
                 </div>
-                <ChevronRight size={16} className="text-gray-400 group-hover:text-[var(--brand-green)]" />
               </Link>
             </section>
 

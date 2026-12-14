@@ -1,3 +1,4 @@
+import { RefreshButton } from './RefreshButton';
 import {createRequestId} from '../utils/requestId';
 import {useCallback, useId, useRef, useState} from 'react';
 import type {CampaignMilestone, CreateCampaignMilestoneDto, MilestoneEvidence, MilestoneStatus} from '../types/campaign.types';
@@ -47,7 +48,7 @@ export function CampaignMilestonesTab({campaignId,readOnly=false,collaboration=f
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h3 className="text-xl font-bold">Hitos del proyecto</h3><p className="mt-1 text-sm text-slate-600">Registra la ejecución real del proyecto y sus evidencias. Los hitos serán visibles cuando la campaña sea pública.</p></div>
       <div className="flex gap-3">
-        <button type="button" className={secondaryClass} disabled={busy||resource.loading} onClick={resource.retry}>Actualizar hitos</button>
+        <RefreshButton label="Actualizar hitos" onClick={resource.retry} disabled={busy} refreshing={resource.loading || resource.refreshing} />
         {!readOnly && <button type="button" className={buttonClass} disabled={busy || editing || resource.loading || !!resource.error} onClick={()=>{setFailure(null);setEditor('new');}}>Nuevo hito</button>}
       </div>
     </div>

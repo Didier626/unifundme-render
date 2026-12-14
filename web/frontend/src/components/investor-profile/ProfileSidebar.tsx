@@ -7,7 +7,6 @@ import {
   Home,
   Globe,
   Pencil,
-  ChevronRight,
   Shield,
   TrendingUp,
 } from 'lucide-react';
@@ -64,7 +63,6 @@ export function ProfileSidebar({profile, openModal, userEmail}: Props) {
               onClick={() => openModal(nextStep.modal as ModalType)}
             >
               Siguiente: {nextStep.label}
-              <ChevronRight size={14} className="group-hover/btn:translate-x-1 transition-transform" strokeWidth={3} />
             </button>
           )}
         </div>

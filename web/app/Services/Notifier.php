@@ -12,6 +12,7 @@ use App\Models\Notification;
 use App\Models\NotificationType;
 use App\Models\User;
 use App\Support\NotificationPreferences;
+use App\Support\NotificationDestination;
 use Illuminate\Support\Facades\DB;
 
 class Notifier
@@ -37,7 +38,7 @@ class Notifier
         }
 
         return DB::transaction(function () use ($user, $userId, $code, $title, $body, $campaignId, $referenceType, $actionUrl, $data, $channel, $deliveryContext) {
-            $url = $actionUrl ?: ($campaignId ? '/campaign/'.$campaignId : null);
+            $url = $actionUrl ?: ($campaignId ? NotificationDestination::campaignUrl($campaignId, $code) : null);
             if (in_array($channel, ['in_app', 'email'], true) && NotificationPreferences::supportsEmail($code)
                 && NotificationPreferences::allows($user, $code, 'email') && app(ActivityMailChannel::class)->status($user)['available']) {
                 $delivery = ActivityEmailDelivery::create([

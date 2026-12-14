@@ -1,46 +1,7 @@
-import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getCategories } from '../api/categories.api';
 import type { Category } from '../types/category.types';
-import {
-  Cpu,
-  Stethoscope,
-  GraduationCap,
-  Leaf,
-  Palette,
-  Handshake,
-  Utensils,
-  Shirt,
-  Gamepad2,
-  Building2,
-  Coins,
-  Sprout,
-  Car,
-  Radio,
-  Users,
-  Pin,
-  Check,
-  AlertCircle,
-} from 'lucide-react';
-
-// Mapa de íconos por nombre de categoría
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-  technology:   Cpu,
-  health:       Stethoscope,
-  education:    GraduationCap,
-  environment:  Leaf,
-  art:          Palette,
-  social_impact:Handshake,
-  food:         Utensils,
-  fashion:      Shirt,
-  gaming:       Gamepad2,
-  real_estate:  Building2,
-  fintech:      Coins,
-  agriculture:  Sprout,
-  mobility:     Car,
-  media:        Radio,
-  community:    Users,
-};
+import { AlertCircle } from 'lucide-react';
 
 interface Props {
   selected: string[];           // IDs de categorías seleccionadas
@@ -97,9 +58,6 @@ export function CategorySelector({ selected, onChange }: Props) {
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
         {categories.map((cat) => {
           const isSelected = selected.includes(cat.id);
-          const IconComponent = CATEGORY_ICONS[cat.name] ?? Pin;
-          const chipColor = cat.color ?? 'var(--brand-green)';
-          
           return (
             <button
               key={cat.id}
@@ -115,18 +73,7 @@ export function CategorySelector({ selected, onChange }: Props) {
               onClick={() => toggle(cat.id)}
               aria-pressed={isSelected}
             >
-              <span className={`transition-transform group-hover:scale-110 ${isSelected ? 'text-[var(--brand-green)]' : 'text-slate-400'}`}>
-                 <IconComponent size={18} strokeWidth={isSelected ? 2.5 : 2} />
-              </span>
               <span className="text-[11px] tracking-wider flex-1 truncate font-bold">{cat.displayName}</span>
-              {isSelected && (
-                <div 
-                  className="w-4 h-4 rounded-full flex items-center justify-center text-white shrink-0"
-                  style={{ backgroundColor: chipColor }}
-                >
-                  <Check size={10} strokeWidth={4} />
-                </div>
-              )}
             </button>
           );
         })}

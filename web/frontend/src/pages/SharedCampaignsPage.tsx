@@ -1,3 +1,5 @@
+import { PaginationArrow } from '../components/PaginationArrow';
+import { RefreshButton } from '../components/RefreshButton';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getSharedCampaigns } from '../api/campaign-team.api';
@@ -22,7 +24,7 @@ function SharedCampaigns() {
       <h1 className="text-3xl font-bold">Campañas compartidas conmigo</h1>
       <div className="flex flex-wrap items-center gap-3">
         <Link to="/campaign-invitations" className="collaboration-action">Ver invitaciones a equipos</Link>
-        <button type="button" onClick={resource.retry} disabled={resource.loading} className="collaboration-action">Actualizar campañas</button>
+        <RefreshButton label="Actualizar campañas" onClick={resource.retry} refreshing={resource.loading || resource.refreshing} />
       </div>
       {resource.loading ? <p role="status">Cargando campañas compartidas...</p>
         : resource.error ? <RequestErrorNotice error={resource.error} fallback="No se pudieron cargar las campañas compartidas." onRetry={resource.retry} />
@@ -34,9 +36,9 @@ function SharedCampaigns() {
             <Link to={`/campaign-team/${campaign.id}`} className="collaboration-action collaboration-action-primary">Abrir área de colaboración</Link>
           </article>)}
           {resource.data.meta.totalPages > 1 && <nav aria-label="Páginas de campañas compartidas" className="flex flex-wrap items-center justify-center gap-4">
-            <button type="button" className="collaboration-action" disabled={page <= 1} onClick={() => setPage(page - 1)}>Anterior</button>
+            <PaginationArrow direction="previous" disabled={page <= 1} onClick={() => setPage(page - 1)} />
             <span>Página {page} de {resource.data.meta.totalPages}</span>
-            <button type="button" className="collaboration-action" disabled={page >= resource.data.meta.totalPages} onClick={() => setPage(page + 1)}>Siguiente</button>
+            <PaginationArrow direction="next" disabled={page >= resource.data.meta.totalPages} onClick={() => setPage(page + 1)} />
           </nav>}
         </>}
     </main>

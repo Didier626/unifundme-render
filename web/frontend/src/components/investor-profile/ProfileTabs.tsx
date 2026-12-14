@@ -1,9 +1,3 @@
-import { 
-  Info, 
-  Heart, 
-  Wallet 
-} from 'lucide-react';
-
 interface Props {
   activeTab: string;
   setActiveTab: (tab: string) => void;
@@ -11,16 +5,15 @@ interface Props {
 
 export function ProfileTabs({ activeTab, setActiveTab }: Props) {
   const tabs = [
-    { id: 'donations', label: 'Donaciones', icon: Heart },
-    { id: 'info', label: 'Información', icon: Info },
-    { id: 'capital', label: 'Capital / fondos', icon: Wallet },
+    { id: 'donations', label: 'Donaciones' },
+    { id: 'info', label: 'Información' },
+    { id: 'capital', label: 'Capital / fondos' },
   ];
 
   return (
     <div className="bg-white border-t border-gray-100">
       <div className="max-w-[1100px] mx-auto px-4 sm:px-6 grid grid-cols-2 sm:flex sm:flex-wrap gap-1">
         {tabs.map((tab) => {
-          const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
             <button
@@ -34,7 +27,6 @@ export function ProfileTabs({ activeTab, setActiveTab }: Props) {
                 }
               `}
             >
-              <Icon size={18} strokeWidth={isActive ? 3 : 2} className={`transition-transform duration-300 ${isActive ? 'scale-110' : 'group-hover:scale-110'}`} />
               <span>{tab.label}</span>
               {isActive && (
                 <div className="absolute bottom-0 left-0 right-0 h-1 bg-[var(--brand-green)] rounded-t-full shadow-[0_-2px_8px_color-mix(in_srgb,var(--brand-green-500)_30%,transparent)] animate-in fade-in slide-in-from-bottom-1 duration-500"></div>

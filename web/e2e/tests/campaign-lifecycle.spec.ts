@@ -10,6 +10,54 @@ test.beforeEach(async ({ page, baseURL }) => {
   }, f.accounts.owner);
 });
 
+test('grid actions show labels and the compact list keeps the same actions in a disclosure', async ({ page }) => {
+  await page.goto('/entrepreneur-campaigns');
+  const title = 'QA published';
+  const card = page.locator('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+  const actions = ['Vista previa', 'Publicar novedad', 'Compartir campaña', 'Finalizar campaña'];
+  const announcement = card.getByRole('button', { name: 'Publicar novedad', exact: true });
+  const tooltip = card.getByText('Publicar novedad', { exact: true });
+  const menu = card.getByRole('button', { name: `Acciones de ${title}` });
+  const listView = page.getByRole('button', { name: 'Vista de lista' });
+
+  await expect(menu).toHaveCount(0);
+  await expect(announcement).toBeVisible();
+  await expect(announcement.locator('svg')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Lanzar campaña', exact: true }).locator('svg')).toHaveCount(0);
+  await expect(tooltip).toBeHidden();
+  await announcement.hover();
+  await expect(tooltip).toBeVisible();
+  await listView.hover();
+  await announcement.focus();
+  await expect(tooltip).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await listView.click();
+  await expect(listView).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.getByText('Donantes', { exact: true })).toHaveCount(0);
+  await expect(announcement).toBeHidden();
+  await menu.press('Enter');
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  for (const label of actions) {
+    const action = card.getByRole('button', { name: label, exact: true });
+    await expect(action).toBeVisible();
+    await expect(action.locator('svg')).toHaveCount(0);
+  }
+  await menu.press('Tab');
+  await expect(card.getByRole('button', { name: 'Vista previa', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(announcement).toBeHidden();
+
+  await menu.click();
+  await card.getByRole('button', { name: 'Finalizar campaña', exact: true }).click();
+  await expect(card.getByRole('button', { name: 'Sí, finalizar', exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await menu.click();
+  await announcement.click();
+  await expect(page.getByRole('dialog', { name: 'Publicar novedad', exact: true })).toBeVisible();
+});
+
 for (const state of ['published', 'partially_funded', 'funded']) {
   test(`${state}: closure persists and a failed list refresh can recover without another closure`, async ({ page, request }) => {
     const id = f.campaigns.published;

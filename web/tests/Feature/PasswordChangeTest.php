@@ -74,6 +74,40 @@ class PasswordChangeTest extends TestCase
         $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => 'Changed456'])->assertOk()->assertJsonStructure(['data' => ['accessToken']]);
     }
 
+    public function test_panel_created_administrator_must_replace_a_temporary_password_before_accessing_the_api(): void
+    {
+        $creator = $this->account(role: 'super_admin');
+        $email = 'new-institutional-admin@example.test';
+        $credentials = ['email' => $email, 'password' => 'Temporary123'];
+        $this->token($creator->createToken('super-admin')->plainTextToken)
+            ->postJson('/api/v1/superadmin/admins', $credentials)->assertCreated();
+
+        $user = User::whereEmail($email)->firstOrFail();
+        $this->assertTrue($user->must_change_password);
+        $login = $this->token(null)->postJson('/api/v1/auth/login', $credentials)->assertOk()
+            ->assertJsonPath('data.user.mustChangePassword', true);
+        $temporary = $login->json('data.accessToken');
+        $parallel = $this->postJson('/api/v1/auth/login', $credentials)->assertOk()->json('data.accessToken');
+        $this->assertSame([User::PASSWORD_SETUP_ABILITY], $user->tokens()->oldest()->firstOrFail()->abilities);
+        $this->token($temporary)->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.mustChangePassword', true);
+        $this->getJson('/api/v1/admin/dashboard-stats')->assertForbidden()->assertJsonPath('code', 'PASSWORD_CHANGE_REQUIRED');
+        $this->getJson('/api/v1/notifications')->assertForbidden()->assertJsonPath('code', 'PASSWORD_CHANGE_REQUIRED');
+        $this->patchJson(self::PATH, ['currentPassword' => 'Temporary123', 'newPassword' => 'Temporary123'])
+            ->assertUnprocessable()->assertJsonValidationErrors('newPassword');
+        $this->assertTrue($user->fresh()->must_change_password);
+
+        $replacement = $this->patchJson(self::PATH, ['currentPassword' => 'Temporary123', 'newPassword' => 'Permanent456'])
+            ->assertOk()->assertJsonPath('data.user.mustChangePassword', false)->json('data.accessToken');
+        $this->token($replacement)->getJson('/api/v1/admin/dashboard-stats')->assertOk();
+        $this->token($temporary)->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->token($parallel)->getJson('/api/v1/auth/me')->assertUnauthorized();
+        $this->token(null)->postJson('/api/v1/auth/login', $credentials)->assertUnauthorized();
+        $this->postJson('/api/v1/auth/login', ['email' => $email, 'password' => 'Permanent456'])
+            ->assertOk()->assertJsonPath('data.user.mustChangePassword', false);
+        $this->token($creator->createToken('super-admin-existing')->plainTextToken)
+            ->getJson('/api/v1/superadmin/admins')->assertOk();
+    }
+
     public function test_wrong_current_password_and_reuse_leave_password_and_sessions_unchanged(): void
     {
         foreach ([['Incorrect123', 'Changed456', 'currentPassword'], ['Original123', 'Original123', 'newPassword']] as [$old, $new, $field]) {

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { DONOR_PROFILE_TYPES, DONOR_PROFILE_NOTE } from '../utils/donorProfile.ts';
 import type { InvestorProfile } from '../types/investor.types';
 import { CategorySelector } from './CategorySelector';
-import { User, Scale, Home, CircleDollarSign, Target, Sparkles, Save } from 'lucide-react';
+import { User, Scale, Home, CircleDollarSign, Target } from 'lucide-react';
 
 // ── Esquema de validación (alineado con DTOs del backend) ──────────────────
 const schema = z.object({
@@ -304,26 +304,15 @@ export function InvestorProfileForm({ profile, saving, isNew, onSubmit }: Props)
           className="bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] text-white font-black px-12 py-4 rounded-xl transition-all active:scale-95 shadow-lg shadow-[var(--brand-green)]/20/20 border-none cursor-pointer flex items-center justify-center gap-3 disabled:opacity-50"
           disabled={saving}
         >
-          {saving ? (
-            <>
-              <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+          {saving ? (<>
               Sincronizando cambios...
-            </>
-          ) : (
-            <>
-              {isNew ? (
-                <>
-                  <Sparkles size={20} strokeWidth={2.5} />
+            </>) : (<>
+              {isNew ? (<>
                   Crear perfil corporativo
-                </>
-              ) : (
-                <>
-                  <Save size={20} strokeWidth={2.5} />
+                </>) : (<>
                   Actualizar perfil corporativo
-                </>
-              )}
-            </>
-          )}
+                </>)}
+            </>)}
         </button>
       </div>
     </form>

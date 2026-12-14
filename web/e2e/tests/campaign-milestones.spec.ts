@@ -70,8 +70,7 @@ for(const tab of ['actualizaciones','transparencia'])test(`${tab}: a failed publ
   await data(await request.post(base,{headers:headers('owner'),data:{title:'Hito consultado realmente'}}),201);
   let fail=true;
   await page.route('**'+publicBase,r=>fail?r.fulfill({status:500,json:{message:'INTERNAL DETAILS'}}):r.continue());
-  await page.goto(`/campaign/${f.campaigns.published}?tab=${tab}`);
-  if(tab==='transparencia')await page.getByRole('button',{name:'Hitos del proyecto',exact:true}).click();
+  await page.goto(`/campaign/${f.campaigns.published}?tab=${tab}&section=hitos`);
   const alert=page.getByRole('alert');await expect(alert).toBeVisible();await expect(alert).not.toContainText('INTERNAL DETAILS');
   await expect(page.getByText('Todavía no se han registrado hitos para esta campaña.',{exact:true})).toHaveCount(0);
   fail=false;await alert.getByRole('button',{name:'Reintentar',exact:true}).click();

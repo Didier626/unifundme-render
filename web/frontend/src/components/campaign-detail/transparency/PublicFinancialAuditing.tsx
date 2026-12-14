@@ -13,7 +13,6 @@ import {
 } from 'recharts';
 import {
   TrendingUp,
-  ShieldCheck,
   Sparkles,
   Users,
   DollarSign,
@@ -21,7 +20,6 @@ import {
   CheckCircle2,
   Lock,
   AlertTriangle,
-  RefreshCw,
 } from 'lucide-react';
 import type { CampaignFinancialProgress } from '../../../types/campaign.types';
 import { formatCampaignCurrency } from '../../../utils/campaignFunding';
@@ -66,7 +64,7 @@ export function PublicFinancialAuditing({
         <AlertTriangle size={28} className="text-red-500 mx-auto mb-3" />
         <p className="text-sm text-red-700">{error}</p>
         {onRetry && <button type="button" onClick={onRetry} className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 text-[var(--brand-green-700)] font-bold border-none cursor-pointer">
-          <RefreshCw size={16} /> Reintentar
+           Reintentar
         </button>}
       </div>
     );
@@ -100,10 +98,6 @@ function PublicFinancialAuditPanel({ finance, startDate, createdAt }: Pick<Props
     dailyProgress = [],
     fundingBreakdown = [],
   } = finance;
-
-  // Transparencia en deducción de comisiones
-  const platformFeeAmount = Math.round(currentAmount * 0.05 * 100) / 100;
-  const netEntrepreneurAmount = Math.round((currentAmount - platformFeeAmount) * 100) / 100;
 
   // Chart 1: Time series evolution
   const chartData = useMemo(() => {
@@ -215,60 +209,6 @@ function PublicFinancialAuditPanel({ finance, startDate, createdAt }: Pick<Props
           <p className="text-[11px] font-bold text-slate-400 mt-0.5">
             Aporte líder
           </p>
-        </div>
-      </div>
-
-      {/* ── Operational Transparency Breakdown: Net vs Fee ── */}
-      <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-100 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-green-50 text-[var(--brand-green)] flex items-center justify-center">
-              <ShieldCheck size={18} strokeWidth={2.5} />
-            </div>
-            <div>
-              <h4 className="text-[13px] sm:text-[14px] font-black text-[var(--neutral-900)]">
-                Desglose operativo transparente
-              </h4>
-              <p className="text-[11px] text-slate-400 font-medium">
-                Regulación de comisiones aplicada a los fondos recibidos
-              </p>
-            </div>
-          </div>
-          <span className="text-[10px] font-black tracking-wider px-2.5 py-1 rounded-full bg-green-50 text-[var(--brand-green)] self-start sm:self-auto">
-            100% Auditado
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-[var(--brand-green-50)]/60 rounded-xl p-4 border border-[var(--brand-green)]/20">
-            <div className="flex justify-between items-center mb-1">
-              <span className="text-[11px] font-black text-[var(--brand-green-700)] tracking-wider">
-                Fondo neto para el emprendedor (95%)
-              </span>
-              <span className="text-[13px] font-black text-[var(--neutral-900)]">
-                {formatCampaignCurrency(netEntrepreneurAmount, currency)}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              Recursos líquidos destinados íntegramente a la ejecución del proyecto,
-              compra de insumos y entrega de recompensas.
-            </p>
-          </div>
-
-          <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
-            <div className="flex justify-between items-center mb-1">
-              <span className="text-[11px] font-black text-slate-500 tracking-wider">
-                Comisión de plataforma y pasarela (5%)
-              </span>
-              <span className="text-[13px] font-black text-slate-700">
-                {formatCampaignCurrency(platformFeeAmount, currency)}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              Costes de procesamiento de pagos bancarios, seguridad SSL,
-              mantenimiento de infraestructura y auditoría antifraude.
-            </p>
-          </div>
         </div>
       </div>
 

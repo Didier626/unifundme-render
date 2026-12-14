@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import type { QueryCampaignsDto, CampaignFilterPreset } from '../types/campaign.types';
-import { Search, SlidersHorizontal, ChevronDown, ChevronUp, Zap, MoveRight } from 'lucide-react';
+import { Search, Zap, MoveRight } from 'lucide-react';
 
 const PRESETS: {
   id: CampaignFilterPreset;
@@ -122,9 +122,6 @@ export function CampaignFilters({ query, onChange }: Props) {
           onClick={() => setFiltersOpen(true)}
           aria-expanded="false"
         >
-          <div className="w-12 h-12 rounded-2xl bg-[var(--brand-green-50)] flex items-center justify-center group-hover:scale-110 transition-all">
-             <SlidersHorizontal className="text-[var(--brand-green)]" size={22} strokeWidth={2.5} />
-          </div>
           <div className="flex-1">
             <span className="block text-[15px] font-black text-[var(--neutral-900)] tracking-tight">Panel de control de listado</span>
             <span className="block text-[12px] font-medium text-slate-400">Búsqueda avanzada, filtrado por estado y ordenamiento</span>
@@ -134,7 +131,6 @@ export function CampaignFilters({ query, onChange }: Props) {
               Filtros activos
             </span>
           )}
-          <ChevronDown className="text-slate-300 group-hover:text-slate-500 transition-colors mr-2" size={20} />
         </button>
       ) : (
         <div className="bg-white border border-gray-100 rounded-[32px] p-8 shadow-xl shadow-[var(--neutral-900)]/20/5 relative overflow-hidden animate-in zoom-in-95 duration-300">
@@ -298,7 +294,6 @@ export function CampaignFilters({ query, onChange }: Props) {
                 className="text-[13px] font-black text-[var(--brand-green)] hover:underline decoration-2 underline-offset-4 cursor-pointer border-none bg-transparent flex items-center gap-2"
                 onClick={() => setFiltersOpen(false)}
               >
-                <ChevronUp size={16} strokeWidth={2.5} />
                 Colapsar panel
               </button>
            </div>

@@ -66,7 +66,10 @@ class PasswordRecoveryController extends Controller
                     $this->invalidToken();
                 }
                 $result = Password::broker()->reset($data, function (User $user, string $password) {
-                    $user->forceFill(['password_hash' => Hash::make($password), 'remember_token' => Str::random(60)])->save();
+                    if ($user->must_change_password && Hash::check($password, $user->password_hash)) {
+                        throw ValidationException::withMessages(['password' => 'La nueva contraseña debe ser diferente de la temporal.']);
+                    }
+                    $user->forceFill(['password_hash' => Hash::make($password), 'remember_token' => Str::random(60), 'must_change_password' => false])->save();
                     $user->tokens()->delete();
                     DB::table('sessions')->where('user_id', $user->id)->delete();
                     DB::afterCommit(fn () => event(new PasswordReset($user)));

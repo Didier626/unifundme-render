@@ -2,7 +2,7 @@ import type { CampaignAttachment } from '../types/campaign-content.types';
 import { getApiErrorMessage } from '../utils/apiError.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useModalSession } from '../hooks/useModalSession';
-import { X, Send, Image, Video, FileText, Loader2 } from 'lucide-react';
+import { X, Image, Video } from 'lucide-react';
 import { createRequestId } from '../utils/requestId';
 import { createCampaignUpdate } from '../api/campaign.api';
 
@@ -234,7 +234,7 @@ function PublishUpdateContent({ campaignId, campaignTitle, onClose, onSuccess, c
                   attachmentType === 'text' ? 'bg-white text-[var(--brand-green-700)] shadow-sm' : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
-                <FileText size={14} /> Texto extra
+                 Texto extra
               </button>
               <button
                 type="button"
@@ -244,7 +244,7 @@ function PublishUpdateContent({ campaignId, campaignTitle, onClose, onSuccess, c
                   attachmentType === 'image' ? 'bg-white text-[var(--brand-green-700)] shadow-sm' : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
-                <Image size={14} /> Imagen (local)
+                 Imagen (local)
               </button>
               <button
                 type="button"
@@ -254,7 +254,7 @@ function PublishUpdateContent({ campaignId, campaignTitle, onClose, onSuccess, c
                   attachmentType === 'video' ? 'bg-white text-[var(--brand-green-700)] shadow-sm' : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
-                <Video size={14} /> Video (local)
+                 Video (local)
               </button>
             </div>
 
@@ -334,15 +334,11 @@ function PublishUpdateContent({ campaignId, campaignTitle, onClose, onSuccess, c
               disabled={locked}
               className="flex-1 flex items-center justify-center gap-2 py-3 rounded-2xl bg-[var(--brand-green)] hover:bg-[var(--brand-green-700)] text-white font-bold text-[13px] transition-all active:scale-95 shadow-lg shadow-[var(--brand-green-50)]/20 disabled:opacity-50"
             >
-              {loading ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" /> Publicando...
-                </>
-              ) : (
-                <>
-                  <Send size={15} /> Publicar
-                </>
-              )}
+              {loading ? (<>
+                   Publicando...
+                </>) : (<>
+                   Publicar
+                </>)}
             </button>
           </div>
         </form>

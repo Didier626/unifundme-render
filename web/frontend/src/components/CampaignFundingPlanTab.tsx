@@ -1,3 +1,5 @@
+import { RefreshButton } from './RefreshButton';
+import { CampaignDisbursementRequests } from './CampaignDisbursementRequests';
 import {useCallback,useId,useRef,useState} from 'react';
 import type {CreateFundingPlanItemDto,FundingPlanItem} from '../types/campaign.types';
 import {getFundingPlanContext,updateCampaignFundingPlan} from '../api/campaign.api';
@@ -10,7 +12,7 @@ const primary='rounded-xl bg-[var(--neutral-900)] px-4 py-2 text-sm font-semibol
 const secondary='rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold disabled:opacity-50';
 const input='mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3 disabled:opacity-60';
 
-export function CampaignFundingPlanTab({campaignId,adminView=false}:{campaignId:string;adminView?:boolean}) {
+export function CampaignFundingPlanTab({campaignId,adminView=false,requestedMilestoneId}:{campaignId:string;adminView?:boolean;requestedMilestoneId?:string}) {
   const load=useCallback(()=>getFundingPlanContext(campaignId,adminView),[campaignId,adminView]);
   const resource=useAsyncResource(load);
   const context=resource.data;
@@ -31,7 +33,7 @@ export function CampaignFundingPlanTab({campaignId,adminView=false}:{campaignId:
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h3 className="text-xl font-bold">Plan de fondos</h3><p className="mt-1 text-sm text-slate-600">Define el uso previsto de la meta de recaudación. El plan se publica junto con la campaña.</p></div>
       <div className="flex flex-wrap gap-3">
-        <button type="button" className={secondary} disabled={busy||editing||resource.loading} onClick={()=>{setFailure(null);resource.retry();}}>Actualizar plan</button>
+        <RefreshButton label="Actualizar plan" onClick={() => { setFailure(null); resource.retry(); }} disabled={busy || editing} refreshing={resource.loading || resource.refreshing} />
         {canEdit && <button type="button" className={primary} disabled={busy||editing||resource.loading||!!resource.error} onClick={()=>{setFailure(null);setEditing(true);}}>{context.items.length?'Editar plan':'Definir plan'}</button>}
       </div>
     </header>
@@ -40,6 +42,7 @@ export function CampaignFundingPlanTab({campaignId,adminView=false}:{campaignId:
     {context && !canEdit && <p className="rounded-xl bg-slate-100 p-4 text-sm">{adminView?'Consulta administrativa del presupuesto.':'El plan solo se puede editar cuando la campaña está en borrador o rechazada.'}</p>}
     {editing && context && <FundingPlanEditor items={context.items} goalAmount={context.goalAmount} currency={context.currency} busy={busy} onSave={save} onCancel={()=>{setEditing(false);setFailure(null);}}/>}
     {resource.loading ? <p role="status">Cargando plan de fondos...</p> : resource.error ? <RequestErrorNotice error={resource.error} fallback="No se pudo cargar el plan de fondos." onRetry={resource.retry}/> : context && <FundingPlanSummary items={context.items} goalAmount={context.goalAmount} currency={context.currency}/>}
+    <CampaignDisbursementRequests key={campaignId} campaignId={campaignId} admin={adminView} requestedMilestoneId={requestedMilestoneId} />
   </section>;
 }
 

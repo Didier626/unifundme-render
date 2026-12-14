@@ -12,7 +12,6 @@ import {
   Mail,
   MapPin,
   Calendar,
-  MessageSquare,
   Heart,
   Loader2,
   ChevronRight,
@@ -60,7 +59,7 @@ function CampaignInvestorsContent({ campaignId, currency, isAdmin = false }: Pro
     setChatError(null);
     try {
       const conversation = await getOrCreateConversation(selectedInvestor.userId, campaignId);
-      if (mounted.current && operation.current === attempt) navigate(`/chat/${conversation.id}`);
+      if (mounted.current && operation.current === attempt) navigate(`${isAdmin ? '/admin/chat' : '/chat'}/${conversation.id}`);
     } catch (failure) {
       if (mounted.current && operation.current === attempt) setChatError(failure);
     } finally {
@@ -317,7 +316,7 @@ function CampaignInvestorsContent({ campaignId, currency, isAdmin = false }: Pro
                   className="flex-1 h-14 bg-[var(--neutral-900)] hover:bg-[var(--brand-green)] text-white rounded-2xl font-black text-[12px] tracking-widest transition-all active:scale-95 flex items-center justify-center gap-3 shadow-lg shadow-[var(--neutral-900)]/20/10 disabled:opacity-50 disabled:cursor-not-allowed"
                   onClick={() => { void openChat(); }}
                 >
-                  {openingChat ? <Loader2 size={18} className="animate-spin" /> : <MessageSquare size={18} />} {openingChat ? 'Abriendo conversación...' : 'Enviar mensaje'}
+                   {openingChat ? 'Abriendo conversación...' : 'Enviar mensaje'}
                 </button>
               </div>
             </div>

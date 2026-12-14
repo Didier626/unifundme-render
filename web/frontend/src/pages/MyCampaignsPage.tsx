@@ -1,3 +1,4 @@
+import { RefreshButton } from '../components/RefreshButton';
 // v2026-05-24: Full social-feed redesign for MyCampaignsPage
 import { useState, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -15,7 +16,6 @@ import { getMyCampaignById } from '../api/campaign.api';
 import { CAMPAIGN_FILTERS, matchesCampaignGroup } from '../utils/campaignStatus';
 import {
   Rocket,
-  Plus,
   Search,
   AlertCircle,
   Loader2,
@@ -149,7 +149,6 @@ export function MyCampaignsPage() {
               onMouseEnter={e => (e.currentTarget.style.background = 'var(--brand-green-700)')}
               onMouseLeave={e => (e.currentTarget.style.background = 'var(--brand-green)')}
             >
-              <Plus size={18} strokeWidth={2.5} />
               Lanzar campaña
             </button>
           </div>
@@ -247,7 +246,7 @@ export function MyCampaignsPage() {
                 id="input-search-campaigns"
                 type="text"
                 placeholder="Buscar campaña por título..."
-                className="w-full bg-gray-50 border border-gray-200 rounded-lg py-2.5 pl-10 pr-4 text-[13px] font-medium outline-none focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10 transition-all"
+                className="h-11 w-full bg-gray-50 border border-gray-200 rounded-lg pl-10 pr-4 text-[13px] font-medium outline-none focus:border-[var(--brand-green)] focus:ring-3 focus:ring-[var(--brand-green)]/10 transition-all"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
@@ -255,9 +254,12 @@ export function MyCampaignsPage() {
             </div>
 
             {/* View toggle */}
-            <div className="flex bg-gray-100 p-1 rounded-lg flex-shrink-0">
+            <div role="group" aria-label="Vista de campañas" className="flex h-11 shrink-0 bg-gray-100 p-1 rounded-lg">
               <button
                 id="btn-view-grid"
+                type="button"
+                aria-label="Vista de cuadrícula"
+                aria-pressed={viewMode === 'grid'}
                 onClick={() => setViewMode('grid')}
                 className={`p-2 rounded-md transition-all cursor-pointer border-none ${viewMode === 'grid' ? 'bg-white text-[var(--brand-green)] shadow-sm' : 'text-gray-400 hover:text-gray-600 bg-transparent'}`}
               >
@@ -265,6 +267,9 @@ export function MyCampaignsPage() {
               </button>
               <button
                 id="btn-view-list"
+                type="button"
+                aria-label="Vista de lista"
+                aria-pressed={viewMode === 'list'}
                 onClick={() => setViewMode('list')}
                 className={`p-2 rounded-md transition-all cursor-pointer border-none ${viewMode === 'list' ? 'bg-white text-[var(--brand-green)] shadow-sm' : 'text-gray-400 hover:text-gray-600 bg-transparent'}`}
               >
@@ -296,12 +301,7 @@ export function MyCampaignsPage() {
             <AlertCircle className="text-red-400 mx-auto mb-4" size={36} />
             <p className="text-red-700 font-bold mb-4 text-[15px]">{error}</p>
             {error.includes('Verifica tu correo') && <a href="/account-settings" className="block mb-4 text-[var(--brand-green-700)] underline">Ir a configuración de cuenta para verificar mi correo</a>}
-            <button
-              onClick={() => window.location.reload()}
-              className="text-[var(--brand-wine-500)] font-bold text-[12px] tracking-wide hover:underline cursor-pointer border-none bg-transparent"
-            >
-              Reintentar conexión
-            </button>
+            <RefreshButton label="Reintentar conexión" onClick={() => window.location.reload()} />
           </div>
         ) : filteredCampaigns.length === 0 ? (
           /* Empty state */
@@ -323,7 +323,7 @@ export function MyCampaignsPage() {
                 className="flex items-center gap-2 mx-auto px-5 py-3 rounded-xl font-semibold text-[13px] text-white border-none cursor-pointer transition-all hover:bg-[var(--brand-green-700)]"
                 style={{ background: 'var(--brand-green)', fontFamily: "'Plus Jakarta Sans', sans-serif" }}
               >
-                <Plus size={16} strokeWidth={2.5} /> Crear campaña
+                 Crear campaña
               </button>
             )}
           </div>
@@ -332,13 +332,14 @@ export function MyCampaignsPage() {
             className={
               viewMode === 'grid'
                 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-10'
-                : 'flex flex-col gap-4 mb-10'
+                : 'flex flex-col gap-2 mb-10'
             }
           >
             {filteredCampaigns.map((c) => (
               <CampaignCard
                 key={c.id}
                 campaign={c}
+                viewMode={viewMode}
                 onPreview={handleModalPreview}
                 onSubmitForReview={submitForReview}
                 onPublish={publishCampaign}

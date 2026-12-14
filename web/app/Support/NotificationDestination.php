@@ -6,6 +6,17 @@ use App\Models\Notification;
 
 class NotificationDestination
 {
+    public static function campaignUrl(string $campaignId, ?string $typeCode): string
+    {
+        $url = '/campaign/'.rawurlencode($campaignId);
+        return match ($typeCode) {
+            'campaign_update' => $url.'?tab=actualizaciones&section=bitacora',
+            'milestone_completed' => $url.'?tab=actualizaciones&section=hitos',
+            'financial_milestone_disbursed' => $url.'?tab=transparencia',
+            default => $url,
+        };
+    }
+
     public static function forNotification(Notification $notification): ?string
     {
         $url = self::normalize($notification);
@@ -27,16 +38,20 @@ class NotificationDestination
         // Historical notices used routes from an earlier web interface. Resolve
         // them on read as well as creation, without rewriting the user's history.
         if (preg_match('~^/entrepreneur/campaigns/([a-zA-Z0-9_-]+)/?$~', $url, $match)) {
-            return '/campaign/'.$match[1];
+            return self::campaignUrl($match[1], $notification->type_code);
         }
         if (in_array($url, ['/entrepreneur/campaigns', '/entrepreneur/campaigns/'], true)) {
-            return $campaignId ? '/campaign/'.rawurlencode($campaignId) : '/entrepreneur-campaigns';
+            return $campaignId ? self::campaignUrl($campaignId, $notification->type_code) : '/entrepreneur-campaigns';
         }
         if (in_array($url, ['/investor/investments', '/investor/investments/'], true)) {
             return '/dashboard?tab=contributions';
         }
         if ($url === '' && $campaignId) {
-            return '/campaign/'.rawurlencode($campaignId);
+            return self::campaignUrl($campaignId, $notification->type_code);
+        }
+
+        if ($campaignId && rtrim($url, '/') === '/campaign/'.rawurlencode($campaignId)) {
+            return self::campaignUrl($campaignId, $notification->type_code);
         }
 
         // Unknown routes would silently redirect to the landing page. A notice

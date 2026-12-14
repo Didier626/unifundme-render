@@ -1,3 +1,4 @@
+import { PaginationArrow } from '../components/PaginationArrow';
 import { useClock } from '../hooks/useClock.ts';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { campaignTypeLabel, SUPPORTED_CAMPAIGN_TYPES } from '../utils/campaignType.ts';
@@ -17,17 +18,11 @@ import {
   AlertCircle,
   Users,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
   Filter,
   Rocket,
   Target,
   FolderOpen,
-  LayoutGrid,
   Loader2,
-  ArrowRight,
-  ChevronDown,
-  Check,
   Flame,
   Share2,
 } from 'lucide-react';
@@ -92,18 +87,21 @@ function CampaignCard({ campaign, onClick, selected, comparisonFull, onCompare }
           </div>
         )}
 
-        {/* Botón de Compartir Flotante */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowShare(true);
-          }}
-          className="absolute bottom-4 right-4 w-9 h-9 rounded-xl bg-white/95 backdrop-blur-md flex items-center justify-center text-slate-700 hover:bg-[var(--brand-green)] hover:text-white transition-all shadow-lg shadow-black/10 active:scale-90 border-none cursor-pointer group/share"
-          title="Compartir campaña"
-        >
-          <Share2 size={14} strokeWidth={2.5} className="group-hover/share:rotate-12 transition-transform" />
-        </button>
+        <div className="absolute bottom-4 right-4 flex flex-col items-end gap-2">
+          <SaveCampaignButton campaignId={campaign.id} iconOnly />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowShare(true);
+            }}
+            className="w-9 h-9 rounded-xl bg-white/95 backdrop-blur-md flex items-center justify-center text-slate-700 hover:bg-[var(--brand-green)] hover:text-white transition-all shadow-lg shadow-black/10 active:scale-90 border-none cursor-pointer group/share"
+            aria-label="Compartir campaña"
+            title="Compartir campaña"
+          >
+            <Share2 size={14} aria-hidden="true" strokeWidth={2.5} className="group-hover/share:rotate-12 transition-transform" />
+          </button>
+        </div>
 
         {/* Progress overlay */}
         <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-black/20">
@@ -120,7 +118,6 @@ function CampaignCard({ campaign, onClick, selected, comparisonFull, onCompare }
           <input type="checkbox" checked={selected} disabled={!selected && comparisonFull} onChange={onCompare} aria-label={`Comparar ${campaign.title}`} />
           Comparar campaña
         </label>
-        <SaveCampaignButton campaignId={campaign.id} />
         {/* Entrepreneur info */}
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-full bg-[var(--brand-green)]/10 flex items-center justify-center text-[var(--brand-green)] text-[10px] font-bold overflow-hidden shrink-0">
@@ -358,20 +355,18 @@ export function ExploreCampaignsPage() {
                 aria-label="Filtrar por sector"
                 aria-expanded={showCategoryDropdown}
                 onClick={() => setShowCategoryDropdown(prev => !prev)}
-                className={`w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 px-3 sm:px-4 py-2 rounded-xl text-[13px] font-semibold border transition-all cursor-pointer ${filters.categoryId
+                className={`h-11 w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 px-3 sm:px-4 rounded-xl text-[13px] font-semibold border transition-all cursor-pointer ${filters.categoryId
                   ? 'border-[var(--brand-green)] bg-[var(--brand-green)]/5 text-[var(--brand-green-700)] shadow-sm shadow-[var(--brand-green)]/5'
                   : 'border-gray-200 bg-white text-slate-600 hover:border-[var(--brand-green)] hover:bg-slate-50'
                   }`}
               >
                 <div className="flex items-center gap-2 truncate">
-                  <LayoutGrid size={14} className={`shrink-0 ${filters.categoryId ? 'text-[var(--brand-green-700)]' : 'text-slate-400'}`} />
                   <span className="truncate">
                     {categoriesLoading ? 'Cargando sectores...' : categoriesResource.error ? 'Sector · error al cargar' : filters.categoryId
                       ? categories.find(c => c.id === filters.categoryId)?.displayName || 'Sector seleccionado'
                       : 'Sector'}
                   </span>
                 </div>
-                <ChevronDown size={12} className="text-slate-400 shrink-0" />
               </button>
 
               {showCategoryDropdown && (
@@ -389,7 +384,6 @@ export function ExploreCampaignsPage() {
                         }`}
                     >
                       <span>Todos los sectores</span>
-                      {!filters.categoryId && <Check size={14} strokeWidth={2.5} className="text-[var(--brand-green)]" />}
                     </button>
                     
                     <div className="h-px bg-gray-100 my-1" />
@@ -414,7 +408,6 @@ export function ExploreCampaignsPage() {
                             }`}
                         >
                           <span>{cat.displayName}</span>
-                          {isActive && <Check size={14} strokeWidth={2.5} className="text-[var(--brand-green)]" />}
                         </button>
                       );
                     })}
@@ -426,11 +419,10 @@ export function ExploreCampaignsPage() {
 
           {/* Right section: Search Bar with Autocomplete */}
           <label className="text-xs font-semibold text-gray-600">Modalidad
-            <select aria-label="Filtrar por modalidad" value={filters.campaignType ?? ''} onChange={event => updateFilters({ campaignType: event.target.value || undefined })} className="ml-2 rounded-xl border bg-white px-3 py-2">
+            <select aria-label="Filtrar por modalidad" value={filters.campaignType ?? ''} onChange={event => updateFilters({ campaignType: event.target.value || undefined })} className="ml-2 h-11 rounded-xl border bg-white px-3">
               <option value="">Todas</option>
               {SUPPORTED_CAMPAIGN_TYPES.map(type => <option key={type} value={type}>{campaignTypeLabel(type)}</option>)}
-              <option value="equity">Equity · históricos, no disponible</option>
-              {filters.campaignType && ![...SUPPORTED_CAMPAIGN_TYPES, 'equity'].includes(filters.campaignType) && <option value={filters.campaignType}>{campaignTypeLabel(filters.campaignType)}</option>}
+              {filters.campaignType && !SUPPORTED_CAMPAIGN_TYPES.some(type => type === filters.campaignType) && <option value={filters.campaignType}>{campaignTypeLabel(filters.campaignType)}</option>}
             </select>
           </label>
           <div ref={searchContainerRef} className="relative z-40 w-full sm:w-[280px]" onBlur={event => {
@@ -455,7 +447,7 @@ export function ExploreCampaignsPage() {
                 }}
                 onKeyDown={handleSearchKeyDown}
                 placeholder="Buscar campañas..."
-                className="w-full pl-9 pr-8 py-2 rounded-xl bg-white border border-gray-300 text-[13px] outline-none focus:border-[var(--brand-green)] focus:ring-2 focus:ring-[var(--brand-green)]/10 placeholder:text-gray-400 shadow-sm"
+                className="h-11 w-full pl-9 pr-8 rounded-xl bg-white border border-gray-300 text-[13px] outline-none focus:border-[var(--brand-green)] focus:ring-2 focus:ring-[var(--brand-green)]/10 placeholder:text-gray-400 shadow-sm"
                 autoComplete="off"
                 role="combobox"
                 aria-label="Buscar campañas"
@@ -519,13 +511,8 @@ export function ExploreCampaignsPage() {
                           <div className="w-14 h-14 rounded-xl overflow-hidden bg-gradient-to-br from-[var(--neutral-900)] to-[var(--brand-green)] shrink-0 shadow-sm">
                             {thumbUrl ? (
                               <img src={thumbUrl} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center">
-                                <Rocket size={20} strokeWidth={1} className="text-white/30" />
-                              </div>
-                            )}
+                            ) : null}
                           </div>
-
                           {/* Info */}
                           <div className="flex-1 min-w-0">
                             <p className="text-[14px] font-black text-[var(--neutral-900)] truncate leading-tight">
@@ -557,10 +544,7 @@ export function ExploreCampaignsPage() {
                               </span>
                             </div>
                           </div>
-
                           {/* Arrow indicator */}
-                          <ArrowRight size={14} strokeWidth={2.5} className={`shrink-0 transition-all ${isSelected ? 'text-[var(--brand-green)] translate-x-0.5' : 'text-slate-300'
-                            }`} />
                         </button>
                       );
                     })}
@@ -574,7 +558,6 @@ export function ExploreCampaignsPage() {
                         updateFilters({ q: searchInput.trim() || undefined });
                       }}
                     >
-                      <Search size={13} strokeWidth={2.5} />
                       Ver todos los resultados
                     </button>
                   </>
@@ -698,13 +681,7 @@ export function ExploreCampaignsPage() {
             {/* Pagination */}
             {meta && meta.totalPages > 1 && (
               <div className="flex items-center justify-center gap-3 mt-14">
-                <button
-                  onClick={() => goToPage(meta.currentPage - 1)}
-                  disabled={meta.currentPage <= 1}
-                  className="w-12 h-12 bg-white rounded-xl shadow-sm border border-green-50 flex items-center justify-center text-slate-400 hover:bg-green-50 hover:text-[var(--brand-green)] transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer border-none"
-                >
-                  <ChevronLeft size={20} strokeWidth={2.5} />
-                </button>
+                <PaginationArrow direction="previous" onClick={() => goToPage(meta.currentPage - 1)} disabled={meta.currentPage <= 1} />
 
                 {Array.from({ length: meta.totalPages }, (_, i) => i + 1)
                   .filter(p => p === 1 || p === meta.totalPages || Math.abs(p - meta.currentPage) <= 2)
@@ -725,13 +702,7 @@ export function ExploreCampaignsPage() {
                     </span>
                   ))}
 
-                <button
-                  onClick={() => goToPage(meta.currentPage + 1)}
-                  disabled={meta.currentPage >= meta.totalPages}
-                  className="w-12 h-12 bg-white rounded-xl shadow-sm border border-green-50 flex items-center justify-center text-slate-400 hover:bg-green-50 hover:text-[var(--brand-green)] transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer border-none"
-                >
-                  <ChevronRight size={20} strokeWidth={2.5} />
-                </button>
+                <PaginationArrow direction="next" onClick={() => goToPage(meta.currentPage + 1)} disabled={meta.currentPage >= meta.totalPages} />
               </div>
             )}
           </>

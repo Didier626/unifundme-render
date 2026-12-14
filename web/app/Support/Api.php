@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class Api
 {
@@ -37,6 +38,26 @@ class Api
     public static function ok(mixed $data = null, int $status = 200, bool $camel = true)
     {
         return response()->json(['data' => $camel ? self::camel($data) : $data, 'message' => 'Operación exitosa', 'statusCode' => $status], $status);
+    }
+
+    public static function invalid(ValidationException $exception)
+    {
+        $validator = $exception->validator;
+        $errors = collect($exception->errors())->map(fn ($messages, $field) => array_map(
+            fn ($message) => preg_match('/^validation\.[a-z_]+(?:\.[a-z_]+)*$/', $message)
+                ? trans('validation.invalid_field', ['attribute' => $validator->getDisplayableAttribute($field)], 'es')
+                : $message,
+            $messages,
+        ));
+
+        return response()->json([
+            'statusCode' => 422,
+            'message' => $errors->flatten()->all(),
+            'errors' => $errors,
+            'validationRules' => (object) collect($validator->failed())->map(
+                fn ($rules) => array_map(Str::snake(...), array_keys($rules)),
+            )->all(),
+        ], 422);
     }
 
     public static function page($query, $request, ?callable $map = null): array

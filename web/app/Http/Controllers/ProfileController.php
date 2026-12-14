@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\Transaction;
 use App\Services\ProfileReadiness;
 use App\Services\PrivateFileLinks;
+use App\Services\PublicImageStorage;
 use App\Support\Api;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -106,8 +107,8 @@ class ProfileController extends Controller
         $profile = $this->query($r)->where('user_id', $r->user()->id)->firstOrFail();
         $r->validate(['file' => 'required|file|mimes:jpg,jpeg,png,webp,avif|max:10240']);
         $field = str_ends_with($r->path(), '/cover') ? 'cover_url' : 'avatar_url';
-        $path = $r->file('file')->store('profiles', 'public');
-        $profile->update([$field => '/storage/'.$path]);
+        $url = app(PublicImageStorage::class)->store($r->file('file'), 'profiles/'.$r->user()->id.'/'.$this->kind($r).'/'.$field);
+        $profile->update([$field => $url]);
 
         return Api::ok(PrivateFileLinks::profileData($profile->fresh()));
     }

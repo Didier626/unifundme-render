@@ -1,3 +1,5 @@
+import { PaginationArrow } from './PaginationArrow';
+import { RefreshButton } from './RefreshButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cancelCampaignInvitation, getCampaignTeam, inviteCampaignMember, removeCampaignMember, saveTeamPermissions, teamPermissionLabels, type TeamMember, type TeamPermissions, type TeamInvitation } from '../api/campaign-team.api';
 import { useAsyncResource } from '../hooks/useAsyncResource';
@@ -97,9 +99,7 @@ function TeamEditor({ campaignId }: { campaignId: string }) {
 
   return <section aria-label="Equipo de campaña" className="space-y-6 p-5 md:p-8">
     <h2 className="text-xl font-bold">Equipo</h2>
-    <button type="button" disabled={busy || resource.loading || resource.refreshing}
-      onClick={() => { setError(null); setFailed(null); void resource.refetch(); }}
-      className="action-button font-semibold text-green-800 disabled:opacity-50">Actualizar equipo</button>
+    <RefreshButton label="Actualizar equipo" onClick={() => { setError(null); setFailed(null); void resource.refetch(); }} disabled={busy} refreshing={resource.loading || resource.refreshing} />
     <form onSubmit={event => { event.preventDefault(); invite(email); }} className="space-y-3 rounded-xl border bg-white p-5">
       <label className="block text-sm font-semibold">Correo de la cuenta registrada
         <input type="email" required maxLength={255} value={email} disabled={busy}
@@ -147,9 +147,9 @@ function TeamEditor({ campaignId }: { campaignId: string }) {
           </div>
         </article>)}
         {resource.data.invitations.meta.totalPages > 1 && <nav aria-label="Páginas de invitaciones del equipo" className="flex items-center gap-4">
-          <button type="button" disabled={busy || page <= 1} onClick={() => setPage(page - 1)}>Anterior</button>
+          <PaginationArrow direction="previous" disabled={busy || page <= 1} onClick={() => setPage(page - 1)} />
           <span>Página {page} de {resource.data.invitations.meta.totalPages}</span>
-          <button type="button" disabled={busy || page >= resource.data.invitations.meta.totalPages} onClick={() => setPage(page + 1)}>Siguiente</button>
+          <PaginationArrow direction="next" disabled={busy || page >= resource.data.invitations.meta.totalPages} onClick={() => setPage(page + 1)} />
         </nav>}
       </section>
       <section aria-label="Actividad reciente del equipo" className="space-y-3">

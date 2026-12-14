@@ -63,7 +63,7 @@ class NotificationPreferencesTest extends TestCase
             'investmentAlerts' => ['investment_confirmed', 'investment_received', 'investment_refunded'],
             'commentAlerts' => ['new_comment', 'new_message'],
             'campaignStatusUpdates' => ['campaign_pending_review', 'campaign_in_review', 'campaign_approved', 'campaign_rejected', 'campaign_published', 'campaign_partially_funded', 'campaign_funded', 'campaign_completed', 'campaign_failed', 'campaign_cancelled', 'campaign_suspended'],
-            'milestoneUpdates' => ['milestone_completed', 'campaign_update'],
+            'milestoneUpdates' => ['milestone_completed', 'campaign_update', 'financial_milestone_disbursed'],
         ];
         $notifier = app(Notifier::class);
         foreach ($groups as $preference => $events) {

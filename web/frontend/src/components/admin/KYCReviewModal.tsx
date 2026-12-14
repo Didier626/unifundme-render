@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { RequestErrorNotice } from '../RequestErrorNotice';
 import { isKycReviewUnavailable } from '../../utils/kycReview.ts';
-import { X, Check } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { KycReviewData } from '../../types/kyc.types';
 import { parseKycDocuments } from '../../utils/kycFiles';
 import { KycFileViewer } from './KycFileViewer';
@@ -169,7 +169,7 @@ function KycReviewPanel({ onClose, kycData, onApprove, onReject, onRefresh }: Om
               disabled={busy || unavailable}
               className="px-6 py-2.5 text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl flex items-center justify-center gap-2"
             >
-              <X size={16} /> Rechazar
+               Rechazar
             </button>
           )}
           <button
@@ -177,7 +177,7 @@ function KycReviewPanel({ onClose, kycData, onApprove, onReject, onRefresh }: Om
             disabled={busy || unavailable || showRejectForm}
             className="px-6 py-2.5 text-sm font-bold text-white bg-[var(--brand-green)] hover:bg-[var(--neutral-900)] rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 transition-colors shadow-lg shadow-[var(--brand-green)]/20"
           >
-            <Check size={16} /> Aprobar KYC
+             Aprobar KYC
           </button>
         </div>
       </div>
