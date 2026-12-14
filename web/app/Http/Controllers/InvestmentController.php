@@ -87,7 +87,11 @@ class InvestmentController extends Controller
     {
         abort_unless($investment->investor_id === $r->user()->id, 404);
 
-        return Pdf::loadView('pdf.receipt', ['investment' => $investment->load(['campaign', 'reward', 'investor.investor'])])->download('recibo_inversion_'.$investment->id.'.pdf');
+        return Pdf::loadView('pdf.receipt', [
+            'investment' => $investment->load(['campaign', 'reward', 'investor.investor']),
+            // Trusted, versioned PNG: embed it so PDF downloads never need HTTP.
+            'brandLogo' => 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('logo-color.png'))),
+        ])->download('recibo_inversion_'.$investment->id.'.pdf');
     }
 
     public function report(Request $r, Campaign $campaign)
