@@ -61,6 +61,20 @@ return [
             'report' => false,
         ],
 
+        // Never expose this bucket through r2.dev, a public domain or an ACL.
+        'private_files_s3' => [
+            'driver' => 's3',
+            'key' => env('PRIVATE_S3_KEY'),
+            'secret' => env('PRIVATE_S3_SECRET'),
+            'region' => env('PRIVATE_S3_REGION', 'auto'),
+            'bucket' => env('PRIVATE_S3_BUCKET'),
+            'endpoint' => env('PRIVATE_S3_ENDPOINT'),
+            'use_path_style_endpoint' => env('PRIVATE_S3_PATH_STYLE', false),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

@@ -11,6 +11,7 @@ use App\Models\Transaction;
 use App\Services\ProfileReadiness;
 use App\Services\PrivateFileLinks;
 use App\Services\PublicImageStorage;
+use App\Services\PrivateFileStorage;
 use App\Support\Api;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -118,14 +119,32 @@ class ProfileController extends Controller
         $profile = $r->user()->entrepreneur()->firstOrFail();
         abort_if($profile->kyc_status === 'pending', 422, 'El KYC ya está en revisión.');
         $r->validate(['idDocument' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:10240', 'faceVideo' => 'required|file|mimes:jpg,jpeg,png,webp,mp4,webm,mov|max:51200']);
-        $docs = [];
-        foreach (['idDocument', 'faceVideo'] as $field) {
-            $path = $r->file($field)->store('kyc', 'local');
-            $docs[] = ['type' => $field === 'faceVideo' ? 'faceValidation' : $field, 'url' => '/api/v1/private-files/'.$path, 'mimeType' => $r->file($field)->getMimeType(), 'originalName' => $r->file($field)->getClientOriginalName(), 'uploadedAt' => now()->toIso8601String()];
-        }
-        $profile->update(['verification_documents' => $docs, 'kyc_status' => 'pending', 'identity_verified' => false, 'kyc_rejection_reason' => null]);
+        $paths = [];
+        try {
+            $profile = DB::transaction(function () use ($r, &$paths) {
+                $current = $r->user()->entrepreneur()->lockForUpdate()->firstOrFail();
+                abort_if($current->kyc_status === 'pending', 422, 'El KYC ya está en revisión.');
+                $docs = [];
+                foreach (['idDocument', 'faceVideo'] as $field) {
+                    $file = $r->file($field);
+                    $path = PrivateFileStorage::store($file, 'kyc');
+                    $paths[] = $path;
+                    $docs[] = ['type' => $field === 'faceVideo' ? 'faceValidation' : $field,
+                        'url' => '/api/v1/private-files/'.$path, 'mimeType' => $file->getMimeType(),
+                        'originalName' => $file->getClientOriginalName(), 'uploadedAt' => now()->toIso8601String()];
+                }
+                $current->update(['verification_documents' => $docs, 'kyc_status' => 'pending', 'identity_verified' => false, 'kyc_rejection_reason' => null]);
 
-        return Api::ok(PrivateFileLinks::profileData($profile->fresh()));
+                return $current->fresh();
+            });
+        } catch (\Throwable $failure) {
+            foreach ($paths as $path) {
+                PrivateFileStorage::discard($path);
+            }
+            throw $failure;
+        }
+
+        return Api::ok(PrivateFileLinks::profileData($profile));
     }
 
     public function capital(Request $r)

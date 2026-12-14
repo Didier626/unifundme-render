@@ -24,7 +24,7 @@ use App\Support\CampaignTypes;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
+use App\Services\PrivateFileStorage;
 use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
@@ -228,7 +228,7 @@ class AdminController extends Controller
             $currentCampaign = Campaign::whereKey($campaign->id)->lockForUpdate()->firstOrFail();
             $current = $currentCampaign->documents()->whereKey($document->id)->lockForUpdate()->firstOrFail();
             $publish = $data['isPublic'] ?? ($data['status'] === 'approved' && $current->is_public);
-            if ($publish && ($data['status'] !== 'approved' || ! $current->documentPath() || ! Storage::disk('local')->exists($current->documentPath()))) {
+            if ($publish && ($data['status'] !== 'approved' || ! $current->documentPath() || ! PrivateFileStorage::exists($current->documentPath()))) {
                 throw ValidationException::withMessages(['isPublic' => 'Solo puedes publicar un documento aprobado con un archivo de campaña disponible.']);
             }
             $oldStatus = $current->status;

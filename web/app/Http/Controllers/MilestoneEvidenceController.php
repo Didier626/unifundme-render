@@ -8,7 +8,7 @@ use App\Services\CampaignTeamPermissions;
 use App\Services\PrivateUpdateAttachments;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use App\Services\PrivateFileStorage;
 use Illuminate\Support\Str;
 
 class MilestoneEvidenceController extends Controller
@@ -26,10 +26,10 @@ class MilestoneEvidenceController extends Controller
         $nameOnDisk = $item['storage_name'] ?? '';
         abort_unless(is_string($nameOnDisk) && PrivateUpdateAttachments::validName($nameOnDisk), 404);
         $path = 'milestones/'.$milestone->id.'/'.$nameOnDisk;
-        abort_unless(Storage::disk('local')->exists($path), 404);
+        abort_unless(PrivateFileStorage::exists($path), 404);
         $name = basename(str_replace('\\', '/', $item['fileName'] ?? 'evidencia'));
         $name = preg_replace('/[\x00-\x1F\x7F]/u', '', $name) ?: 'evidencia';
 
-        return Storage::disk('local')->download($path, $name, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "sandbox; default-src 'none'"]);
+        return PrivateFileStorage::response($path, $name);
     }
 }

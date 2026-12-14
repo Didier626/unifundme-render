@@ -25,6 +25,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use App\Services\PublicImageStorage;
+use App\Services\PrivateFileStorage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -376,7 +377,7 @@ class CampaignController extends Controller
                         return $existing;
                     }
                 }
-                $path = $f->store('documents', 'local');
+                $path = PrivateFileStorage::store($f, 'documents');
                 abort_unless($path, 500, 'No se pudo guardar el documento.');
 
                 return $current->documents()->create([
@@ -388,7 +389,7 @@ class CampaignController extends Controller
             });
         } catch (\Throwable $failure) {
             if ($path) {
-                Storage::disk('local')->delete($path);
+                PrivateFileStorage::discard($path);
             }
 
             throw $failure;
@@ -432,7 +433,7 @@ class CampaignController extends Controller
         $fileFingerprint = $r->hasFile('file') ? hash_file('sha256', $r->file('file')->getRealPath()).'|'.$r->file('file')->getClientOriginalName() : '';
         $fingerprint = hash('sha256', json_encode(collect($data)->except(['clientId', 'file'])->all(), JSON_THROW_ON_ERROR).'|'.$fileFingerprint);
         $storedPath = null;
-        $attachmentDisk = $data['isPublic'] ? PublicImageStorage::diskName() : 'local';
+        $attachmentDisk = $data['isPublic'] ? PublicImageStorage::diskName() : PrivateFileStorage::diskName();
         if (! $data['isPublic']) {
             foreach ($data['attachments'] ?? [] as $attachment) {
                 if (is_array($attachment) && array_key_exists('url', $attachment)) {
@@ -465,7 +466,9 @@ class CampaignController extends Controller
                     $file = $r->file('file');
                     $mime = $file->getMimeType();
                     $type = str_starts_with($mime, 'video/') ? 'video' : (str_contains($mime, 'pdf') ? 'document' : 'image');
-                    $storedPath = $file->store($data['isPublic'] ? 'updates' : 'updates/'.$update->id, ['disk' => $attachmentDisk] + ($data['isPublic'] ? PublicImageStorage::writeOptions() : []));
+                    $storedPath = $data['isPublic']
+                        ? $file->store('updates', ['disk' => $attachmentDisk] + PublicImageStorage::writeOptions())
+                        : PrivateFileStorage::store($file, 'updates/'.$update->id);
                     abort_unless($storedPath, 500, 'No se pudo guardar el archivo de la actualización.');
                     $url = $data['isPublic']
                         ? ($attachmentDisk === 'public' ? '/storage/'.$storedPath : Storage::disk($attachmentDisk)->url($storedPath))
@@ -482,7 +485,11 @@ class CampaignController extends Controller
             });
         } catch (\Throwable $e) {
             if ($storedPath) {
-                Storage::disk($attachmentDisk)->delete($storedPath);
+                if ($data['isPublic']) {
+                    Storage::disk($attachmentDisk)->delete($storedPath);
+                } else {
+                    PrivateFileStorage::discard($storedPath);
+                }
             }
             throw $e;
         }
@@ -762,7 +769,7 @@ class CampaignController extends Controller
                         return Api::ok($current);
                     }
                 }
-                $stored = $file->store('milestones/'.$current->id, 'local');
+                $stored = PrivateFileStorage::store($file, 'milestones/'.$current->id);
                 abort_unless($stored, 500, 'No se pudo guardar la evidencia.');
                 $mime = $file->getMimeType();
                 $evidence[] = [
@@ -778,7 +785,7 @@ class CampaignController extends Controller
             });
         } catch (\Throwable $error) {
             if ($stored) {
-                Storage::disk('local')->delete($stored);
+                PrivateFileStorage::discard($stored);
             }
             throw $error;
         }
