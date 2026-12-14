@@ -80,11 +80,18 @@ class AiController extends Controller
             $reply = $response->json('choices.0.message.content');
             $finishReason = $response->json('choices.0.finish_reason');
             if (! $response->successful() || ! is_string($reply) || trim($reply) === '' || mb_strlen($reply) > 16000
-                || ($finishReason !== null && $finishReason !== 'stop')) {
+                || ($finishReason !== null && ! in_array($finishReason, ['stop', 'length'], true))) {
                 throw new \UnexpectedValueException('The AI provider returned an invalid response.');
             }
 
-            return response()->json(['reply' => $reply]);
+            $partial = $finishReason === 'length';
+            if ($partial) {
+                // Conservar texto útil y advertirlo explícitamente, incluso a clientes anteriores.
+                Log::notice('AI response incomplete.', ['provider' => 'cloudflare', 'assistant' => $campaign ? 'campaign' : 'support', 'reason' => 'output_limit']);
+                $reply = "Respuesta parcial: se alcanzó el límite de extensión. Revisa el texto y pide una respuesta más breve si lo necesitas.\n\n".$reply;
+            }
+
+            return response()->json(['reply' => $reply, 'partial' => $partial]);
         } catch (HttpResponseException|ValidationException $e) {
             throw $e;
         } catch (\Throwable $e) {

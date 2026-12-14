@@ -31,6 +31,6 @@ final class AiProvider
             ->post($configuration['url'], ['model' => $configuration['model'], 'messages' => $messages,
                 'temperature' => 0.2, 'stream' => false,
                 'options' => ['rejectIfBusy' => true],
-                'max_tokens' => $campaign ? 900 : 400]);
+                'max_tokens' => $campaign ? 1200 : 400]);
     }
 }

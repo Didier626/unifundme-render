@@ -5,8 +5,8 @@
   "source_commit": "0d4248d9ce0b62fb24277fe4d24243cea5fbee33",
   "deployment_repository": "https://github.com/Didier626/unifundme-render",
   "deployment_branch": "main",
-  "previous_deployment_commit": "ea3c2e601f06f7aa302c043df1159f56db4d30dd",
-  "scope": "web/API con R2 público y privado Live; adaptación Cloudflare Workers AI implementada/probada localmente, activación pendiente",
+  "previous_deployment_commit": "f254bb1ad82bb7fa1f9f2fb4e3c794c488604d00",
+  "scope": "Actualización de respuestas IA preparada sobre f254bb1 Live; conservación explícita de respuestas parciales y límite de extensión acotado",
   "excluded": [
     "web/backend/uploads/",
     "web/storage/",
@@ -19,17 +19,17 @@
     "web/database/seed_demo.sql"
   ],
   "validation": {
-    "php_tests": 418,
-    "frontend_tests": 615,
+    "php_tests": 419,
+    "frontend_tests": "615 passed in prior delivery; frontend sources unchanged",
     "frontend_build": "passed",
-    "mobile_tests": "785 passed in previous delivery; sources unchanged",
+    "mobile_tests": "Corrección móvil complementaria en paquete separado sobre c1364ac; ver VERIFICACION.txt de esa entrega",
     "mobile_skipped": 24,
-    "live_verification": "ea3c2e6 Live; pruebas privadas reportadas correctas por usuario; asistentes Cloudflare pendientes",
-    "php_assertions": 6787,
-    "new_migrations_in_this_delivery": 1,
+    "live_verification": "f254bb1 Live; soporte público real 200; nueva corrección de respuestas pendiente",
+    "php_assertions": 6785,
+    "new_migrations_in_this_delivery": 0,
     "private_storage_tests": 18,
     "source_migrations_added_in_previous_delivery": 3,
-    "cloudflare_ai_tests": 19
+    "cloudflare_ai_tests": 20
   },
   "deployment_history": [
     {
@@ -43,6 +43,10 @@
     {
       "commit": "ea3c2e601f06f7aa302c043df1159f56db4d30dd",
       "state": "Live; public and private R2 cross-client tests reported correct; AI adaptation local"
+    },
+    {
+      "commit": "f254bb1ad82bb7fa1f9f2fb4e3c794c488604d00",
+      "state": "Live; Cloudflare Workers Free confirmado en panel; soporte real comprobado; incidente de campaña reportado después"
     }
   ]
 }

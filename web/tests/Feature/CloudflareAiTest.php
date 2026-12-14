@@ -105,7 +105,7 @@ class CloudflareAiTest extends TestCase
         Http::assertSentCount(2);
         Http::assertSent(fn ($r) => $r->url() === self::URL && $r['model'] === AiProvider::FREE_MODEL && $r['max_tokens'] === 400
             && $r['options']['rejectIfBusy'] === true && $r['stream'] === false && ! isset($r['tools']));
-        Http::assertSent(fn ($r) => $r['max_tokens'] === 900);
+        Http::assertSent(fn ($r) => $r['max_tokens'] === 1200);
         foreach ($seen as $options) {
             $this->assertSame(false, $options['allow_redirects']);
             $this->assertSame(45, $options['timeout']);
@@ -283,15 +283,24 @@ class CloudflareAiTest extends TestCase
         $this->assertSame(1, DB::table('ai_usage_counters')->where('key', now('UTC')->toDateString().':global')->value('requests'));
     }
 
-    public function test_redirect_and_truncated_or_malformed_provider_reply_are_not_shown_as_success(): void
+    public function test_redirect_and_malformed_provider_reply_are_not_shown_as_success(): void
     {
         foreach ([[302, ['choices' => [['message' => ['content' => 'Redirect']]]]],
-            [200, ['choices' => [['message' => ['content' => 'Partial'], 'finish_reason' => 'length']]]],
             [200, ['choices' => [['message' => ['content' => ['not text']]]]]]] as [$status, $body]) {
             $this->fakeHttp([self::URL => Http::response($body, $status, ['Location' => 'https://example.test'])]);
             $this->ask()->assertStatus(502)->assertJsonMissingPath('reply');
         }
         Http::assertSentCount(1);
+    }
+
+    public function test_output_limit_keeps_useful_text_and_marks_it_partial_without_automatic_retry(): void
+    {
+        $body = ['choices' => [['message' => ['content' => 'Texto útil parcial'], 'finish_reason' => 'length']]];
+        $this->fakeHttp([self::URL => Http::response($body)]);
+        $this->ask()->assertOk()->assertJsonPath('partial', true)->assertJsonPath('reply', fn ($v) => str_starts_with($v, 'Respuesta parcial:') && str_contains($v, 'Texto útil parcial'));
+        $this->entrepreneur();
+        $this->ask('ai-campaign')->assertOk()->assertJsonPath('partial', true);
+        Http::assertSentCount(2);
     }
 
     public function test_check_command_is_offline_and_does_not_claim_validated_credentials_or_billing(): void

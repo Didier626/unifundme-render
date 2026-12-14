@@ -208,7 +208,6 @@ class AiCampaignChatTest extends TestCase
             }
             foreach ([
                 ['choices' => [['message' => ['content' => '   ']]]],
-                ['choices' => [['finish_reason' => 'length', 'message' => ['content' => 'Respuesta cortada']]]],
                 ['choices' => [['message' => ['content' => ['unexpected' => 'object']]]]],
             ] as $body) {
                 Http::fake(['*' => Http::response($body)]);
