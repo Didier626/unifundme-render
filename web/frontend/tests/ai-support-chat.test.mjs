@@ -43,7 +43,7 @@ axios.defaults.adapter=async config=>{
   for(const row of body.messages){assert.deepEqual(Object.keys(row).sort(),['content','role']);assert.ok(['user','assistant'].includes(row.role));assert.ok(Array.from(row.content).length<=8000);}
   if(gate)await gate.promise;
   if(status==='timeout')throw new axios.AxiosError('Synthetic timeout','ECONNABORTED',config);
-  if(status!==null)throw new axios.AxiosError('Synthetic failure','ERR_BAD_RESPONSE',config,null,status?{status,data:{message:'INTERNAL DETAILS',code:errorCode}}:undefined);
+  if(status!==null)throw new axios.AxiosError('Synthetic failure','ERR_BAD_RESPONSE',config,null,status?{status,data:{message:'INTERNAL DETAILS',code:errorCode},headers:{'retry-after':'1'}}:undefined);
   return {config,status:200,statusText:'OK',headers:{},data:{reply:reply===undefined?'Respuesta '+calls.length:reply}};
 };
 const {AISupportChat}=await import('../src/components/AISupportChat.tsx');
@@ -72,6 +72,7 @@ for(const failure of [0,422,429,500,502,'timeout'])test(`failure ${failure} is s
   assert.ok(container.querySelector('[role="alert"]'));assert.equal(log().split('Pregunta conservada').length-1,1);assert.match(log(),/Sin respuesta/);
   assert.doesNotMatch(log(),/ocurrió un error|INTERNAL DETAILS/);
   if(failure===429)assert.match(container.querySelector('[role="alert"]').textContent,/límite temporal/);
+  if(failure===429) await act(async()=>{await new Promise(resolve=>setTimeout(resolve,1100));});
   status=null;await click(button('Reintentar pregunta'));assert.equal(container.querySelector('[role="alert"]'),null);
   assert.equal(log().split('Pregunta conservada').length-1,1);assert.doesNotMatch(log(),/Sin respuesta/);assert.deepEqual(calls[1].body,calls[2].body);
 });
@@ -115,4 +116,21 @@ test('missing provider configuration is shown as unavailability instead of a mod
 test('context text respects the character limit without mutating visible messages or splitting Unicode characters',()=>{
   const history=[{role:'assistant',content:'🦙'.repeat(8001)},{role:'user',content:'Hola'}];const result=buildSupportContext(history);
   assert.equal(Array.from(result[0].content).length,8000);assert.equal(Array.from(history[0].content).length,8001);
+});
+
+// Exhaustion is distinct from a short throttle, and resetting the transcript cannot bypass it.
+test('daily quota preserves the failed question and blocks sends and retries even after reset',async()=>{
+  status=429;errorCode='ai_daily_limit';await send('Consulta con cuota agotada');
+  assert.match(container.querySelector('[role="alert"]').textContent,/cuota diaria/);
+  assert.equal(button('Reintentar pregunta').disabled,true);
+  await fill('Otra consulta');assert.equal(button('Enviar pregunta').disabled,true);
+  await click(button('Nueva conversación'));await fill('Intento después de limpiar');
+  assert.equal(button('Enviar pregunta').disabled,true);assert.equal(calls.length,1);
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,1100));});
+  status=null;await click(button('Enviar pregunta'));assert.equal(calls.length,2);
+});
+test('privacy notice identifies the processor and an oversized request gives an actionable safe error',async()=>{
+  assert.match(container.textContent,/Cloudflare Workers AI/);assert.doesNotMatch(container.textContent,/DeepSeek/);
+  status=422;await send('Texto demasiado largo');assert.match(container.querySelector('[role="alert"]').textContent,/Acorta los textos/);
+  assert.doesNotMatch(container.textContent,/INTERNAL DETAILS/);
 });

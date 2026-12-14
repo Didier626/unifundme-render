@@ -5,8 +5,8 @@
   "source_commit": "0d4248d9ce0b62fb24277fe4d24243cea5fbee33",
   "deployment_repository": "https://github.com/Didier626/unifundme-render",
   "deployment_branch": "main",
-  "previous_deployment_commit": "0865f610a58cc9a6708650c4969096d71dea5afe",
-  "scope": "web/API de Develop con imágenes públicas S3 activadas y nueva persistencia privada preparada; despliegue privado pendiente",
+  "previous_deployment_commit": "ea3c2e601f06f7aa302c043df1159f56db4d30dd",
+  "scope": "web/API con R2 público y privado Live; adaptación Cloudflare Workers AI implementada/probada localmente, activación pendiente",
   "excluded": [
     "web/backend/uploads/",
     "web/storage/",
@@ -19,16 +19,17 @@
     "web/database/seed_demo.sql"
   ],
   "validation": {
-    "php_tests": 399,
-    "frontend_tests": "611 passed in previous delivery; sources unchanged",
+    "php_tests": 418,
+    "frontend_tests": 615,
     "frontend_build": "passed",
     "mobile_tests": "785 passed in previous delivery; sources unchanged",
     "mobile_skipped": 24,
-    "live_verification": "previous 0865f61: web/API/assets passed; private update pending",
-    "php_assertions": 6677,
-    "new_migrations_in_this_delivery": 0,
+    "live_verification": "ea3c2e6 Live; pruebas privadas reportadas correctas por usuario; asistentes Cloudflare pendientes",
+    "php_assertions": 6787,
+    "new_migrations_in_this_delivery": 1,
     "private_storage_tests": 18,
-    "source_migrations_added_in_previous_delivery": 3
+    "source_migrations_added_in_previous_delivery": 3,
+    "cloudflare_ai_tests": 19
   },
   "deployment_history": [
     {
@@ -38,6 +39,10 @@
     {
       "commit": "0865f610a58cc9a6708650c4969096d71dea5afe",
       "state": "live; public images cross-client tests reported correct by user; private storage local"
+    },
+    {
+      "commit": "ea3c2e601f06f7aa302c043df1159f56db4d30dd",
+      "state": "Live; public and private R2 cross-client tests reported correct; AI adaptation local"
     }
   ]
 }

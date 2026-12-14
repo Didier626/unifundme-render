@@ -38,7 +38,7 @@ registerHooks({
 
 const originalAdapter = axios.defaults.adapter;
 HTMLElement.prototype.scrollIntoView = () => {};
-let root, container, calls, status, gate, reply;
+let root, container, calls, status, gate, reply, errorCode;
 const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
 const campaignContext = {
   title: 'Huerto comunitario',
@@ -56,7 +56,7 @@ axios.defaults.adapter = async config => {
   if (status !== null) {
     const data = status === 503
       ? { code: 'ai_not_configured', message: 'El servicio de IA no está configurado.' }
-      : { code: 'ai_unavailable', message: 'No se pudo obtener una sugerencia ahora. Intenta nuevamente.' };
+      : { code: errorCode ?? 'ai_unavailable', message: 'No se pudo obtener una sugerencia ahora. Intenta nuevamente.' };
     throw new axios.AxiosError('Synthetic failure', 'ERR_BAD_RESPONSE', config, null, { status, data, headers: { 'retry-after': '1' } });
   }
   return { config, status: 200, statusText: 'OK', headers: {}, data: { reply } };
@@ -65,6 +65,7 @@ axios.defaults.adapter = async config => {
 const { AICampaignAssistant } = await import('../src/components/AICampaignAssistant.tsx');
 beforeEach(async () => {
   calls = [];
+  errorCode = undefined;
   status = null;
   gate = null;
   reply = 'Aclara qué familias se beneficiarán y cómo se usarán los fondos.';
@@ -193,4 +194,20 @@ test('provider response is rendered as text instead of executable markup', async
   await send('Consulta segura');
   assert.equal(container.querySelector('img'), null);
   assert.match(log(), /<img src="x" onerror="alert\(1\)">Respuesta de campaña/);
+});
+
+test('daily quota explains renewal and a new consultation cannot bypass cooldown', async () => {
+  await openAssistant();status=429;errorCode='ai_daily_limit';await send('Consulta que se conserva');
+  assert.match(container.querySelector('[role="alert"]').textContent,/cuota diaria/);
+  assert.equal(button('Nueva consulta').disabled,true);
+  assert.equal(button('Reintentar consulta').disabled,true);
+  assert.deepEqual(calls[0].body.campaignContext,campaignContext);
+  assert.match(log(),/Consulta que se conserva/);
+});
+test('new consultation clears the assistant transcript while preserving the campaign context', async()=>{
+  await openAssistant();await send('Consulta anterior');await click(button('Nueva consulta'));
+  assert.doesNotMatch(log(),/Consulta anterior/);
+  await send('Nueva consulta sobre el mismo borrador');
+  assert.deepEqual(calls[1].body.campaignContext,campaignContext);
+  assert.equal(calls[1].body.messages.length,1);
 });

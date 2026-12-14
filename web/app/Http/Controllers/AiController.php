@@ -3,9 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Campaign;
+use App\Services\AiPrompt;
+use App\Services\AiProvider;
+use App\Services\AiUsageBudget;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class AiController extends Controller
 {
@@ -35,61 +41,65 @@ class AiController extends Controller
             ];
         }
         $data = $r->validate($rules);
-        $key = config('services.deepseek.key');
-        $normalizedKey = is_string($key) ? trim($key) : '';
-        $key = $normalizedKey;
-        if ($normalizedKey === '' || $normalizedKey === 'tu_api_key_aqui') {
-            return response()->json([
-                'code' => 'ai_not_configured',
-                'message' => 'El asistente no está habilitado en este entorno.',
-            ], 503);
+        $provider = app(AiProvider::class);
+        $configuration = $provider->configuration($campaign);
+        if ($configuration === null) {
+            return response()->json(['code' => 'ai_not_configured', 'message' => 'El asistente no está habilitado en este entorno.'], 503);
         }
-        $system = $campaign ? 'Eres CampaignAI, asistente de crowdfunding de UniFundMe en Bolivia. Ayuda a redactar campañas, estructurar recompensas por porcentajes y analizar recaudación. Responde en español con ejemplos concretos, máximo 400 palabras.' : 'Eres el asistente de soporte de UniFundMe, plataforma de crowdfunding de Bolivia. Responde en español en 3 o 4 oraciones sobre campañas, KYC, aportes y DonaTok. No inventes datos; sugiere contactar soporte cuando no sepas.';
-        if ($campaign && ! empty($data['campaignContext'])) {
-            $system .= "\nDatos de campaña proporcionados por el usuario: ".json_encode($data['campaignContext'], JSON_UNESCAPED_UNICODE);
+        $slot = null;
+        try {
+            for ($i = 0; $i < (int) config('ai.concurrent_requests', 2); $i++) {
+                $candidate = Cache::lock('unifundme:ai:slot:'.$i, 60);
+                if ($candidate->get()) {
+                    $slot = $candidate;
+                    break;
+                }
+            }
+        } catch (\Throwable) {
+            return response()->json(['code' => 'ai_unavailable', 'message' => 'El asistente no está disponible ahora. Intenta nuevamente.'], 503);
+        }
+        if ($slot === null) {
+            return response()->json(['code' => 'ai_rate_limited', 'message' => 'El asistente está atendiendo otras consultas. Intenta de nuevo en unos segundos.'], 429)->header('Retry-After', '15');
         }
         try {
-            $response = Http::withToken($key)->connectTimeout(10)->timeout(90)->post('https://api.deepseek.com/chat/completions', [
-                'model' => config('services.deepseek.'.($campaign ? 'campaign_model' : 'support_model')),
-                'messages' => [['role' => 'system', 'content' => $system], ...$data['messages']],
-                'thinking' => ['type' => 'disabled'],
-                'max_tokens' => 1200,
-            ]);
+            // Build the prompt before reserving quota: a missing help file costs no call.
+            $messages = app(AiPrompt::class)->messages($data, $campaign);
+            app(AiUsageBudget::class)->reserve($r);
+            $response = $provider->request($configuration, $messages, $campaign);
             if ($response->status() === 429) {
-                $retryAfter = (string) $response->header('Retry-After');
-                $seconds = ctype_digit($retryAfter) ? max(1, min(3600, (int) $retryAfter)) : 60;
+                $providerCode = $response->json('errors.0.code') ?? $response->json('error.code');
+                $daily = (string) $providerCode === '3036';
+                $raw = (string) $response->header('Retry-After');
+                $seconds = $daily ? AiUsageBudget::midnightRetry() : (ctype_digit($raw) ? max(1, min(3600, (int) $raw)) : 60);
 
-                return response()->json([
-                    'code' => 'ai_rate_limited',
-                    'message' => 'Alcanzaste el límite temporal de consultas. Espera antes de reintentar.',
-                ], 429)->header('Retry-After', (string) $seconds);
+                return response()->json(['code' => $daily ? 'ai_daily_limit' : 'ai_rate_limited',
+                    'message' => $daily ? 'Se agotó la cuota gratuita de IA por hoy. Vuelve a consultar cuando se renueve.'
+                        : 'Alcanzaste el límite temporal de consultas. Espera antes de reintentar.'], 429)->header('Retry-After', (string) $seconds);
             }
             $response->throw();
             $reply = $response->json('choices.0.message.content');
             $finishReason = $response->json('choices.0.finish_reason');
-            if (! is_string($reply) || trim($reply) === '' || ($finishReason !== null && $finishReason !== 'stop')) {
-                throw new \UnexpectedValueException('The AI provider returned an empty response.');
+            if (! $response->successful() || ! is_string($reply) || trim($reply) === '' || mb_strlen($reply) > 16000
+                || ($finishReason !== null && $finishReason !== 'stop')) {
+                throw new \UnexpectedValueException('The AI provider returned an invalid response.');
             }
 
             return response()->json(['reply' => $reply]);
+        } catch (HttpResponseException|ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
-            Log::warning('AI provider request failed.', [
-                'assistant' => $campaign ? 'campaign' : 'support',
-                'exception' => get_class($e),
-                'status' => $e instanceof \Illuminate\Http\Client\RequestException ? $e->response->status() : null,
-            ]);
+            Log::warning('AI provider request failed.', ['provider' => 'cloudflare', 'assistant' => $campaign ? 'campaign' : 'support',
+                'exception' => get_class($e), 'status' => $e instanceof RequestException ? $e->response->status() : null]);
 
-            if ($campaign) {
-                return response()->json([
-                    'code' => 'ai_unavailable',
-                    'message' => 'No se pudo obtener una sugerencia ahora. Intenta nuevamente.',
-                ], 502);
+            return response()->json(['code' => 'ai_unavailable', 'message' => $campaign
+                ? 'No se pudo obtener una sugerencia ahora. Intenta nuevamente.'
+                : 'No se pudo obtener una respuesta ahora. Intenta nuevamente.'], 502);
+        } finally {
+            try {
+                $slot->release();
+            } catch (\Throwable) {
+                // The 60-second lease expires; never expose cache credentials.
             }
-
-            return response()->json([
-                'code' => 'ai_unavailable',
-                'message' => 'No se pudo obtener una respuesta ahora. Intenta nuevamente.',
-            ], 502);
         }
     }
 }

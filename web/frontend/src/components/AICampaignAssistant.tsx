@@ -8,6 +8,7 @@ import {
   type CampaignContext,
   type ChatMessage,
 } from '../api/ai-campaign.api';
+import { aiRetryLabel } from '../utils/aiError';
 import { campaignTypeLabel } from '../utils/campaignType';
 
 interface Props {
@@ -89,7 +90,7 @@ export function AICampaignAssistant({ campaignContext }: Props) {
 
   const send = (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed || requestPending.current || retryAt !== null) return;
+    if (!trimmed || Array.from(trimmed).length > 8000 || requestPending.current || retryAt !== null) return;
     const userMessage: ChatMessage = { role: 'user', content: trimmed };
     const request: RetryRequest = {
       messages: [...conversation.current.slice(-29), userMessage],
@@ -211,9 +212,7 @@ export function AICampaignAssistant({ campaignContext }: Props) {
           {error && (
             <div role="alert" className={`mx-4 mb-3 rounded-xl border p-3 text-sm md:mx-5 ${error.code === 'ai_not_configured' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-red-200 bg-red-50 text-red-800'}`}>
               <p className="font-bold">{error.code === 'ai_not_configured' ? 'Servicio sin configurar' : 'No se pudo obtener la sugerencia'}</p>
-              <p className="mt-1">{error.message} {error.code === 'rate_limited' && (retryAt === null
-                ? 'Ya puedes reintentar.'
-                : 'Puedes reintentar a partir de las ' + new Date(retryAt).toLocaleTimeString('es-BO') + '.')}</p>
+              <p className="mt-1">{error.message} {(error.code === 'rate_limited' || error.code === 'daily_limit') && aiRetryLabel(retryAt)}</p>
               {retryRequest && <button type="button" disabled={blocked} onClick={retry} className="action-button mt-2 font-bold disabled:opacity-50">Reintentar consulta</button>}
             </div>
           )}
@@ -235,7 +234,7 @@ export function AICampaignAssistant({ campaignContext }: Props) {
                 <Send size={15} />
               </button>
             </div>
-            <p className="mt-2 text-center text-[10px] text-slate-500">Las sugerencias no modifican ni guardan tu campaña. Copia manualmente lo que decidas usar.</p>
+            <p className="mt-2 text-center text-[10px] text-slate-500">Las sugerencias no modifican ni guardan tu campaña. Copia manualmente lo que decidas usar. El borrador se procesa en Cloudflare Workers AI; evita datos personales o privados.</p>
           </div>
         </div>
       )}

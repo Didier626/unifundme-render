@@ -17,6 +17,7 @@ class AiCampaignChatTest extends TestCase
     {
         parent::setUp();
         $this->seed();
+        config(['ai.free_tier_confirmed' => true, 'services.cloudflare_ai.account_id' => '0123456789abcdef0123456789abcdef']);
     }
 
     private function account(string $role = 'entrepreneur'): User
@@ -60,7 +61,7 @@ class AiCampaignChatTest extends TestCase
 
     public function test_campaign_assistant_reports_missing_provider_configuration_as_unavailable(): void
     {
-        config(['services.deepseek.key' => null]);
+        config(['services.cloudflare_ai.token' => null]);
         Http::fake();
 
         $this->asUser($this->account())
@@ -74,9 +75,9 @@ class AiCampaignChatTest extends TestCase
 
     public function test_campaign_assistant_sends_the_draft_context_and_returns_a_controlled_suggestion(): void
     {
-        config(['services.deepseek.key' => 'test-deepseek-key']);
+        config(['services.cloudflare_ai.token' => 'synthetic-ai-token']);
         Http::fake([
-            'https://api.deepseek.com/chat/completions' => Http::response([
+            'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1/chat/completions' => Http::response([
                 'choices' => [['message' => ['content' => 'Explica cómo beneficiará el huerto a las familias.']]],
             ]),
         ]);
@@ -94,9 +95,9 @@ class AiCampaignChatTest extends TestCase
         Http::assertSent(function ($request): bool {
             $messages = $request['messages'];
 
-            return $request->url() === 'https://api.deepseek.com/chat/completions'
-                && $request['model'] === 'deepseek-flash'
-                && $request['thinking'] === ['type' => 'disabled']
+            return $request->url() === 'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1/chat/completions'
+                && $request['model'] === '@cf/meta/llama-3.3-70b-instruct-fp8-fast'
+                && ! array_key_exists('thinking', $request->data())
                 && str_contains($messages[0]['content'], str_repeat('T', 200))
                 && str_contains($messages[0]['content'], '9999999999999.99')
                 && str_contains($messages[0]['content'], 'Agricultura')
@@ -106,8 +107,8 @@ class AiCampaignChatTest extends TestCase
 
     public function test_campaign_assistant_returns_a_safe_retryable_error_when_the_provider_fails(): void
     {
-        config(['services.deepseek.key' => 'test-deepseek-key']);
-        Http::fake(['https://api.deepseek.com/chat/completions' => Http::response(['error' => 'secret provider detail'], 500)]);
+        config(['services.cloudflare_ai.token' => 'synthetic-ai-token']);
+        Http::fake(['https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1/chat/completions' => Http::response(['error' => 'secret provider detail'], 500)]);
 
         $this->asUser($this->account())
             ->postJson('/api/v1/ai-campaign/chat', $this->payload())
@@ -119,9 +120,9 @@ class AiCampaignChatTest extends TestCase
 
     public function test_campaign_assistant_does_not_present_an_empty_provider_response_as_a_suggestion(): void
     {
-        config(['services.deepseek.key' => 'test-deepseek-key']);
+        config(['services.cloudflare_ai.token' => 'synthetic-ai-token']);
         Http::fake([
-            'https://api.deepseek.com/chat/completions' => Http::response([
+            'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1/chat/completions' => Http::response([
                 'choices' => [['message' => ['content' => '   ']]],
             ]),
         ]);
@@ -161,7 +162,7 @@ class AiCampaignChatTest extends TestCase
     {
         Http::preventStrayRequests();
         foreach ([null, '', '   ', 'tu_api_key_aqui'] as $key) {
-            config(['services.deepseek.key' => $key]);
+            config(['services.cloudflare_ai.token' => $key]);
             $this->postJson('/api/v1/ai-support/chat', ['messages' => [['role' => 'user', 'content' => '¿Dónde veo mis aportes?']]])
                 ->assertStatus(503)->assertJsonPath('code', 'ai_not_configured')->assertJsonMissingPath('reply');
         }
@@ -169,18 +170,18 @@ class AiCampaignChatTest extends TestCase
 
     public function test_support_uses_the_configured_model_and_returns_only_the_provider_reply(): void
     {
-        config(['services.deepseek.key' => 'test-key', 'services.deepseek.support_model' => 'deepseek-v4-pro']);
-        Http::fake(['https://api.deepseek.com/chat/completions' => Http::response([
+        config(['services.cloudflare_ai.token' => 'test-key', 'services.cloudflare_ai.support_model' => '@cf/meta/llama-3.3-70b-instruct-fp8-fast']);
+        Http::fake(['https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1/chat/completions' => Http::response([
             'choices' => [['finish_reason' => 'stop', 'message' => ['content' => 'Abre Mi panel y selecciona Mis aportes.']]],
         ])]);
         $this->postJson('/api/v1/ai-support/chat', ['messages' => [['role' => 'user', 'content' => '¿Dónde veo mis aportes?']]])
             ->assertOk()->assertJsonPath('reply', 'Abre Mi panel y selecciona Mis aportes.');
-        Http::assertSent(fn ($request) => $request['model'] === 'deepseek-v4-pro' && $request['thinking'] === ['type' => 'disabled']);
+        Http::assertSent(fn ($request) => $request['model'] === '@cf/meta/llama-3.3-70b-instruct-fp8-fast' && ! array_key_exists('thinking', $request->data()));
     }
 
     public function test_both_assistants_preserve_provider_rate_limits_and_allow_a_later_retry(): void
     {
-        config(['services.deepseek.key' => 'test-key']);
+        config(['services.cloudflare_ai.token' => 'test-key']);
         $this->asUser($this->account());
         Http::fakeSequence()
             ->push(['error' => 'private provider details'], 429, ['Retry-After' => '120'])
@@ -197,7 +198,7 @@ class AiCampaignChatTest extends TestCase
 
     public function test_both_assistants_reject_provider_errors_empty_and_incomplete_replies(): void
     {
-        config(['services.deepseek.key' => 'test-key']);
+        config(['services.cloudflare_ai.token' => 'test-key']);
         $this->asUser($this->account());
         foreach (['ai-support', 'ai-campaign'] as $assistant) {
             foreach ([401, 402, 500] as $status) {

@@ -1,4 +1,5 @@
-﻿import axios from 'axios';
+import axios from 'axios';
+import { aiFailure, type AiErrorCode } from '../utils/aiError';
 
 const api = axios.create({ baseURL: '/api/v1' });
 
@@ -18,11 +19,11 @@ export interface ChatMessage {
 
 export class AiCampaignRequestError extends Error {
   readonly retryAt?: number;
-  readonly code: 'ai_not_configured' | 'ai_unavailable' | 'invalid_response' | 'rate_limited';
+  readonly code: AiErrorCode;
 
   constructor(
     message: string,
-    code: 'ai_not_configured' | 'ai_unavailable' | 'invalid_response' | 'rate_limited',
+    code: AiErrorCode,
     retryAt?: number,
   ) {
     super(message);
@@ -45,22 +46,8 @@ export async function aiCampaignChat(
       { headers: { Authorization: `Bearer ${token}` }, timeout: 100_000 },
     ));
   } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 429) {
-      const header = String(error.response.headers?.['retry-after'] ?? '').trim();
-      const now = Date.now();
-      const deadline = /^\d+$/.test(header) ? now + Number(header) * 1000 : Date.parse(header);
-      // The campaign route limits requests per minute when no retry time is supplied.
-      const retryAt = Number.isFinite(deadline) ? deadline : now + 60_000;
-      throw new AiCampaignRequestError('Alcanzaste el límite temporal de consultas.', 'rate_limited', retryAt);
-    }
-    const response = axios.isAxiosError(error) ? error.response?.data as { code?: unknown; message?: unknown } | undefined : undefined;
-    if (response?.code === 'ai_not_configured' || response?.code === 'ai_unavailable') {
-      throw new AiCampaignRequestError(
-        typeof response.message === 'string' ? response.message : 'El asistente de campañas no está disponible ahora.',
-        response.code,
-      );
-    }
-    throw new AiCampaignRequestError('No se pudo conectar con el asistente. Revisa tu conexión e intenta nuevamente.', 'ai_unavailable');
+    const problem = aiFailure(error);
+    throw new AiCampaignRequestError(problem.message, problem.code, problem.retryAt);
   }
 
   if (typeof data.reply !== 'string' || data.reply.trim() === '') {

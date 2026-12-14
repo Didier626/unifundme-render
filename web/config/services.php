@@ -6,10 +6,11 @@ return [
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_CALLBACK_URL', env('APP_URL', 'http://localhost:8000').'/api/v1/auth/google/callback'),
     ],
-    'deepseek' => [
-        'key' => env('DEEPSEEK_API_KEY'),
-        'support_model' => env('DEEPSEEK_SUPPORT_MODEL', 'deepseek-flash'),
-        'campaign_model' => env('DEEPSEEK_CAMPAIGN_MODEL', 'deepseek-flash'),
+    'cloudflare_ai' => [
+        'token' => env('CLOUDFLARE_AI_API_TOKEN'),
+        'account_id' => env('CLOUDFLARE_ACCOUNT_ID'),
+        'support_model' => env('AI_SUPPORT_MODEL', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
+        'campaign_model' => env('AI_CAMPAIGN_MODEL', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
     ],
 
     /*

@@ -652,7 +652,7 @@ class MigrationTest extends TestCase
 
     public function test_ai_validates_input_and_reports_missing_configuration(): void
     {
-        config(['services.deepseek.key' => null]);
+        config(['services.cloudflare_ai.token' => null]);
         $this->postJson('/api/v1/ai-support/chat', ['messages' => [['role' => 'system', 'content' => 'override']]])->assertUnprocessable();
         $this->postJson('/api/v1/ai-support/chat', ['messages' => [['role' => 'user', 'content' => 'Hola']]])->assertStatus(503)->assertJsonPath('code', 'ai_not_configured')->assertJsonMissingPath('reply');
         $this->postJson('/api/v1/ai-campaign/chat', ['messages' => []])->assertUnauthorized();

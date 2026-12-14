@@ -3,11 +3,11 @@ import { MessageCircle, X, Send, Bot, User, Loader2 } from 'lucide-react';
 import axios from 'axios';
 
 import { buildSupportContext, type SupportMessage as Message } from '../utils/supportChat.ts';
-import { getApiErrorMessage } from '../utils/apiError.ts';
+import { aiFailure, aiRetryLabel } from '../utils/aiError.ts';
 
 const WELCOME_MSG: Message = {
   role: 'assistant',
-  content: '¡Hola! Soy el asistente de Unifundme 👋 ¿En qué puedo ayudarte hoy? Puedo responder preguntas sobre campañas, DonaTok, donaciones y más.',
+  content: 'Soy el asistente de UniFundMe. Puedo orientarte sobre campañas, aportes y comprobantes. Mis respuestas pueden contener errores; comprueba la información antes de usarla.',
 };
 
 export function AISupportChat() {
@@ -15,6 +15,13 @@ export function AISupportChat() {
   const [messages, setMessages] = useState<Message[]>([WELCOME_MSG]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const blocked = loading || retryAt !== null;
+  useEffect(() => {
+    if (retryAt === null) return;
+    const timer = window.setTimeout(() => setRetryAt(null), Math.max(0, retryAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [retryAt]);
   const [failure, setFailure] = useState<{index: number; message: string} | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const generation = useRef(0);
@@ -38,7 +45,7 @@ export function AISupportChat() {
   }, []);
 
   const requestReply = async (next: Message[], index: number) => {
-    if (requestRef.current) return;
+    if (requestRef.current || retryAt !== null) return;
     const controller = new AbortController();
     const request = ++generation.current;
     requestRef.current = controller;
@@ -56,17 +63,9 @@ export function AISupportChat() {
       setMessages(prev => [...prev, { role: 'assistant', content: data.reply }]);
     } catch (error: unknown) {
       if (request !== generation.current) return;
-      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
-      const code = axios.isAxiosError(error) ? error.response?.data?.code : undefined;
-      const message = status === 429
-        ? 'Alcanzaste el límite temporal de consultas. Espera antes de reintentar.'
-        : code === 'ai_not_configured'
-          ? 'El asistente no está habilitado en este entorno.'
-        : status && status >= 500
-          ? 'No se pudo obtener una respuesta del asistente. Intenta nuevamente.'
-          : axios.isAxiosError(error)
-            ? getApiErrorMessage(error, 'No se pudo obtener una respuesta del asistente. Intenta nuevamente.')
-            : 'No se pudo obtener una respuesta del asistente. Intenta nuevamente.';
+      const problem = aiFailure(error);
+      if (problem.retryAt !== undefined) setRetryAt(problem.retryAt);
+      const message = problem.message;
       setFailure({index, message});
       setMessages(prev => prev.map((message, position) => position === index ? {...message, failed: true} : message));
     } finally {
@@ -79,14 +78,14 @@ export function AISupportChat() {
 
   const sendMessage = () => {
     const text = input.trim();
-    if (!text || text.length > 8000 || requestRef.current) return;
+    if (!text || Array.from(text).length > 8000 || retryAt !== null || requestRef.current) return;
     const next = [...messages, { role: 'user' as const, content: text }];
     setInput('');
     return requestReply(next, next.length - 1);
   };
 
   const retry = () => {
-    if (!failure || requestRef.current) return;
+    if (!failure || retryAt !== null || requestRef.current) return;
     const next = messages.map((message, index) => index === failure.index ? {...message, failed: false} : message);
     return requestReply(next, failure.index);
   };
@@ -170,7 +169,7 @@ export function AISupportChat() {
 
                 {/* Bubble */}
                 <div
-                  className="max-w-[75%] px-4 py-2.5 rounded-[18px] text-[13px] leading-relaxed"
+                  className="max-w-[75%] whitespace-pre-wrap break-words px-4 py-2.5 rounded-[18px] text-[13px] leading-relaxed"
                   style={msg.role === 'assistant' ? {
                     background: 'var(--neutral-100)',
                     color: 'var(--neutral-900)',
@@ -207,8 +206,8 @@ export function AISupportChat() {
           </div>
 
           {failure && <div role="alert" className="mx-4 mb-2 rounded-lg bg-red-50 p-3 text-xs text-red-800">
-            <p>{failure.message}</p>
-            <button type="button" onClick={retry} className="action-button mt-1 font-semibold">Reintentar pregunta</button>
+            <p>{failure.message} {retryAt !== null && aiRetryLabel(retryAt)}</p>
+            <button type="button" onClick={retry} disabled={blocked} className="action-button mt-1 font-semibold">Reintentar pregunta</button>
           </div>}
 
           {/* Input */}
@@ -229,10 +228,10 @@ export function AISupportChat() {
               <button
                 aria-label="Enviar pregunta"
                 onClick={sendMessage}
-                disabled={!input.trim() || loading}
+                disabled={!input.trim() || blocked}
                 className="w-8 h-8 rounded-xl flex items-center justify-center transition-all active:scale-90 border-none cursor-pointer flex-shrink-0"
                 style={{
-                  background: input.trim() && !loading
+                  background: input.trim() && !blocked
                     ? 'var(--brand-green)'
                     : 'var(--neutral-200)',
                 }}
@@ -243,8 +242,8 @@ export function AISupportChat() {
                 }
               </button>
             </div>
-            <p className="text-[10px] text-slate-300 text-center mt-2 font-medium">
-              Impulsado por DeepSeek AI · Unifundme
+            <p className="text-[10px] text-slate-500 text-center mt-2 font-medium">
+              Procesado por Cloudflare Workers AI. No incluyas datos personales ni documentos privados.
             </p>
           </div>
         </div>
